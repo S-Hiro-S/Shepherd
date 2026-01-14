@@ -1,0 +1,7 @@
+Analyzing member_detail_screen.dart...                          
+
+  error - A try block must be followed by an 'on', 'catch', or 'finally' clause - lib\features\members\presentation\member_detail_screen.dart:86:7 - missing_catch_or_finally
+   info - 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss - lib\features\members\presentation\member_detail_screen.dart:394:143 - deprecated_member_use
+   info - 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss - lib\features\members\presentation\member_detail_screen.dart:406:74 - deprecated_member_use
+
+3 issues found. (ran in 1.8s)

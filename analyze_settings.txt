@@ -1,0 +1,6 @@
+Analyzing 4 items...                                            
+
+warning - Duplicate import - lib\database\app_database.dart:4:8 - duplicate_import
+warning - Unused import: 'package:flutter/material.dart' - lib\router\router.dart:1:8 - unused_import
+
+2 issues found. (ran in 3.2s)

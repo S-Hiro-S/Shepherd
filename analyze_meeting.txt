@@ -1,0 +1,5 @@
+Analyzing meeting_type_settings.dart...                         
+
+   info - 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss - lib\features\settings\presentation\widgets\meeting_type_settings.dart:116:54 - deprecated_member_use
+
+1 issue found. (ran in 1.3s)

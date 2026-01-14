@@ -1,0 +1,57 @@
+Analyzing lib...                                                
+
+warning - Duplicate import - lib\database\app_database.dart:4:8 - duplicate_import
+warning - Unused import: '../../../../theme/app_theme.dart' - lib\features\attendance\presentation\attendance_screen.dart:10:8 - unused_import
+warning - Unused import: '../../../../database/app_database.dart' - lib\features\attendance\presentation\attendance_screen.dart:11:8 - unused_import
+warning - Unused import: '../../../../models/attendance_method.dart' - lib\features\attendance\presentation\attendance_screen.dart:13:8 - unused_import
+   info - 'value' is deprecated and shouldn't be used. Use initialValue instead. This will set the initial value for the form field. This feature was deprecated after v3.33.0-1.0.pre - lib\features\attendance\presentation\attendance_screen.dart:114:29 - deprecated_member_use
+   info - 'value' is deprecated and shouldn't be used. Use initialValue instead. This will set the initial value for the form field. This feature was deprecated after v3.33.0-1.0.pre - lib\features\attendance\presentation\attendance_screen.dart:144:23 - deprecated_member_use
+warning - Unused import: '../../../../theme/app_theme.dart' - lib\features\attendance\presentation\widgets\attendance_member_card.dart:5:8 - unused_import
+   info - 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss - lib\features\attendance\presentation\widgets\attendance_member_card.dart:29:86 - deprecated_member_use
+   info - 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss - lib\features\attendance\presentation\widgets\attendance_member_card.dart:36:30 - deprecated_member_use
+   info - 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss - lib\features\attendance\presentation\widgets\attendance_member_card.dart:129:37 - deprecated_member_use
+   info - 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss - lib\features\attendance\presentation\widgets\attendance_member_card.dart:167:47 - deprecated_member_use
+   info - 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss - lib\features\attendance\presentation\widgets\attendance_member_card.dart:182:27 - deprecated_member_use
+   info - 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss - lib\features\attendance\presentation\widgets\attendance_member_card.dart:184:46 - deprecated_member_use
+warning - Unused import: 'package:phosphor_flutter/phosphor_flutter.dart' - lib\features\members\presentation\member_detail_screen.dart:3:8 - unused_import
+  error - Expected an identifier - lib\features\members\presentation\member_detail_screen.dart:181:11 - missing_identifier
+  error - Expected to find ')' - lib\features\members\presentation\member_detail_screen.dart:181:11 - expected_token
+  error - The named parameter 'actions' isn't defined - lib\features\members\presentation\member_detail_screen.dart:183:9 - undefined_named_parameter
+  error - The named parameter 'notes' isn't defined - lib\features\members\presentation\member_detail_screen.dart:195:19 - undefined_named_parameter
+  error - Expected to find ';' - lib\features\members\presentation\member_detail_screen.dart:206:5 - expected_token
+  error - Expected an identifier - lib\features\members\presentation\member_detail_screen.dart:206:6 - missing_identifier
+  error - Expected to find ';' - lib\features\members\presentation\member_detail_screen.dart:206:6 - expected_token
+  error - Unexpected text ';' - lib\features\members\presentation\member_detail_screen.dart:206:6 - unexpected_token
+  error - Expected an identifier - lib\features\members\presentation\member_detail_screen.dart:207:3 - missing_identifier
+  error - Unexpected text ';' - lib\features\members\presentation\member_detail_screen.dart:207:3 - unexpected_token
+   info - Unnecessary empty statement - lib\features\members\presentation\member_detail_screen.dart:207:4 - empty_statements
+   info - 'value' is deprecated and shouldn't be used. Use initialValue instead. This will set the initial value for the form field. This feature was deprecated after v3.33.0-1.0.pre - lib\features\members\presentation\member_detail_screen.dart:226:15 - deprecated_member_use
+   info - 'value' is deprecated and shouldn't be used. Use initialValue instead. This will set the initial value for the form field. This feature was deprecated after v3.33.0-1.0.pre - lib\features\members\presentation\member_detail_screen.dart:238:15 - deprecated_member_use
+  error - The named parameter 'relationship' is required, but there's no corresponding argument - lib\features\members\presentation\member_detail_screen.dart:256:49 - missing_required_argument
+  error - The named parameter 'relationType' isn't defined - lib\features\members\presentation\member_detail_screen.dart:259:17 - undefined_named_parameter
+   info - 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss - lib\features\members\presentation\member_detail_screen.dart:356:75 - deprecated_member_use
+  error - The getter 'relationType' isn't defined for the type 'FamilyRelationship' - lib\features\members\presentation\member_detail_screen.dart:713:40 - undefined_getter
+   info - 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss - lib\features\members\presentation\widgets\member_card.dart:125:47 - deprecated_member_use
+   info - 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss - lib\features\members\presentation\widgets\member_card.dart:158:28 - deprecated_member_use
+   info - 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss - lib\features\members\presentation\widgets\member_card.dart:160:47 - deprecated_member_use
+warning - Unused import: 'package:drift/drift.dart' - lib\features\members\presentation\widgets\member_edit_dialog.dart:3:8 - unused_import
+warning - Unused import: '../../../../theme/app_colors.dart' - lib\features\members\presentation\widgets\member_edit_dialog.dart:7:8 - unused_import
+   info - Statements in an if should be enclosed in a block - lib\features\members\presentation\widgets\member_edit_dialog.dart:73:26 - curly_braces_in_flow_control_structures
+   info - Statements in an if should be enclosed in a block - lib\features\members\presentation\widgets\member_edit_dialog.dart:74:33 - curly_braces_in_flow_control_structures
+   info - Statements in an if should be enclosed in a block - lib\features\members\presentation\widgets\member_edit_dialog.dart:75:31 - curly_braces_in_flow_control_structures
+   info - Statements in an if should be enclosed in a block - lib\features\members\presentation\widgets\member_edit_dialog.dart:87:30 - curly_braces_in_flow_control_structures
+   info - Statements in an if should be enclosed in a block - lib\features\members\presentation\widgets\member_edit_dialog.dart:88:37 - curly_braces_in_flow_control_structures
+   info - Statements in an if should be enclosed in a block - lib\features\members\presentation\widgets\member_edit_dialog.dart:89:35 - curly_braces_in_flow_control_structures
+   info - 'value' is deprecated and shouldn't be used. Use initialValue instead. This will set the initial value for the form field. This feature was deprecated after v3.33.0-1.0.pre - lib\features\members\presentation\widgets\member_edit_dialog.dart:284:19 - deprecated_member_use
+   info - 'value' is deprecated and shouldn't be used. Use initialValue instead. This will set the initial value for the form field. This feature was deprecated after v3.33.0-1.0.pre - lib\features\members\presentation\widgets\member_edit_dialog.dart:305:19 - deprecated_member_use
+warning - Unused import: 'package:intl/intl.dart' - lib\features\stats\presentation\stats_screen.dart:5:8 - unused_import
+warning - Unused import: '../../../../database/app_database.dart' - lib\features\stats\presentation\stats_screen.dart:12:8 - unused_import
+warning - Duplicate import - lib\providers\attendance_provider.dart:3:8 - duplicate_import
+warning - Unused import: '../database/app_database.dart' - lib\providers\stats_provider.dart:2:8 - unused_import
+warning - Unused import: 'package:flutter/material.dart' - lib\router\router.dart:1:8 - unused_import
+   info - 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss - lib\theme\app_theme.dart:107:43 - deprecated_member_use
+   info - 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss - lib\theme\app_theme.dart:123:43 - deprecated_member_use
+   info - 'useMaterial3' is deprecated and shouldn't be used. Use a ThemeData constructor (.from, .light, or .dark) instead. These constructors all have a useMaterial3 argument, and they set appropriate default values based on its value. See the useMaterial3 API documentation for full details. This feature was deprecated after v3.13.0-0.2.pre - lib\theme\app_theme.dart:125:7 - deprecated_member_use
+warning - Duplicate import - lib\utils\dummy_data_generator.dart:4:8 - duplicate_import
+
+53 issues found. (ran in 1.7s)

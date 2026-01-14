@@ -1,0 +1,767 @@
+﻿import 'package:drift/drift.dart';
+import 'package:drift_flutter/drift_flutter.dart';
+import 'tables.dart';
+import '../models/member_category.dart';
+import '../models/attendance_method.dart';
+import '../models/ministry_group.dart';
+import '../models/gender.dart';
+
+part 'app_database.g.dart';
+
+/// 繧｢繝励Μ繧ｱ繝ｼ繧ｷ繝ｧ繝ｳ繝・・繧ｿ繝吶・繧ｹ
+@DriftDatabase(tables: [
+  Members, 
+  MeetingTypes, 
+  AttendanceRecords, 
+  AttendanceMembers, 
+  MeetingRegulars,
+  MemberMilestones,
+  MinistryRoles,
+  FamilyRelationships,
+  PastoralLogs,
+  CustomCategories,
+  CustomMinistryGroups,
+])
+class AppDatabase extends _$AppDatabase {
+  AppDatabase([QueryExecutor? executor]) : super(executor ?? _openConnection());
+
+  @override
+  int get schemaVersion => 10;
+
+  static QueryExecutor _openConnection() {
+    return driftDatabase(name: 'shepherd_db');
+  }
+
+  @override
+  MigrationStrategy get migration {
+    return MigrationStrategy(
+      onCreate: (Migrator m) async {
+        await m.createAll();
+        // 繝・ヵ繧ｩ繝ｫ繝磯寔莨夂ｨｮ蛻･繧堤匳骭ｲ
+        await _insertDefaultMeetingTypes();
+        // 繝・ヵ繧ｩ繝ｫ繝医き繝・ざ繝ｪ繝ｻ繧ｰ繝ｫ繝ｼ繝励ｒ逋ｻ骭ｲ
+        await _insertDefaultCategories();
+        await _insertDefaultMinistryGroups();
+      },
+      onUpgrade: (Migrator m, int from, int to) async {
+        if (from < 2) {
+          await m.addColumn(members, members.furigana);
+          await m.addColumn(members, members.address);
+          await m.addColumn(members, members.isBirthYearUnknown);
+          await m.addColumn(members, members.baptismDate);
+        }
+        if (from < 3) {
+          await m.addColumn(members, members.isBaptismYearUnknown);
+        }
+        if (from < 4) {
+          await m.addColumn(members, members.category);
+        }
+        if (from < 5) {
+          await m.addColumn(members, members.photoUrl);
+        }
+        if (from < 6) {
+          await m.addColumn(attendanceMembers, attendanceMembers.method);
+        }
+        if (from < 7) {
+          await m.addColumn(members, members.ministryGroup);
+          await m.createTable(meetingRegulars);
+          
+          final now = DateTime.now();
+          await into(meetingTypes).insert(
+            MeetingTypesCompanion.insert(
+              name: '螳ｶ蠎ｭ髮・ｼ・,
+              color: const Value('#F97316'), // Orange
+              displayOrder: const Value(6),
+              createdAt: now,
+              updatedAt: now,
+            ),
+          );
+        }
+        if (from < 8) {
+          // Version 8: Member Details Expansion
+          await m.addColumn(members, members.favoriteHymn);
+          await m.addColumn(members, members.deathDate);
+          
+          await m.createTable(memberMilestones);
+          await m.createTable(ministryRoles);
+          await m.createTable(familyRelationships);
+          await m.createTable(pastoralLogs);
+        }
+        if (from < 9) {
+          await m.addColumn(members, members.gender);
+        }
+        if (from < 10) {
+          // Version 10: Customizable Categories and Ministry Groups
+          await m.createTable(CustomCategories);
+          await m.createTable(customMinistryGroups);
+          await _insertDefaultCategories();
+          await _insertDefaultMinistryGroups();
+        }
+      },
+    );
+  }
+
+  // ... (Existing methods: _insertDefaultMeetingTypes, Members, MeetingTypes, Attendance)
+
+  /// 繝・ヵ繧ｩ繝ｫ繝磯寔莨夂ｨｮ蛻･繧堤匳骭ｲ
+  Future<void> _insertDefaultMeetingTypes() async {
+    final now = DateTime.now();
+    final defaults = [
+      MeetingTypesCompanion.insert(
+        name: '荳ｻ譌･遉ｼ諡・,
+        color: const Value('#6366F1'),
+        displayOrder: const Value(0),
+        createdAt: now,
+        updatedAt: now,
+      ),
+      MeetingTypesCompanion.insert(
+        name: '謨吩ｼ壼ｭｦ譬｡',
+        color: const Value('#3B82F6'),
+        displayOrder: const Value(1),
+        createdAt: now,
+        updatedAt: now,
+      ),
+      MeetingTypesCompanion.insert(
+        name: '荳ｭ鬮倡函繧ｯ繝ｩ繧ｹ',
+        color: const Value('#10B981'),
+        displayOrder: const Value(2),
+        createdAt: now,
+        updatedAt: now,
+      ),
+      MeetingTypesCompanion.insert(
+        name: '逾育･ｷ莨・,
+        color: const Value('#8B5CF6'),
+        displayOrder: const Value(3),
+        createdAt: now,
+        updatedAt: now,
+      ),
+      MeetingTypesCompanion.insert(
+        name: '螟墓享',
+        color: const Value('#F59E0B'),
+        displayOrder: const Value(4),
+        createdAt: now,
+        updatedAt: now,
+      ),
+      MeetingTypesCompanion.insert(
+        name: '閨匁嶌遐皮ｩｶ莨・,
+        color: const Value('#EC4899'),
+        displayOrder: const Value(5),
+        createdAt: now,
+        updatedAt: now,
+      ),
+    ];
+
+    await batch((batch) {
+      batch.insertAll(meetingTypes, defaults);
+    });
+  }
+
+  /// 繝・ヵ繧ｩ繝ｫ繝医Γ繝ｳ繝舌・遞ｮ蛻･繧堤匳骭ｲ
+  Future<void> _insertDefaultCategories() async {
+    final now = DateTime.now();
+    final defaults = [
+      CustomCategoriesCompanion.insert(name: '迴ｾ菴城飭鬢蝉ｼ壼藤', color: const Value('#6366F1'), displayOrder: const Value(0), createdAt: now, updatedAt: now),
+      CustomCategoriesCompanion.insert(name: '莉紋ｽ城飭鬢蝉ｼ壼藤', color: const Value('#8B5CF6'), displayOrder: const Value(1), createdAt: now, updatedAt: now),
+      CustomCategoriesCompanion.insert(name: '迴ｾ菴乗悴髯ｪ鬢蝉ｼ壼藤', color: const Value('#3B82F6'), displayOrder: const Value(2), createdAt: now, updatedAt: now),
+      CustomCategoriesCompanion.insert(name: '莉紋ｽ乗悴髯ｪ鬢蝉ｼ壼藤', color: const Value('#60A5FA'), displayOrder: const Value(3), createdAt: now, updatedAt: now),
+      CustomCategoriesCompanion.insert(name: '螳｢蜩｡・亥女豢玲ｸ医∩・・, color: const Value('#10B981'), displayOrder: const Value(4), createdAt: now, updatedAt: now),
+      CustomCategoriesCompanion.insert(name: '豎る％閠・ｼ域悴蜿玲ｴ暦ｼ・, color: const Value('#F59E0B'), displayOrder: const Value(5), createdAt: now, updatedAt: now),
+      CustomCategoriesCompanion.insert(name: '蟄舌←繧・, color: const Value('#EC4899'), displayOrder: const Value(6), createdAt: now, updatedAt: now),
+    ];
+    await batch((batch) => batch.insertAll(CustomCategories, defaults));
+  }
+
+  /// 繝・ヵ繧ｩ繝ｫ繝亥･我ｻ輔げ繝ｫ繝ｼ繝励ｒ逋ｻ骭ｲ
+  Future<void> _insertDefaultMinistryGroups() async {
+    final now = DateTime.now();
+    final defaults = [
+      CustomMinistryGroupsCompanion.insert(name: '螢ｮ蟷ｴ莨・, color: const Value('#607D8B'), displayOrder: const Value(0), createdAt: now, updatedAt: now),
+      CustomMinistryGroupsCompanion.insert(name: '蟀ｦ莠ｺ莨・, color: const Value('#FF4081'), displayOrder: const Value(1), createdAt: now, updatedAt: now),
+      CustomMinistryGroupsCompanion.insert(name: '髱貞ｹｴ莨・, color: const Value('#2196F3'), displayOrder: const Value(2), createdAt: now, updatedAt: now),
+      CustomMinistryGroupsCompanion.insert(name: '蟄ｦ逕滉ｼ・, color: const Value('#FF9800'), displayOrder: const Value(3), createdAt: now, updatedAt: now),
+      CustomMinistryGroupsCompanion.insert(name: '荳ｭ鬮倡函莨・, color: const Value('#4CAF50'), displayOrder: const Value(4), createdAt: now, updatedAt: now),
+    ];
+    await batch((batch) => batch.insertAll(customMinistryGroups, defaults));
+  }
+
+  // ============ 繝｡繝ｳ繝舌・謫堺ｽ・============
+
+  /// 蜈ｨ繧｢繧ｯ繝・ぅ繝悶Γ繝ｳ繝舌・繧貞叙蠕暦ｼ亥錐蜑埼・ｼ・
+  Future<List<Member>> getAllActiveMembers() {
+    return (select(members)
+          ..where((m) => m.isActive.equals(true))
+          ..orderBy([(m) => OrderingTerm.asc(m.name)]))
+        .get();
+  }
+
+  /// 繝｡繝ｳ繝舌・繧偵せ繝医Μ繝ｼ繝縺ｧ逶｣隕・
+  Stream<List<Member>> watchAllActiveMembers() {
+    return (select(members)
+          ..where((m) => m.isActive.equals(true))
+          ..orderBy([(m) => OrderingTerm.asc(m.name)]))
+        .watch();
+  }
+
+  /// 繝｡繝ｳ繝舌・繧貞錐蜑阪〒讀懃ｴ｢
+  Future<List<Member>> searchMembers(String query) {
+    return (select(members)
+          ..where((m) =>
+              m.isActive.equals(true) & m.name.contains(query))
+          ..orderBy([(m) => OrderingTerm.asc(m.name)]))
+        .get();
+  }
+
+  /// 繝｡繝ｳ繝舌・繧定ｿｽ蜉
+  Future<int> insertMember(MembersCompanion member) {
+    return into(members).insert(member);
+  }
+
+  /// 繝｡繝ｳ繝舌・繧呈峩譁ｰ
+  Future<bool> updateMember(Member member) {
+    return update(members).replace(member);
+  }
+
+  /// 繝｡繝ｳ繝舌・繧定ｫ也炊蜑企勁
+  Future<bool> deactivateMember(int id) {
+    return (update(members)..where((m) => m.id.equals(id)))
+        .write(MembersCompanion(
+          isActive: const Value(false),
+          updatedAt: Value(DateTime.now()),
+        ))
+        .then((rows) => rows > 0);
+  }
+
+  // ============ 諡｡蠑ｵ讖溯・ (Phase 2) ============
+
+  // --- Milestones ---
+  Stream<List<MemberMilestone>> watchMemberMilestones(int memberId) {
+    return (select(memberMilestones)
+      ..where((m) => m.memberId.equals(memberId))
+      ..orderBy([(m) => OrderingTerm.asc(m.date)]))
+      .watch();
+  }
+
+  Future<int> insertMilestone(MemberMilestonesCompanion milestone) {
+    return into(memberMilestones).insert(milestone);
+  }
+
+  Future<void> deleteMilestone(int id) {
+    return (delete(memberMilestones)..where((m) => m.id.equals(id))).go();
+  }
+
+  // --- Ministry Roles ---
+  Stream<List<MinistryRole>> watchMinistryRoles(int memberId) {
+    return (select(ministryRoles)
+      ..where((r) => r.memberId.equals(memberId))
+      ..orderBy([(r) => OrderingTerm.desc(r.startDate)]))
+      .watch();
+  }
+
+  Future<int> insertMinistryRole(MinistryRolesCompanion role) {
+    return into(ministryRoles).insert(role);
+  }
+
+  Future<void> deleteMinistryRole(int id) {
+    return (delete(ministryRoles)..where((r) => r.id.equals(id))).go();
+  }
+
+  // --- Family ---
+  Stream<List<FamilyRelationship>> watchFamilyRelationships(int memberId) {
+    return (select(familyRelationships)
+      ..where((r) => r.fromMemberId.equals(memberId)))
+      .watch();
+  }
+
+  Future<int> insertFamilyRelationship(FamilyRelationshipsCompanion relationship) {
+    return into(familyRelationships).insert(relationship);
+  }
+
+  Future<void> deleteFamilyRelationship(int id) {
+    return (delete(familyRelationships)..where((r) => r.id.equals(id))).go();
+  }
+
+  // --- Pastoral Logs ---
+  Stream<List<PastoralLog>> watchPastoralLogs(int memberId) {
+    return (select(pastoralLogs)
+      ..where((l) => l.memberId.equals(memberId))
+      ..orderBy([(l) => OrderingTerm.desc(l.recordedAt)]))
+      .watch();
+  }
+
+  Future<int> insertPastoralLog(PastoralLogsCompanion log) {
+    return into(pastoralLogs).insert(log);
+  }
+
+  // ============ 髮・ｼ夂ｨｮ蛻･謫堺ｽ・============
+
+  /// 蜈ｨ繧｢繧ｯ繝・ぅ繝夜寔莨夂ｨｮ蛻･繧貞叙蠕暦ｼ郁｡ｨ遉ｺ鬆・ｼ・
+  Future<List<MeetingType>> getAllActiveMeetingTypes() {
+    return (select(meetingTypes)
+          ..where((t) => t.isActive.equals(true))
+          ..orderBy([(t) => OrderingTerm.asc(t.displayOrder)]))
+        .get();
+  }
+
+  /// 髮・ｼ夂ｨｮ蛻･繧偵せ繝医Μ繝ｼ繝縺ｧ逶｣隕・
+  Stream<List<MeetingType>> watchAllActiveMeetingTypes() {
+    return (select(meetingTypes)
+          ..where((t) => t.isActive.equals(true))
+          ..orderBy([(t) => OrderingTerm.asc(t.displayOrder)]))
+        .watch();
+  }
+
+  /// 髮・ｼ夂ｨｮ蛻･繧定ｿｽ蜉
+  Future<int> insertMeetingType(MeetingTypesCompanion meetingType) {
+    return into(meetingTypes).insert(meetingType);
+  }
+
+  /// 髮・ｼ夂ｨｮ蛻･繧呈峩譁ｰ
+  Future<bool> updateMeetingType(MeetingType meetingType) {
+    return update(meetingTypes).replace(meetingType);
+  }
+
+  /// 髮・ｼ夂ｨｮ蛻･繧定ｫ也炊蜑企勁
+  Future<bool> deactivateMeetingType(int id) {
+    return (update(meetingTypes)..where((t) => t.id.equals(id)))
+        .write(MeetingTypesCompanion(
+          isActive: const Value(false),
+          updatedAt: Value(DateTime.now()),
+        ))
+        .then((rows) => rows > 0);
+  }
+
+  /// 髮・ｼ夂ｨｮ蛻･縺ｮ陦ｨ遉ｺ鬆・ｒ荳諡ｬ譖ｴ譁ｰ
+  Future<void> updateMeetingTypeOrders(List<MeetingType> types) async {
+    await batch((batch) {
+      for (int i = 0; i < types.length; i++) {
+        batch.update(meetingTypes, MeetingTypesCompanion(
+          displayOrder: Value(i),
+          updatedAt: Value(DateTime.now()),
+        ), where: (t) => t.id.equals(types[i].id));
+      }
+    });
+  }
+
+  /// 髱槭い繧ｯ繝・ぅ繝悶↑髮・ｼ夂ｨｮ蛻･繧貞叙蠕・
+  Stream<List<MeetingType>> watchInactiveMeetingTypes() {
+    return (select(meetingTypes)
+          ..where((t) => t.isActive.equals(false))
+          ..orderBy([(t) => OrderingTerm.asc(t.name)]))
+        .watch();
+  }
+
+  /// 蜷榊燕縺ｧ髱槭い繧ｯ繝・ぅ繝悶↑髮・ｼ夂ｨｮ蛻･繧呈､懃ｴ｢
+  Future<MeetingType?> findInactiveMeetingTypeByName(String name) {
+    return (select(meetingTypes)
+          ..where((t) => t.isActive.equals(false) & t.name.equals(name)))
+        .getSingleOrNull();
+  }
+
+  /// 髮・ｼ夂ｨｮ蛻･繧貞・譛牙柑蛹・
+  Future<bool> reactivateMeetingType(int id) {
+    return (update(meetingTypes)..where((t) => t.id.equals(id)))
+        .write(MeetingTypesCompanion(
+          isActive: const Value(true),
+          updatedAt: Value(DateTime.now()),
+        ))
+        .then((rows) => rows > 0);
+  }
+
+  /// 髮・ｼ夂ｨｮ蛻･繧貞ｮ悟・蜑企勁・磯未騾｣縺吶ｋ蜃ｺ蟶ｭ險倬鹸繧ょ炎髯､・・
+  Future<void> deleteMeetingTypePermanently(int id) async {
+    await transaction(() async {
+      // 髢｢騾｣縺吶ｋ蜃ｺ蟶ｭ繝｡繝ｳ繝舌・險倬鹸繧貞炎髯､
+      final records = await (select(attendanceRecords)..where((a) => a.meetingTypeId.equals(id))).get();
+      for (final record in records) {
+        await (delete(attendanceMembers)..where((m) => m.attendanceId.equals(record.id))).go();
+      }
+      // 蜃ｺ蟶ｭ險倬鹸繧貞炎髯､
+      await (delete(attendanceRecords)..where((a) => a.meetingTypeId.equals(id))).go();
+      // 蟶ｸ騾｣繝｡繝ｳ繝舌・險ｭ螳壹ｒ蜑企勁
+      await (delete(meetingRegulars)..where((r) => r.meetingTypeId.equals(id))).go();
+      // 髮・ｼ夂ｨｮ蛻･繧貞炎髯､
+      await (delete(meetingTypes)..where((t) => t.id.equals(id))).go();
+    });
+  }
+
+  // ============ 繝｡繝ｳ繝舌・遞ｮ蛻･謫堺ｽ・============
+
+  /// 繧｢繧ｯ繝・ぅ繝悶↑繝｡繝ｳ繝舌・遞ｮ蛻･繧貞叙蠕・
+  Stream<List<MemberCategory>> watchActiveCategories() {
+    return (select(CustomCategories)
+          ..where((c) => c.isActive.equals(true))
+          ..orderBy([(c) => OrderingTerm.asc(c.displayOrder)]))
+        .watch();
+  }
+
+  /// 髱槭い繧ｯ繝・ぅ繝悶↑繝｡繝ｳ繝舌・遞ｮ蛻･繧貞叙蠕・
+  Stream<List<MemberCategory>> watchInactiveCategories() {
+    return (select(CustomCategories)
+          ..where((c) => c.isActive.equals(false))
+          ..orderBy([(c) => OrderingTerm.asc(c.name)]))
+        .watch();
+  }
+
+  /// 繧｢繧ｯ繝・ぅ繝悶↑繝｡繝ｳ繝舌・遞ｮ蛻･繧貞叙蠕暦ｼ・uture・・
+  Future<List<MemberCategory>> getActiveCategories() {
+    return (select(CustomCategories)
+          ..where((c) => c.isActive.equals(true))
+          ..orderBy([(c) => OrderingTerm.asc(c.displayOrder)]))
+        .get();
+  }
+
+  /// 繝｡繝ｳ繝舌・遞ｮ蛻･繧定ｿｽ蜉
+  Future<int> insertCategory(CustomCategoriesCompanion category) {
+    return into(CustomCategories).insert(category);
+  }
+
+  /// 繝｡繝ｳ繝舌・遞ｮ蛻･繧呈峩譁ｰ
+  Future<bool> updateCategory(MemberCategory category) {
+    return update(CustomCategories).replace(category);
+  }
+
+  /// 繝｡繝ｳ繝舌・遞ｮ蛻･繧定ｫ也炊蜑企勁
+  Future<bool> deactivateCategory(int id) {
+    return (update(CustomCategories)..where((c) => c.id.equals(id)))
+        .write(CustomCategoriesCompanion(
+          isActive: const Value(false),
+          updatedAt: Value(DateTime.now()),
+        ))
+        .then((rows) => rows > 0);
+  }
+
+  /// 繝｡繝ｳ繝舌・遞ｮ蛻･繧貞・譛牙柑蛹・
+  Future<bool> reactivateCategory(int id) {
+    return (update(CustomCategories)..where((c) => c.id.equals(id)))
+        .write(CustomCategoriesCompanion(
+          isActive: const Value(true),
+          updatedAt: Value(DateTime.now()),
+        ))
+        .then((rows) => rows > 0);
+  }
+
+  /// 蜷榊燕縺ｧ髱槭い繧ｯ繝・ぅ繝悶↑繝｡繝ｳ繝舌・遞ｮ蛻･繧呈､懃ｴ｢
+  Future<MemberCategory?> findInactiveCategoryByName(String name) {
+    return (select(CustomCategories)
+          ..where((c) => c.isActive.equals(false) & c.name.equals(name)))
+        .getSingleOrNull();
+  }
+
+  // ============ 螂我ｻ輔げ繝ｫ繝ｼ繝玲桃菴・============
+
+  /// 繧｢繧ｯ繝・ぅ繝悶↑螂我ｻ輔げ繝ｫ繝ｼ繝励ｒ蜿門ｾ・
+  Stream<List<CustomMinistryGroup>> watchActiveMinistryGroups() {
+    return (select(customMinistryGroups)
+          ..where((g) => g.isActive.equals(true))
+          ..orderBy([(g) => OrderingTerm.asc(g.displayOrder)]))
+        .watch();
+  }
+
+  /// 髱槭い繧ｯ繝・ぅ繝悶↑螂我ｻ輔げ繝ｫ繝ｼ繝励ｒ蜿門ｾ・
+  Stream<List<CustomMinistryGroup>> watchInactiveMinistryGroups() {
+    return (select(customMinistryGroups)
+          ..where((g) => g.isActive.equals(false))
+          ..orderBy([(g) => OrderingTerm.asc(g.name)]))
+        .watch();
+  }
+
+  /// 繧｢繧ｯ繝・ぅ繝悶↑螂我ｻ輔げ繝ｫ繝ｼ繝励ｒ蜿門ｾ暦ｼ・uture・・
+  Future<List<CustomMinistryGroup>> getActiveMinistryGroups() {
+    return (select(customMinistryGroups)
+          ..where((g) => g.isActive.equals(true))
+          ..orderBy([(g) => OrderingTerm.asc(g.displayOrder)]))
+        .get();
+  }
+
+  /// 螂我ｻ輔げ繝ｫ繝ｼ繝励ｒ霑ｽ蜉
+  Future<int> insertMinistryGroup(CustomMinistryGroupsCompanion group) {
+    return into(customMinistryGroups).insert(group);
+  }
+
+  /// 螂我ｻ輔げ繝ｫ繝ｼ繝励ｒ譖ｴ譁ｰ
+  Future<bool> updateMinistryGroup(CustomMinistryGroup group) {
+    return update(customMinistryGroups).replace(group);
+  }
+
+  /// 螂我ｻ輔げ繝ｫ繝ｼ繝励ｒ隲也炊蜑企勁
+  Future<bool> deactivateMinistryGroup(int id) {
+    return (update(customMinistryGroups)..where((g) => g.id.equals(id)))
+        .write(CustomMinistryGroupsCompanion(
+          isActive: const Value(false),
+          updatedAt: Value(DateTime.now()),
+        ))
+        .then((rows) => rows > 0);
+  }
+
+  /// 螂我ｻ輔げ繝ｫ繝ｼ繝励ｒ蜀肴怏蜉ｹ蛹・
+  Future<bool> reactivateMinistryGroup(int id) {
+    return (update(customMinistryGroups)..where((g) => g.id.equals(id)))
+        .write(CustomMinistryGroupsCompanion(
+          isActive: const Value(true),
+          updatedAt: Value(DateTime.now()),
+        ))
+        .then((rows) => rows > 0);
+  }
+
+  /// 蜷榊燕縺ｧ髱槭い繧ｯ繝・ぅ繝悶↑螂我ｻ輔げ繝ｫ繝ｼ繝励ｒ讀懃ｴ｢
+  Future<CustomMinistryGroup?> findInactiveMinistryGroupByName(String name) {
+    return (select(customMinistryGroups)
+          ..where((g) => g.isActive.equals(false) & g.name.equals(name)))
+        .getSingleOrNull();
+  }
+
+
+  // ============ 蜃ｺ蟶ｭ險倬鹸謫堺ｽ・============
+
+  /// 譌･莉倥→髮・ｼ夂ｨｮ蛻･縺ｧ蜃ｺ蟶ｭ險倬鹸繧貞叙蠕・
+  Future<AttendanceRecord?> getAttendanceRecord(
+      DateTime date, int meetingTypeId) {
+    final dateOnly = DateTime(date.year, date.month, date.day);
+    final nextDay = dateOnly.add(const Duration(days: 1));
+
+    return (select(attendanceRecords)
+          ..where((r) =>
+              r.date.isBiggerOrEqualValue(dateOnly) &
+              r.date.isSmallerThanValue(nextDay) &
+              r.meetingTypeId.equals(meetingTypeId)))
+        .getSingleOrNull();
+  }
+
+  /// 蜃ｺ蟶ｭ險倬鹸繧偵せ繝医Μ繝ｼ繝縺ｧ逶｣隕・
+  Stream<AttendanceRecord?> watchAttendanceRecord(
+      DateTime date, int meetingTypeId) {
+    final dateOnly = DateTime(date.year, date.month, date.day);
+    final nextDay = dateOnly.add(const Duration(days: 1));
+
+    return (select(attendanceRecords)
+          ..where((r) =>
+              r.date.isBiggerOrEqualValue(dateOnly) &
+              r.date.isSmallerThanValue(nextDay) &
+              r.meetingTypeId.equals(meetingTypeId)))
+        .watchSingleOrNull();
+  }
+
+  /// 蜃ｺ蟶ｭ險倬鹸繧剃ｽ懈・縺ｾ縺溘・譖ｴ譁ｰ
+  Future<int> upsertAttendanceRecord(
+      DateTime date, int meetingTypeId, Map<int, AttendanceMethod> attendanceMap) async {
+    final dateOnly = DateTime(date.year, date.month, date.day);
+    final now = DateTime.now();
+
+    // 譌｢蟄倥Ξ繧ｳ繝ｼ繝峨ｒ遒ｺ隱・
+    final existing = await getAttendanceRecord(dateOnly, meetingTypeId);
+
+    int recordId;
+    if (existing != null) {
+      // 譖ｴ譁ｰ
+      await (update(attendanceRecords)
+            ..where((r) => r.id.equals(existing.id)))
+          .write(AttendanceRecordsCompanion(
+        totalCount: Value(attendanceMap.length),
+        updatedAt: Value(now),
+      ));
+      recordId = existing.id;
+
+      // 譌｢蟄倥・蜃ｺ蟶ｭ繝｡繝ｳ繝舌・繧貞炎髯､
+      await (delete(attendanceMembers)
+            ..where((a) => a.attendanceId.equals(recordId)))
+          .go();
+    } else {
+      // 譁ｰ隕丈ｽ懈・
+      recordId = await into(attendanceRecords).insert(
+        AttendanceRecordsCompanion.insert(
+          date: dateOnly,
+          meetingTypeId: meetingTypeId,
+          totalCount: Value(attendanceMap.length),
+          createdAt: now,
+          updatedAt: now,
+        ),
+      );
+    }
+
+    // 蜃ｺ蟶ｭ繝｡繝ｳ繝舌・繧堤匳骭ｲ
+    if (attendanceMap.isNotEmpty) {
+      await batch((batch) {
+        batch.insertAll(
+          attendanceMembers,
+          attendanceMap.entries
+              .map((entry) => AttendanceMembersCompanion.insert(
+                    attendanceId: recordId,
+                    memberId: entry.key,
+                    checkedAt: now,
+                    method: Value(entry.value),
+                  ))
+              .toList(),
+        );
+      });
+    }
+
+    return recordId;
+  }
+
+  /// 蜃ｺ蟶ｭ險倬鹸縺ｮ蜃ｺ蟶ｭ繝｡繝ｳ繝舌・ID繝ｪ繧ｹ繝医ｒ蜿門ｾ・
+  Future<List<int>> getAttendanceMemberIds(int attendanceId) async {
+    final result = await (select(attendanceMembers)
+          ..where((a) => a.attendanceId.equals(attendanceId)))
+        .get();
+    return result.map((a) => a.memberId).toList();
+  }
+
+  /// 蜃ｺ蟶ｭ隧ｳ邏ｰ・医Γ繝ｳ繝舌・ID縺ｨ譁ｹ豕輔・繝槭ャ繝暦ｼ峨ｒ蜿門ｾ・
+  Future<Map<int, AttendanceMethod>> getAttendanceDetails(int attendanceId) async {
+    final result = await (select(attendanceMembers)
+          ..where((a) => a.attendanceId.equals(attendanceId)))
+        .get();
+    
+    return {
+      for (var row in result)
+        row.memberId: row.method ?? AttendanceMethod.inPerson
+    };
+  }
+
+  /// 蜃ｺ蟶ｭ繝｡繝ｳ繝舌・ID繝ｪ繧ｹ繝医ｒ繧ｹ繝医Μ繝ｼ繝縺ｧ逶｣隕・
+  Stream<List<int>> watchAttendanceMemberIds(int attendanceId) {
+    return (select(attendanceMembers)
+          ..where((a) => a.attendanceId.equals(attendanceId)))
+        .watch()
+        .map((list) => list.map((a) => a.memberId).toList());
+  }
+
+  /// 譛霑代・蜃ｺ蟶ｭ險倬鹸繧貞叙蠕・
+  Future<List<AttendanceRecord>> getRecentAttendanceRecords({int limit = 10}) {
+    return (select(attendanceRecords)
+          ..orderBy([(r) => OrderingTerm.desc(r.date)])
+          ..limit(limit))
+        .get();
+  }
+
+  /// 莉企ｱ縺ｮ蜃ｺ蟶ｭ險倬鹸繧貞叙蠕・
+  Future<List<AttendanceRecord>> getThisWeekAttendanceRecords() {
+    final now = DateTime.now();
+    final weekStart = now.subtract(Duration(days: now.weekday - 1));
+    final weekStartDate =
+        DateTime(weekStart.year, weekStart.month, weekStart.day);
+
+    return (select(attendanceRecords)
+          ..where((r) => r.date.isBiggerOrEqualValue(weekStartDate))
+          ..orderBy([(r) => OrderingTerm.desc(r.date)]))
+        .get();
+  }
+
+  // ============ 邨ｱ險・============
+
+  /// 逋ｻ骭ｲ繝｡繝ｳ繝舌・邱乗焚
+  Future<int> getTotalMemberCount() async {
+    final count = members.id.count();
+    final query = selectOnly(members)
+      ..where(members.isActive.equals(true))
+      ..addColumns([count]);
+    final result = await query.getSingle();
+    return result.read(count) ?? 0;
+  }
+
+  /// 莉企ｱ縺ｮ邱丞・蟶ｭ閠・焚
+  Future<int> getThisWeekTotalAttendance() async {
+    final records = await getThisWeekAttendanceRecords();
+    return records.fold<int>(0, (sum, r) => sum + r.totalCount);
+  }
+
+  // ============ 蟶ｸ騾｣・医せ繧ｿ繝ｼ・臥ｮ｡逅・============
+
+  /// 謖・ｮ壹＠縺滄寔莨壹・蟶ｸ騾｣繝｡繝ｳ繝舌・ID繝ｪ繧ｹ繝医ｒ蜿門ｾ・
+  Future<List<int>> getMeetingRegulars(int meetingTypeId) async {
+    final result = await (select(meetingRegulars)
+      ..where((r) => r.meetingTypeId.equals(meetingTypeId)))
+      .get();
+    return result.map((r) => r.memberId).toList();
+  }
+
+  /// 蟶ｸ騾｣繝｡繝ｳ繝舌・繧偵せ繝医Μ繝ｼ繝縺ｧ逶｣隕・
+  Stream<List<int>> watchMeetingRegulars(int meetingTypeId) {
+    return (select(meetingRegulars)
+      ..where((r) => r.meetingTypeId.equals(meetingTypeId)))
+      .watch()
+      .map((rows) => rows.map((r) => r.memberId).toList());
+  }
+
+  /// 蟶ｸ騾｣繧ｹ繝・・繧ｿ繧ｹ繧貞・繧頑崛縺・
+  Future<void> toggleMeetingRegular(int meetingTypeId, int memberId) async {
+    final existing = await (select(meetingRegulars)
+      ..where((r) => r.meetingTypeId.equals(meetingTypeId) & r.memberId.equals(memberId)))
+      .getSingleOrNull();
+
+    if (existing != null) {
+      await (delete(meetingRegulars)
+        ..where((r) => r.meetingTypeId.equals(meetingTypeId) & r.memberId.equals(memberId)))
+        .go();
+    } else {
+      await into(meetingRegulars).insert(
+        MeetingRegularsCompanion.insert(
+          meetingTypeId: meetingTypeId,
+          memberId: memberId,
+          createdAt: DateTime.now(),
+        ),
+      );
+    }
+  }
+
+  // ============ 邨ｱ險磯寔險・============
+
+  /// 繝｡繝ｳ繝舌・遞ｮ蛻･縺斐→縺ｮ莠ｺ謨ｰ繧貞叙蠕・
+  Future<Map<MemberCategory, int>> getMemberCountsByCategory() async {
+    final allMembers = await getAllActiveMembers();
+    final Map<MemberCategory, int> counts = {};
+    
+    for (final member in allMembers) {
+      if (member.category != null) {
+        counts[member.category!] = (counts[member.category!] ?? 0) + 1;
+      }
+    }
+    return counts;
+  }
+
+  /// 謇螻槭げ繝ｫ繝ｼ繝励＃縺ｨ縺ｮ莠ｺ謨ｰ繧貞叙蠕・
+  Future<Map<MinistryGroup, int>> getMemberCountsByGroup() async {
+    final allMembers = await getAllActiveMembers();
+    final Map<MinistryGroup, int> counts = {};
+    
+    for (final member in allMembers) {
+      if (member.ministryGroup != null) {
+        counts[member.ministryGroup!] = (counts[member.ministryGroup!] ?? 0) + 1;
+      }
+    }
+    return counts;
+  }
+
+  /// 髮・ｼ夂ｨｮ蛻･縺斐→縺ｮ謖・ｮ壽悄髢薙・蟷ｳ蝮・・蟶ｭ閠・焚繧貞叙蠕・
+  Future<Map<int, double>> getAverageAttendanceByMeetingType(DateTime start, DateTime end) async {
+    // 謖・ｮ壽悄髢薙・蜈ｨ險倬鹸繧貞叙蠕・
+    final records = await (select(attendanceRecords)
+      ..where((r) => 
+        r.date.isBiggerOrEqualValue(start) & 
+        r.date.isSmallerThanValue(end)
+      ))
+      .get();
+
+    final Map<int, List<int>> countsByMeeting = {};
+    
+    for (final record in records) {
+      if (!countsByMeeting.containsKey(record.meetingTypeId)) {
+        countsByMeeting[record.meetingTypeId] = [];
+      }
+      countsByMeeting[record.meetingTypeId]!.add(record.totalCount);
+    }
+
+    final Map<int, double> averages = {};
+    countsByMeeting.forEach((typeId, counts) {
+      if (counts.isNotEmpty) {
+        final total = counts.reduce((a, b) => a + b);
+        averages[typeId] = total / counts.length;
+      } else {
+        averages[typeId] = 0.0;
+      }
+    });
+
+    return averages;
+  }
+}
+

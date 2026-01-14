@@ -1,0 +1,12 @@
+﻿Analyzing member_detail_screen.dart...                          
+
+  error - The named parameter 'notes' isn't defined - lib\features\members\presentation\member_detail_screen.dart:193:19 - undefined_named_parameter
+  error - Undefined name 'notesController' - lib\features\members\presentation\member_detail_screen.dart:193:32 - undefined_identifier
+  error - Undefined name 'notesController' - lib\features\members\presentation\member_detail_screen.dart:193:66 - undefined_identifier
+   info - 'value' is deprecated and shouldn't be used. Use initialValue instead. This will set the initial value for the form field. This feature was deprecated after v3.33.0-1.0.pre - lib\features\members\presentation\member_detail_screen.dart:224:15 - deprecated_member_use
+   info - 'value' is deprecated and shouldn't be used. Use initialValue instead. This will set the initial value for the form field. This feature was deprecated after v3.33.0-1.0.pre - lib\features\members\presentation\member_detail_screen.dart:236:15 - deprecated_member_use
+  error - The named parameter 'relationship' is required, but there's no corresponding argument - lib\features\members\presentation\member_detail_screen.dart:254:49 - missing_required_argument
+  error - The named parameter 'relationType' isn't defined - lib\features\members\presentation\member_detail_screen.dart:257:17 - undefined_named_parameter
+   info - 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss - lib\features\members\presentation\member_detail_screen.dart:354:75 - deprecated_member_use
+  error - The getter 'divider' isn't defined for the type 'AppColors' - lib\features\members\presentation\member_detail_screen.dart:528:64 - undefined_getter
+

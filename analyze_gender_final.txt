@@ -1,0 +1,10 @@
+Analyzing 4 items...                                            
+
+   info - 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss - lib\features\members\presentation\member_detail_screen.dart:347:75 - deprecated_member_use
+   info - 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss - lib\features\members\presentation\widgets\member_card.dart:125:47 - deprecated_member_use
+   info - 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss - lib\features\members\presentation\widgets\member_card.dart:158:28 - deprecated_member_use
+   info - 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss - lib\features\members\presentation\widgets\member_card.dart:160:47 - deprecated_member_use
+warning - Unused import: '../../../../theme/app_colors.dart' - lib\features\members\presentation\widgets\member_edit_dialog.dart:4:8 - unused_import
+warning - The value of the local variable 'dateFormatter' isn't used - lib\features\members\presentation\widgets\member_edit_dialog.dart:77:11 - unused_local_variable
+
+6 issues found. (ran in 3.2s)
