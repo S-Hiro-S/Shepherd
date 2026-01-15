@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../database/app_database.dart';
-import '../../../../providers/member_provider.dart';
 import '../../../../providers/meeting_type_provider.dart';
 import '../../../../theme/app_colors.dart';
 import 'package:drift/drift.dart' hide Column;
@@ -33,8 +32,8 @@ class MeetingTypeSettings extends ConsumerWidget {
                   final item = items.removeAt(oldIndex);
                   items.insert(newIndex, item);
                   
-                  final db = ref.read(databaseProvider);
-                  await db.updateMeetingTypeOrders(items);
+                  final repository = ref.read(masterRepositoryProvider);
+                  await repository.updateMeetingTypeOrders(items);
                 },
                 itemBuilder: (context, index) {
                   final type = types[index];
@@ -226,10 +225,10 @@ class MeetingTypeSettings extends ConsumerWidget {
             ElevatedButton(
               onPressed: () async {
                 if (nameController.text.isNotEmpty) {
-                  final db = ref.read(databaseProvider);
+                  final repository = ref.read(masterRepositoryProvider);
                   final name = nameController.text.trim();
                   
-                  final existing = await db.findInactiveMeetingTypeByName(name);
+                  final existing = await repository.findInactiveMeetingTypeByName(name);
                   if (existing != null && context.mounted) {
                     Navigator.pop(context);
                     _showReactivateSuggestion(context, ref, existing);
@@ -237,7 +236,7 @@ class MeetingTypeSettings extends ConsumerWidget {
                   }
 
                   final now = DateTime.now();
-                  await db.insertMeetingType(MeetingTypesCompanion.insert(
+                  await repository.insertMeetingType(MeetingTypesCompanion.insert(
                     name: name,
                     dayOfWeek: Value(selectedDay),
                     displayOrder: Value(currentCount),
@@ -276,13 +275,13 @@ class MeetingTypeSettings extends ConsumerWidget {
     );
 
     if (confirmed == true) {
-      final db = ref.read(databaseProvider);
-      await db.reactivateMeetingType(existing.id);
+      final repository = ref.read(masterRepositoryProvider);
+      await repository.reactivateMeetingType(existing.id);
     } else if (confirmed == false && context.mounted) {
-      final db = ref.read(databaseProvider);
-      final types = await db.getAllActiveMeetingTypes();
+      final repository = ref.read(masterRepositoryProvider);
+      final types = await repository.getAllActiveMeetingTypes();
       final now = DateTime.now();
-      await db.insertMeetingType(MeetingTypesCompanion.insert(
+      await repository.insertMeetingType(MeetingTypesCompanion.insert(
         name: existing.name,
         displayOrder: Value(types.length),
         color: const Value('#6366F1'),
@@ -334,8 +333,8 @@ class MeetingTypeSettings extends ConsumerWidget {
             ElevatedButton(
               onPressed: () async {
                 if (nameController.text.isNotEmpty) {
-                  final db = ref.read(databaseProvider);
-                  await db.updateMeetingType(type.copyWith(
+                  final repository = ref.read(masterRepositoryProvider);
+                  await repository.updateMeetingType(type.copyWith(
                     name: nameController.text.trim(),
                     dayOfWeek: Value(selectedDay),
                     updatedAt: DateTime.now(),
@@ -368,14 +367,14 @@ class MeetingTypeSettings extends ConsumerWidget {
     );
 
     if (confirmed == true) {
-      final db = ref.read(databaseProvider);
-      await db.deactivateMeetingType(type.id);
+      final repository = ref.read(masterRepositoryProvider);
+      await repository.deactivateMeetingType(type.id);
     }
   }
 
   Future<void> _reactivateMeetingType(BuildContext context, WidgetRef ref, MeetingType type) async {
-    final db = ref.read(databaseProvider);
-    await db.reactivateMeetingType(type.id);
+    final repository = ref.read(masterRepositoryProvider);
+    await repository.reactivateMeetingType(type.id);
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('「${type.name}」を復活しました')),
@@ -418,8 +417,8 @@ class MeetingTypeSettings extends ConsumerWidget {
     );
 
     if (secondConfirm == true) {
-      final db = ref.read(databaseProvider);
-      await db.deleteMeetingTypePermanently(type.id);
+      final repository = ref.read(masterRepositoryProvider);
+      await repository.deleteMeetingTypePermanently(type.id);
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('「${type.name}」を完全に削除しました')),

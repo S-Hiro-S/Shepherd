@@ -1,38 +1,54 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../../repositories/auth_repository.dart';
+import '../../../repositories/wordpress_auth_repository.dart';
+import '../../../repositories/local_auth_repository.dart';
+import '../../../models/auth_user.dart';
+import '../../../models/app_mode.dart';
+import '../../../providers/app_mode_provider.dart';
 
-// Supabaseクライアントのプロバイダー
-// 初期化は main.dart で行うが、ここではインスタンスへのアクセスを提供
-final supabaseClientProvider = Provider<SupabaseClient>((ref) {
-  return Supabase.instance.client;
+// リポジトリプロバイダー
+final authRepositoryProvider = Provider<AuthRepository>((ref) {
+  final mode = ref.watch(appModeProvider);
+  final prefs = ref.watch(sharedPreferencesProvider);
+
+  switch (mode) {
+    case AppMode.standaloneLocal:
+      return LocalAuthRepository(prefs);
+    case AppMode.cloudSync:
+      // 後で実際のWordPress URLに差し替え
+      return WordPressAuthRepository('https://your-church-site.com/wp-json/shepherd/v1', prefs);
+  }
 });
 
-// 現在のセッション（ログイン状態）を管理するプロバイダー
-final authStateProvider = StreamProvider<AuthState>((ref) {
-  return ref.watch(supabaseClientProvider).auth.onAuthStateChange;
-});
+// 現在のログインユーザーを管理するNotifier
+class AuthNotifier extends StateNotifier<AsyncValue<AuthUser?>> {
+  final AuthRepository _repository;
 
-// 現在のユーザー情報を取得するプロバイダー
-final currentUserProvider = Provider<User?>((ref) {
-  final authState = ref.watch(authStateProvider).value;
-  return authState?.session?.user ?? ref.watch(supabaseClientProvider).auth.currentUser;
-});
+  AuthNotifier(this._repository) : super(const AsyncValue.loading()) {
+    _init();
+  }
 
-// ログイン済みかどうかを判定するプロバイダー
-final isAuthenticatedProvider = Provider<bool>((ref) {
-  final user = ref.watch(currentUserProvider);
-  return user != null;
-});
+  Future<void> _init() async {
+    try {
+      final user = await _repository.getCurrentUser();
+      if (user != null) {
+        final isValid = await _repository.isTokenValid(user.token);
+        if (isValid) {
+          state = AsyncValue.data(user);
+          return;
+        }
+      }
+      state = const AsyncValue.data(null);
+    } catch (e, st) {
+      state = AsyncValue.error(e, st);
+    }
+  }
 
-class AuthNotifier extends StateNotifier<AsyncValue<void>> {
-  final SupabaseClient _client;
-  AuthNotifier(this._client) : super(const AsyncValue.data(null));
-
-  Future<void> signIn(String email, String password) async {
+  Future<void> signIn(String username, String password) async {
     state = const AsyncValue.loading();
     try {
-      await _client.auth.signInWithPassword(email: email, password: password);
-      state = const AsyncValue.data(null);
+      final user = await _repository.signIn(username, password);
+      state = AsyncValue.data(user);
     } catch (e, st) {
       state = AsyncValue.error(e, st);
     }
@@ -41,7 +57,7 @@ class AuthNotifier extends StateNotifier<AsyncValue<void>> {
   Future<void> signOut() async {
     state = const AsyncValue.loading();
     try {
-      await _client.auth.signOut();
+      await _repository.signOut();
       state = const AsyncValue.data(null);
     } catch (e, st) {
       state = AsyncValue.error(e, st);
@@ -49,6 +65,19 @@ class AuthNotifier extends StateNotifier<AsyncValue<void>> {
   }
 }
 
-final authNotifierProvider = StateNotifierProvider<AuthNotifier, AsyncValue<void>>((ref) {
-  return AuthNotifier(ref.watch(supabaseClientProvider));
+final authNotifierProvider = StateNotifierProvider<AuthNotifier, AsyncValue<AuthUser?>>((ref) {
+  return AuthNotifier(ref.watch(authRepositoryProvider));
+});
+
+// 派生プロバイダー
+final currentUserProvider = Provider<AuthUser?>((ref) {
+  return ref.watch(authNotifierProvider).value;
+});
+
+final isAuthenticatedProvider = Provider<bool>((ref) {
+  return ref.watch(currentUserProvider) != null;
+});
+
+final userRoleProvider = Provider<UserRole?>((ref) {
+  return ref.watch(currentUserProvider)?.role;
 });

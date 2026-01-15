@@ -1,11 +1,14 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 import '../../../../database/app_database.dart';
 import '../../../../theme/app_colors.dart';
 import '../../../../widgets/custom_date_picker_field.dart';
 import '../../../../models/member_category.dart';
 import '../../../../models/ministry_group.dart';
 import '../../../../models/gender.dart';
+import '../../../../services/photo_storage_service.dart';
+import '../../../../models/preset_avatar.dart';
+import '../../../../widgets/member_avatar.dart';
 
 class MemberEditDialog extends StatefulWidget {
   final Member? member;
@@ -24,6 +27,7 @@ class _MemberEditDialogState extends State<MemberEditDialog> {
   late final TextEditingController _emailController;
   late final TextEditingController _addressController;
   late final TextEditingController _photoUrlController;
+  late final TextEditingController _urlInputController;
   late final TextEditingController _notesController;
   late final TextEditingController _favoriteHymnController;
   DateTime? _birthDate;
@@ -35,18 +39,8 @@ class _MemberEditDialogState extends State<MemberEditDialog> {
   MinistryGroup? _ministryGroup;
   Gender? _gender;
   DateTime? _joinedAt;
-  String _avatarStyle = 'avataaars';
-  final List<Map<String, String>> _avatarStyles = [
-    {'id': 'avataaars', 'label': '人間'},
-    {'id': 'lorelei', 'label': 'ゆるキャラ'},
-    {'id': 'croodles', 'label': '手描き'},
-    {'id': 'adventurer', 'label': '冒険者'},
-    {'id': 'bottts', 'label': 'ロボット'},
-    {'id': 'set2', 'label': 'モンスター'},
-    {'id': 'set4', 'label': 'ねこ'},
-    {'id': 'pixel-art', 'label': 'ドット絵'},
-    {'id': 'identicon', 'label': '抽象'},
-  ];
+  File? _selectedPhotoFile;
+  bool _isPickingPhoto = false;
 
   @override
   void initState() {
@@ -57,6 +51,9 @@ class _MemberEditDialogState extends State<MemberEditDialog> {
     _emailController = TextEditingController(text: widget.member?.email ?? '');
     _addressController = TextEditingController(text: widget.member?.address ?? '');
     _photoUrlController = TextEditingController(text: widget.member?.photoUrl ?? '');
+    _urlInputController = TextEditingController(
+      text: (widget.member?.photoUrl?.startsWith('http') ?? false) ? widget.member!.photoUrl : '',
+    );
     _notesController = TextEditingController(text: widget.member?.notes ?? '');
     _favoriteHymnController = TextEditingController(text: widget.member?.favoriteHymn ?? '');
     
@@ -80,15 +77,96 @@ class _MemberEditDialogState extends State<MemberEditDialog> {
     _emailController.dispose();
     _addressController.dispose();
     _photoUrlController.dispose();
+    _urlInputController.dispose();
     _notesController.dispose();
     _favoriteHymnController.dispose();
     super.dispose();
+  }
+
+  Future<void> _pickPhoto() async {
+    setState(() => _isPickingPhoto = true);
+    final file = await PhotoStorageService.pickImage();
+    setState(() {
+      _isPickingPhoto = false;
+      if (file != null) {
+        _selectedPhotoFile = file;
+        _photoUrlController.text = ''; // ファイル選択時はURLをクリア
+      }
+    });
+  }
+
+  void _showPresetPicker() {
+    showModalBottomSheet(
+      context: context,
+      builder: (context) => Container(
+        padding: const EdgeInsets.all(16),
+        height: 280,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const Text('プリセットアバターを選択', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                IconButton(onPressed: () => Navigator.pop(context), icon: const Icon(Icons.close)),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Expanded(
+              child: GridView.builder(
+                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 6,
+                  mainAxisSpacing: 8,
+                  crossAxisSpacing: 8,
+                ),
+                itemCount: presetAvatars.length,
+                itemBuilder: (context, index) {
+                  final preset = presetAvatars[index];
+                  final isSelected = _photoUrlController.text == preset.dbValue && _selectedPhotoFile == null;
+                  return InkWell(
+                    onTap: () {
+                      setState(() {
+                        _photoUrlController.text = preset.dbValue;
+                        _urlInputController.text = '';
+                        _selectedPhotoFile = null;
+                      });
+                      Navigator.pop(context);
+                    },
+                    child: Container(
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: isSelected ? AppColors.primary : Colors.transparent,
+                          width: 3,
+                        ),
+                      ),
+                      child: CircleAvatar(
+                        radius: 24,
+                        backgroundImage: AssetImage(preset.assetPath),
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildPhotoPreview() {
+    return MemberAvatar(
+      photoUrl: _photoUrlController.text,
+      name: _nameController.text,
+      selectedFile: _selectedPhotoFile,
+      radius: 32,
+    );
   }
   
   @override
   Widget build(BuildContext context) {
     final isEditing = widget.member != null;
-    final dateFormatter = DateFormat('yyyy/MM/dd');
 
     return AlertDialog(
       title: Text(isEditing ? 'メンバーを編集' : 'メンバーを追加'),
@@ -134,115 +212,143 @@ class _MemberEditDialogState extends State<MemberEditDialog> {
                 
                 const SizedBox(height: 16),
                 
-                // Photo URL & Preview
+                // 写真選択セクション
+                Text(
+                  'プロフィール写真',
+                  style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                ),
+                const SizedBox(height: 8),
                 Row(
-                  crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
-                    Expanded(
-                      child: TextFormField(
-                        controller: _photoUrlController,
-                        decoration: const InputDecoration(
-                          labelText: '顔写真URL',
-                          hintText: 'https://example.com/photo.jpg',
-                          prefixIcon: Icon(Icons.image),
-                        ),
-                        onChanged: (value) => setState(() {}),
-                      ),
-                    ),
+                    // プレビュー
+                    _buildPhotoPreview(),
                     const SizedBox(width: 16),
-                    CircleAvatar(
-                      radius: 24,
-                      backgroundColor: AppColors.outline,
-                      backgroundImage: _photoUrlController.text.isNotEmpty
-                          ? NetworkImage(_photoUrlController.text)
-                          : null,
-                      child: (_photoUrlController.text.isEmpty)
-                          ? const Icon(Icons.person, color: Colors.white)
-                          : null,
+                    // ボタン群
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Expanded(
+                                child: ElevatedButton.icon(
+                                  onPressed: _isPickingPhoto ? null : _pickPhoto,
+                                  icon: _isPickingPhoto 
+                                      ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2))
+                                      : const Icon(Icons.photo_library, size: 16),
+                                  label: const Text('写真を選択', style: TextStyle(fontSize: 12)),
+                                  style: ElevatedButton.styleFrom(
+                                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: OutlinedButton.icon(
+                                  onPressed: _showPresetPicker,
+                                  icon: const Icon(Icons.face, size: 16),
+                                  label: const Text('プリセット', style: TextStyle(fontSize: 12)),
+                                  style: OutlinedButton.styleFrom(
+                                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          if (_selectedPhotoFile != null || _photoUrlController.text.isNotEmpty)
+                            TextButton(
+                              onPressed: () {
+                                setState(() {
+                                  _selectedPhotoFile = null;
+                                  _photoUrlController.text = '';
+                                });
+                              },
+                              child: const Text('リセット', style: TextStyle(color: Colors.red, fontSize: 11)),
+                            ),
+                        ],
+                      ),
                     ),
                   ],
                 ),
                 
                 const SizedBox(height: 12),
                 
-                // Avatar Selection Styles
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 0,
-                  children: _avatarStyles.map((style) {
-                    final isSelected = _avatarStyle == style['id'];
-                    return ChoiceChip(
-                      label: Text(style['label']!, style: const TextStyle(fontSize: 11)),
-                      selected: isSelected,
-                      onSelected: (val) {
-                        if (val) setState(() => _avatarStyle = style['id']!);
-                      },
-                      padding: EdgeInsets.zero,
-                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    );
-                  }).toList(),
-                ),
-
-                const SizedBox(height: 12),
-                
-                // Avatar Selection Grid
-                SizedBox(
-                  height: 120,
-                  child: GridView.builder(
-                    scrollDirection: Axis.horizontal,
-                    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: 2,
-                      mainAxisSpacing: 8,
-                      crossAxisSpacing: 8,
+                // カラーアバターとURL入力をより控えめに
+                ExpansionTile(
+                  title: const Text('その他のオプション (カラー・URL)', style: TextStyle(fontSize: 12)),
+                  tilePadding: EdgeInsets.zero,
+                  childrenPadding: const EdgeInsets.only(bottom: 8),
+                  children: [
+                    const Text('カラーアバター', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        Colors.red,
+                        Colors.pink,
+                        Colors.purple,
+                        Colors.deepPurple,
+                        Colors.indigo,
+                        Colors.blue,
+                        Colors.lightBlue,
+                        Colors.cyan,
+                        Colors.teal,
+                        Colors.green,
+                        Colors.lightGreen,
+                        Colors.amber,
+                        Colors.orange,
+                        Colors.deepOrange,
+                        Colors.brown,
+                        Colors.grey,
+                        Colors.blueGrey,
+                      ].map((color) {
+                        final colorHex = '#${color.value.toRadixString(16).substring(2).toUpperCase()}';
+                        final isSelected = _photoUrlController.text == colorHex && _selectedPhotoFile == null;
+                        return InkWell(
+                          onTap: () {
+                            setState(() {
+                              _photoUrlController.text = colorHex;
+                              _urlInputController.text = ''; // URL入力をクリア
+                              _selectedPhotoFile = null;
+                            });
+                          },
+                          child: Container(
+                            width: 28,
+                            height: 28,
+                            decoration: BoxDecoration(
+                              color: color,
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: isSelected ? Colors.black : Colors.transparent,
+                                width: 2,
+                              ),
+                            ),
+                            child: isSelected
+                                ? const Icon(Icons.check, color: Colors.white, size: 14)
+                                : null,
+                          ),
+                        );
+                      }).toList(),
                     ),
-                    itemCount: 20,
-                    itemBuilder: (context, index) {
-                      final String url;
-                      if (_avatarStyle == 'set2' || _avatarStyle == 'set4') {
-                        // RoboHash API for monsters and cats
-                        url = 'https://robohash.org/${_avatarStyle}_${index + 1}.png?set=$_avatarStyle';
-                      } else {
-                        // DiceBear API for others
-                        url = 'https://api.dicebear.com/7.x/$_avatarStyle/png?seed=${index + 1}';
-                      }
-                      
-                      final isSelected = _photoUrlController.text == url;
-                      
-                      return InkWell(
-                        onTap: () {
-                          setState(() {
-                            _photoUrlController.text = url;
-                          });
-                        },
-                        child: Container(
-                          decoration: BoxDecoration(
-                            border: Border.all(
-                              color: isSelected ? AppColors.primary : AppColors.outline,
-                              width: isSelected ? 2 : 1,
-                            ),
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: ClipRRect(
-                            borderRadius: BorderRadius.circular(6),
-                            child: Image.network(
-                              url,
-                              loadingBuilder: (context, child, loadingProgress) {
-                                if (loadingProgress == null) return child;
-                                return Center(
-                                  child: CircularProgressIndicator(
-                                    value: loadingProgress.expectedTotalBytes != null
-                                        ? loadingProgress.cumulativeBytesLoaded / loadingProgress.expectedTotalBytes!
-                                        : null,
-                                    strokeWidth: 2,
-                                  ),
-                                );
-                              },
-                            ),
-                          ),
-                        ),
-                      );
-                    },
-                  ),
+                    const SizedBox(height: 16),
+                    TextFormField(
+                      controller: _urlInputController,
+                      decoration: const InputDecoration(
+                        labelText: '画像のURLから指定',
+                        hintText: 'https://...',
+                        isDense: true,
+                        contentPadding: EdgeInsets.symmetric(vertical: 8, horizontal: 12),
+                      ),
+                      style: const TextStyle(fontSize: 12),
+                      onChanged: (val) {
+                        setState(() {
+                          _photoUrlController.text = val;
+                          _selectedPhotoFile = null;
+                        });
+                      },
+                    ),
+                  ],
                 ),
                 
                 const SizedBox(height: 16),
@@ -444,6 +550,7 @@ class _MemberEditDialogState extends State<MemberEditDialog> {
                 'photoUrl': _photoUrlController.text.trim().isNotEmpty
                     ? _photoUrlController.text.trim()
                     : null,
+                'selectedPhotoFile': _selectedPhotoFile,
                 'birthDate': _birthDate,
                 'isBirthYearUnknown': _isBirthYearUnknown,
                 'baptismDate': _baptismDate,

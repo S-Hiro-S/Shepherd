@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../database/app_database.dart';
-import '../../../../providers/member_provider.dart';
 import '../../../../providers/category_group_provider.dart';
+import '../../../../providers/meeting_type_provider.dart'; // for masterRepositoryProvider
 import '../../../../theme/app_colors.dart';
 import 'package:drift/drift.dart' hide Column;
 
@@ -105,16 +105,16 @@ class MinistryGroupSettings extends ConsumerWidget {
           ElevatedButton(
             onPressed: () async {
               if (nameController.text.isNotEmpty) {
-                final db = ref.read(databaseProvider);
+                final repository = ref.read(masterRepositoryProvider);
                 final name = nameController.text.trim();
-                final existing = await db.findInactiveMinistryGroupByName(name);
+                final existing = await repository.findInactiveMinistryGroupByName(name);
                 if (existing != null && context.mounted) {
                   Navigator.pop(context);
                   _showReactivateSuggestion(context, ref, existing);
                   return;
                 }
                 final now = DateTime.now();
-                await db.insertMinistryGroup(CustomMinistryGroupsCompanion.insert(name: name, displayOrder: Value(count), createdAt: now, updatedAt: now));
+                await repository.insertMinistryGroup(CustomMinistryGroupsCompanion.insert(name: name, displayOrder: Value(count), createdAt: now, updatedAt: now));
                 if (context.mounted) Navigator.pop(context);
               }
             },
@@ -138,12 +138,12 @@ class MinistryGroupSettings extends ConsumerWidget {
       ),
     );
     if (confirmed == true) {
-      await ref.read(databaseProvider).reactivateMinistryGroup(existing.id);
+      await ref.read(masterRepositoryProvider).reactivateMinistryGroup(existing.id);
     } else if (confirmed == false && context.mounted) {
-      final db = ref.read(databaseProvider);
-      final grps = await db.getActiveMinistryGroups();
+      final repository = ref.read(masterRepositoryProvider);
+      final grps = await repository.getActiveMinistryGroups();
       final now = DateTime.now();
-      await db.insertMinistryGroup(CustomMinistryGroupsCompanion.insert(name: existing.name, displayOrder: Value(grps.length), createdAt: now, updatedAt: now));
+      await repository.insertMinistryGroup(CustomMinistryGroupsCompanion.insert(name: existing.name, displayOrder: Value(grps.length), createdAt: now, updatedAt: now));
     }
   }
 
@@ -159,7 +159,7 @@ class MinistryGroupSettings extends ConsumerWidget {
           ElevatedButton(
             onPressed: () async {
               if (nameController.text.isNotEmpty) {
-                await ref.read(databaseProvider).updateMinistryGroup(grp.copyWith(name: nameController.text.trim(), updatedAt: DateTime.now()));
+                await ref.read(masterRepositoryProvider).updateMinistryGroup(grp.copyWith(name: nameController.text.trim(), updatedAt: DateTime.now()));
                 if (context.mounted) Navigator.pop(context);
               }
             },
@@ -182,11 +182,11 @@ class MinistryGroupSettings extends ConsumerWidget {
         ],
       ),
     );
-    if (confirmed == true) await ref.read(databaseProvider).deactivateMinistryGroup(grp.id);
+    if (confirmed == true) await ref.read(masterRepositoryProvider).deactivateMinistryGroup(grp.id);
   }
 
   Future<void> _reactivate(BuildContext context, WidgetRef ref, CustomMinistryGroup grp) async {
-    await ref.read(databaseProvider).reactivateMinistryGroup(grp.id);
+    await ref.read(masterRepositoryProvider).reactivateMinistryGroup(grp.id);
     if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('「${grp.name}」を復活しました')));
   }
 }

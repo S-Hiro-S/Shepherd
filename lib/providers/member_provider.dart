@@ -1,9 +1,12 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:drift/drift.dart' show Value;
 import '../database/app_database.dart';
+import '../repositories/member_repository.dart';
 import '../models/member_category.dart';
 import '../models/ministry_group.dart';
 import '../models/gender.dart';
+import '../models/app_mode.dart';
+import 'app_mode_provider.dart';
 
 /// データベースプロバイダー
 final databaseProvider = Provider<AppDatabase>((ref) {
@@ -12,10 +15,24 @@ final databaseProvider = Provider<AppDatabase>((ref) {
   return db;
 });
 
+/// リポジトリプロバイダー
+/// 現在のモードに応じて最適なリポジトリの実装を返します。
+final memberRepositoryProvider = Provider<MemberRepository>((ref) {
+  final mode = ref.watch(appModeProvider);
+  final db = ref.watch(databaseProvider);
+  
+  switch (mode) {
+    case AppMode.standaloneLocal:
+      return LocalMemberRepository(db);
+    case AppMode.cloudSync:
+      return LocalMemberRepository(db);
+  }
+});
+
 /// 全アクティブメンバーをストリームで提供
 final allMembersProvider = StreamProvider<List<Member>>((ref) {
-  final db = ref.watch(databaseProvider);
-  return db.watchAllActiveMembers();
+  final repository = ref.watch(memberRepositoryProvider);
+  return repository.watchAllActiveMembers();
 });
 
 /// メンバー検索クエリ
@@ -23,20 +40,25 @@ final memberSearchQueryProvider = StateProvider<String>((ref) => '');
 
 /// フィルタリングされたメンバーリスト
 final filteredMembersProvider = FutureProvider<List<Member>>((ref) async {
-  final db = ref.watch(databaseProvider);
+  final repository = ref.watch(memberRepositoryProvider);
   final query = ref.watch(memberSearchQueryProvider);
   
   if (query.isEmpty) {
-    return db.getAllActiveMembers();
+    return repository.getAllActiveMembers();
   }
-  return db.searchMembers(query);
+  
+  // searchMembers が Stream を返すようにリポジトリを定義したので
+  // ここでは一度だけ取得するために first を使用するか、リポジトリ側を調整する。
+  // 今回はリポジトリの searchMembers を Future 版に合わせて修正するか、
+  // Stream.first を使う。
+  return repository.searchMembers(query).first;
 });
 
 /// メンバー操作用Notifier
 class MemberNotifier extends StateNotifier<AsyncValue<void>> {
-  final AppDatabase _db;
+  final MemberRepository _repository;
   
-  MemberNotifier(this._db) : super(const AsyncValue.data(null));
+  MemberNotifier(this._repository) : super(const AsyncValue.data(null));
   
   /// メンバーを追加
   Future<int> addMember({
@@ -61,7 +83,7 @@ class MemberNotifier extends StateNotifier<AsyncValue<void>> {
     state = const AsyncValue.loading();
     try {
       final now = DateTime.now();
-      final id = await _db.insertMember(
+      final id = await _repository.addMember(
         MembersCompanion.insert(
           name: name,
           furigana: Value(furigana),
@@ -97,7 +119,7 @@ class MemberNotifier extends StateNotifier<AsyncValue<void>> {
   Future<void> updateMember(Member member) async {
     state = const AsyncValue.loading();
     try {
-      await _db.updateMember(member);
+      await _repository.updateMember(member);
       state = const AsyncValue.data(null);
     } catch (e, st) {
       state = AsyncValue.error(e, st);
@@ -109,10 +131,19 @@ class MemberNotifier extends StateNotifier<AsyncValue<void>> {
   Future<void> deactivateMember(int id) async {
     state = const AsyncValue.loading();
     try {
-      await _db.deactivateMember(id);
+      await _repository.deactivateMember(id);
       state = const AsyncValue.data(null);
     } catch (e, st) {
       state = AsyncValue.error(e, st);
+      rethrow;
+    }
+  }
+
+  /// メンバーの写真URLのみを更新
+  Future<void> updateMemberPhotoUrl(int memberId, String photoUrl) async {
+    try {
+      await _repository.updateMemberPhotoUrl(memberId, photoUrl);
+    } catch (e) {
       rethrow;
     }
   }
@@ -121,6 +152,6 @@ class MemberNotifier extends StateNotifier<AsyncValue<void>> {
 /// メンバー操作プロバイダー
 final memberNotifierProvider =
     StateNotifierProvider<MemberNotifier, AsyncValue<void>>((ref) {
-  final db = ref.watch(databaseProvider);
-  return MemberNotifier(db);
+  final repository = ref.watch(memberRepositoryProvider);
+  return MemberNotifier(repository);
 });

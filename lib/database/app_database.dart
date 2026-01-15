@@ -5,6 +5,7 @@ import '../models/member_category.dart';
 import '../models/attendance_method.dart';
 import '../models/ministry_group.dart';
 import '../models/gender.dart';
+import '../models/monthly_report_item.dart';
 
 part 'app_database.g.dart';
 
@@ -26,7 +27,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor]) : super(executor ?? _openConnection());
 
   @override
-  int get schemaVersion => 16;
+  int get schemaVersion => 18;
 
   static QueryExecutor _openConnection() {
     return driftDatabase(name: 'shepherd_db');
@@ -139,6 +140,12 @@ class AppDatabase extends _$AppDatabase {
           await m.addColumn(attendanceRecords, attendanceRecords.memo);
           await m.addColumn(attendanceMembers, attendanceMembers.memo);
         }
+        if (from < 17) {
+          await m.addColumn(attendanceRecords, attendanceRecords.specialEventName);
+        }
+        if (from < 18) {
+          await m.addColumn(attendanceRecords, attendanceRecords.offeringAmount);
+        }
       },
     );
   }
@@ -224,7 +231,12 @@ class AppDatabase extends _$AppDatabase {
     return (select(members)..where((m) => m.id.equals(id))).watchSingleOrNull();
   }
 
-  // ============ ?????? ============
+  Future<void> updateMemberPhotoUrl(int memberId, String photoUrl) {
+    return (update(members)..where((m) => m.id.equals(memberId)))
+        .write(MembersCompanion(photoUrl: Value(photoUrl), updatedAt: Value(DateTime.now())));
+  }
+
+  // ============ 集会種別 ============
 
   Future<List<MeetingType>> getAllActiveMeetingTypes() {
     return (select(meetingTypes)..where((t) => t.isActive.equals(true))..orderBy([(t) => OrderingTerm.asc(t.displayOrder)])).get();
@@ -360,10 +372,18 @@ class AppDatabase extends _$AppDatabase {
 
   // ============ ?????? ============
 
-  Future<AttendanceRecord?> getAttendanceRecord(DateTime date, int meetingTypeId) {
+  Future<AttendanceRecord?> getAttendanceRecord(DateTime date, int meetingTypeId, {String? specialEventName}) {
     final dateOnly = DateTime(date.year, date.month, date.day);
     final nextDay = dateOnly.add(const Duration(days: 1));
-    return (select(attendanceRecords)..where((r) => r.date.isBiggerOrEqualValue(dateOnly) & r.date.isSmallerThanValue(nextDay) & r.meetingTypeId.equals(meetingTypeId))).getSingleOrNull();
+    final query = select(attendanceRecords)..where((r) => 
+      r.date.isBiggerOrEqualValue(dateOnly) & 
+      r.date.isSmallerThanValue(nextDay) & 
+      r.meetingTypeId.equals(meetingTypeId) &
+      (specialEventName != null 
+        ? r.specialEventName.equals(specialEventName) 
+        : r.specialEventName.isNull())
+    );
+    return query.getSingleOrNull();
   }
 
   Future<int> insertAttendanceRecord(AttendanceRecordsCompanion record) {
@@ -445,6 +465,67 @@ class AppDatabase extends _$AppDatabase {
     if (records.isEmpty) return 0;
     final total = records.fold<int>(0, (sum, r) => sum + r.totalCount);
     return total / records.length;
+  }
+
+  Future<List<MonthlyReportItem>> getMonthlyReportData(int year, int month) async {
+    // month = 0 の場合は全期間（その年の1月1日〜翌年1月1日）
+    final start = month == 0 ? DateTime(year, 1, 1) : DateTime(year, month, 1);
+    final end = month == 0 ? DateTime(year + 1, 1, 1) : DateTime(year, month + 1, 1);
+    
+    // 期間内のAttendanceRecordを取得（集会種別も結合して名前を取得）
+    final query = select(attendanceRecords).join([
+      leftOuterJoin(meetingTypes, meetingTypes.id.equalsExp(attendanceRecords.meetingTypeId))
+    ]);
+    query.where(attendanceRecords.date.isBiggerOrEqualValue(start) & 
+                attendanceRecords.date.isSmallerThanValue(end));
+    query.orderBy([OrderingTerm.asc(attendanceRecords.date)]);
+    
+    final rows = await query.get();
+    
+    final List<MonthlyReportItem> results = [];
+    
+    for (final row in rows) {
+      final record = row.readTable(attendanceRecords);
+      final meetingType = row.readTableOrNull(meetingTypes);
+      final meetingName = (record.specialEventName != null && record.specialEventName!.isNotEmpty) 
+          ? '特別集会：${record.specialEventName}' 
+          : (meetingType?.name ?? '不明な集会');
+      
+      // 大人・子供の人数を集計
+      final membersQuery = select(attendanceMembers).join([
+        innerJoin(members, members.id.equalsExp(attendanceMembers.memberId))
+      ]);
+      membersQuery.where(attendanceMembers.attendanceId.equals(record.id));
+      
+      final memberRows = await membersQuery.get();
+      
+      int adult = 0;
+      int child = 0;
+      
+      for (final mRow in memberRows) {
+        final member = mRow.readTable(members);
+        if (member.ministryGroup == MinistryGroup.kodomo) {
+          child++;
+        } else {
+          adult++;
+        }
+      }
+      
+      // 合計人数はテーブルの値を優先（内訳が0でも合計は表示されるようにする）
+      final total = record.totalCount > (adult + child) ? record.totalCount : (adult + child);
+      
+      results.add(MonthlyReportItem(
+        date: record.date,
+        meetingName: meetingName,
+        adultCount: adult,
+        childCount: child,
+        totalCount: total,
+        offeringAmount: record.offeringAmount,
+        note: record.memo,
+      ));
+    }
+    
+    return results;
   }
 
   Future<List<AttendanceRecord>> getAttendanceRecordsForYear(int year) async {
@@ -538,17 +619,21 @@ class AppDatabase extends _$AppDatabase {
     return (select(meetingRegulars)..where((r) => r.meetingTypeId.equals(meetingTypeId))).watch().map((list) => list.map((r) => r.memberId).toList());
   }
 
-  Future<void> upsertAttendanceRecord(DateTime date, int meetingTypeId, Map<int, AttendanceMethod> attendanceMap, {String? memo}) async {
+  Future<void> upsertAttendanceRecord(DateTime date, int meetingTypeId, Map<int, AttendanceMethod> attendanceMap, {String? memo, String? specialEventName, int? offeringAmount, bool updateAttendanceMembers = true}) async {
     await transaction(() async {
       final dateOnly = DateTime(date.year, date.month, date.day);
-      final existing = await getAttendanceRecord(dateOnly, meetingTypeId);
+      final existing = await getAttendanceRecord(dateOnly, meetingTypeId, specialEventName: specialEventName);
       int recordId;
       final now = DateTime.now();
       if (existing != null) {
         recordId = existing.id;
-        await (delete(attendanceMembers)..where((m) => m.attendanceId.equals(recordId))).go();
+        if (updateAttendanceMembers) {
+          await (delete(attendanceMembers)..where((m) => m.attendanceId.equals(recordId))).go();
+        }
         await (update(attendanceRecords)..where((r) => r.id.equals(recordId))).write(AttendanceRecordsCompanion(
           memo: Value(memo),
+          specialEventName: Value(specialEventName),
+          offeringAmount: Value(offeringAmount),
           updatedAt: Value(now),
         ));
       } else {
@@ -556,23 +641,30 @@ class AppDatabase extends _$AppDatabase {
           date: dateOnly, 
           meetingTypeId: meetingTypeId, 
           memo: Value(memo),
+          specialEventName: Value(specialEventName),
+          offeringAmount: Value(offeringAmount),
           totalCount: const Value(0), 
           createdAt: now, 
           updatedAt: now,
         ));
       }
-      for (final entry in attendanceMap.entries) {
-        await into(attendanceMembers).insert(AttendanceMembersCompanion.insert(
-          attendanceId: recordId, 
-          memberId: entry.key, 
-          checkedAt: now, 
-          method: Value(entry.value),
+      if (updateAttendanceMembers) {
+        for (final entry in attendanceMap.entries) {
+          await into(attendanceMembers).insert(AttendanceMembersCompanion.insert(
+            attendanceId: recordId, 
+            memberId: entry.key, 
+            checkedAt: now, 
+            method: Value(entry.value),
+          ));
+        }
+      }
+      // メンバー情報の更新を行う場合のみ、人数を最新の状態に更新
+      if (updateAttendanceMembers && attendanceMap.isNotEmpty) {
+        await (update(attendanceRecords)..where((r) => r.id.equals(recordId))).write(AttendanceRecordsCompanion(
+          totalCount: Value(attendanceMap.length), 
+          updatedAt: Value(now),
         ));
       }
-      await (update(attendanceRecords)..where((r) => r.id.equals(recordId))).write(AttendanceRecordsCompanion(
-        totalCount: Value(attendanceMap.length), 
-        updatedAt: Value(now),
-      ));
     });
   }
 

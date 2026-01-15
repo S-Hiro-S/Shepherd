@@ -1598,6 +1598,18 @@ class $AttendanceRecordsTable extends AttendanceRecords
   late final GeneratedColumn<String> memo = GeneratedColumn<String>(
       'memo', aliasedName, true,
       type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _specialEventNameMeta =
+      const VerificationMeta('specialEventName');
+  @override
+  late final GeneratedColumn<String> specialEventName = GeneratedColumn<String>(
+      'special_event_name', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _offeringAmountMeta =
+      const VerificationMeta('offeringAmount');
+  @override
+  late final GeneratedColumn<int> offeringAmount = GeneratedColumn<int>(
+      'offering_amount', aliasedName, true,
+      type: DriftSqlType.int, requiredDuringInsert: false);
   static const VerificationMeta _totalCountMeta =
       const VerificationMeta('totalCount');
   @override
@@ -1653,6 +1665,8 @@ class $AttendanceRecordsTable extends AttendanceRecords
         meetingTypeId,
         notes,
         memo,
+        specialEventName,
+        offeringAmount,
         totalCount,
         cloudDocId,
         lastSyncedAt,
@@ -1695,6 +1709,18 @@ class $AttendanceRecordsTable extends AttendanceRecords
     if (data.containsKey('memo')) {
       context.handle(
           _memoMeta, memo.isAcceptableOrUnknown(data['memo']!, _memoMeta));
+    }
+    if (data.containsKey('special_event_name')) {
+      context.handle(
+          _specialEventNameMeta,
+          specialEventName.isAcceptableOrUnknown(
+              data['special_event_name']!, _specialEventNameMeta));
+    }
+    if (data.containsKey('offering_amount')) {
+      context.handle(
+          _offeringAmountMeta,
+          offeringAmount.isAcceptableOrUnknown(
+              data['offering_amount']!, _offeringAmountMeta));
     }
     if (data.containsKey('total_count')) {
       context.handle(
@@ -1753,6 +1779,10 @@ class $AttendanceRecordsTable extends AttendanceRecords
           .read(DriftSqlType.string, data['${effectivePrefix}notes']),
       memo: attachedDatabase.typeMapping
           .read(DriftSqlType.string, data['${effectivePrefix}memo']),
+      specialEventName: attachedDatabase.typeMapping.read(
+          DriftSqlType.string, data['${effectivePrefix}special_event_name']),
+      offeringAmount: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}offering_amount']),
       totalCount: attachedDatabase.typeMapping
           .read(DriftSqlType.int, data['${effectivePrefix}total_count'])!,
       cloudDocId: attachedDatabase.typeMapping
@@ -1793,6 +1823,12 @@ class AttendanceRecord extends DataClass
   /// 集会メモ（任意）
   final String? memo;
 
+  /// 特別集会名（特別集会の場合のみ使用、通常集会はnull）
+  final String? specialEventName;
+
+  /// 献金額（任意）
+  final int? offeringAmount;
+
   /// 出席人数（計算値）
   final int totalCount;
 
@@ -1815,6 +1851,8 @@ class AttendanceRecord extends DataClass
       required this.meetingTypeId,
       this.notes,
       this.memo,
+      this.specialEventName,
+      this.offeringAmount,
       required this.totalCount,
       this.cloudDocId,
       this.lastSyncedAt,
@@ -1833,6 +1871,12 @@ class AttendanceRecord extends DataClass
     }
     if (!nullToAbsent || memo != null) {
       map['memo'] = Variable<String>(memo);
+    }
+    if (!nullToAbsent || specialEventName != null) {
+      map['special_event_name'] = Variable<String>(specialEventName);
+    }
+    if (!nullToAbsent || offeringAmount != null) {
+      map['offering_amount'] = Variable<int>(offeringAmount);
     }
     map['total_count'] = Variable<int>(totalCount);
     if (!nullToAbsent || cloudDocId != null) {
@@ -1858,6 +1902,12 @@ class AttendanceRecord extends DataClass
       notes:
           notes == null && nullToAbsent ? const Value.absent() : Value(notes),
       memo: memo == null && nullToAbsent ? const Value.absent() : Value(memo),
+      specialEventName: specialEventName == null && nullToAbsent
+          ? const Value.absent()
+          : Value(specialEventName),
+      offeringAmount: offeringAmount == null && nullToAbsent
+          ? const Value.absent()
+          : Value(offeringAmount),
       totalCount: Value(totalCount),
       cloudDocId: cloudDocId == null && nullToAbsent
           ? const Value.absent()
@@ -1883,6 +1933,8 @@ class AttendanceRecord extends DataClass
       meetingTypeId: serializer.fromJson<int>(json['meetingTypeId']),
       notes: serializer.fromJson<String?>(json['notes']),
       memo: serializer.fromJson<String?>(json['memo']),
+      specialEventName: serializer.fromJson<String?>(json['specialEventName']),
+      offeringAmount: serializer.fromJson<int?>(json['offeringAmount']),
       totalCount: serializer.fromJson<int>(json['totalCount']),
       cloudDocId: serializer.fromJson<String?>(json['cloudDocId']),
       lastSyncedAt: serializer.fromJson<DateTime?>(json['lastSyncedAt']),
@@ -1901,6 +1953,8 @@ class AttendanceRecord extends DataClass
       'meetingTypeId': serializer.toJson<int>(meetingTypeId),
       'notes': serializer.toJson<String?>(notes),
       'memo': serializer.toJson<String?>(memo),
+      'specialEventName': serializer.toJson<String?>(specialEventName),
+      'offeringAmount': serializer.toJson<int?>(offeringAmount),
       'totalCount': serializer.toJson<int>(totalCount),
       'cloudDocId': serializer.toJson<String?>(cloudDocId),
       'lastSyncedAt': serializer.toJson<DateTime?>(lastSyncedAt),
@@ -1917,6 +1971,8 @@ class AttendanceRecord extends DataClass
           int? meetingTypeId,
           Value<String?> notes = const Value.absent(),
           Value<String?> memo = const Value.absent(),
+          Value<String?> specialEventName = const Value.absent(),
+          Value<int?> offeringAmount = const Value.absent(),
           int? totalCount,
           Value<String?> cloudDocId = const Value.absent(),
           Value<DateTime?> lastSyncedAt = const Value.absent(),
@@ -1930,6 +1986,11 @@ class AttendanceRecord extends DataClass
         meetingTypeId: meetingTypeId ?? this.meetingTypeId,
         notes: notes.present ? notes.value : this.notes,
         memo: memo.present ? memo.value : this.memo,
+        specialEventName: specialEventName.present
+            ? specialEventName.value
+            : this.specialEventName,
+        offeringAmount:
+            offeringAmount.present ? offeringAmount.value : this.offeringAmount,
         totalCount: totalCount ?? this.totalCount,
         cloudDocId: cloudDocId.present ? cloudDocId.value : this.cloudDocId,
         lastSyncedAt:
@@ -1948,6 +2009,12 @@ class AttendanceRecord extends DataClass
           : this.meetingTypeId,
       notes: data.notes.present ? data.notes.value : this.notes,
       memo: data.memo.present ? data.memo.value : this.memo,
+      specialEventName: data.specialEventName.present
+          ? data.specialEventName.value
+          : this.specialEventName,
+      offeringAmount: data.offeringAmount.present
+          ? data.offeringAmount.value
+          : this.offeringAmount,
       totalCount:
           data.totalCount.present ? data.totalCount.value : this.totalCount,
       cloudDocId:
@@ -1970,6 +2037,8 @@ class AttendanceRecord extends DataClass
           ..write('meetingTypeId: $meetingTypeId, ')
           ..write('notes: $notes, ')
           ..write('memo: $memo, ')
+          ..write('specialEventName: $specialEventName, ')
+          ..write('offeringAmount: $offeringAmount, ')
           ..write('totalCount: $totalCount, ')
           ..write('cloudDocId: $cloudDocId, ')
           ..write('lastSyncedAt: $lastSyncedAt, ')
@@ -1988,6 +2057,8 @@ class AttendanceRecord extends DataClass
       meetingTypeId,
       notes,
       memo,
+      specialEventName,
+      offeringAmount,
       totalCount,
       cloudDocId,
       lastSyncedAt,
@@ -2004,6 +2075,8 @@ class AttendanceRecord extends DataClass
           other.meetingTypeId == this.meetingTypeId &&
           other.notes == this.notes &&
           other.memo == this.memo &&
+          other.specialEventName == this.specialEventName &&
+          other.offeringAmount == this.offeringAmount &&
           other.totalCount == this.totalCount &&
           other.cloudDocId == this.cloudDocId &&
           other.lastSyncedAt == this.lastSyncedAt &&
@@ -2019,6 +2092,8 @@ class AttendanceRecordsCompanion extends UpdateCompanion<AttendanceRecord> {
   final Value<int> meetingTypeId;
   final Value<String?> notes;
   final Value<String?> memo;
+  final Value<String?> specialEventName;
+  final Value<int?> offeringAmount;
   final Value<int> totalCount;
   final Value<String?> cloudDocId;
   final Value<DateTime?> lastSyncedAt;
@@ -2032,6 +2107,8 @@ class AttendanceRecordsCompanion extends UpdateCompanion<AttendanceRecord> {
     this.meetingTypeId = const Value.absent(),
     this.notes = const Value.absent(),
     this.memo = const Value.absent(),
+    this.specialEventName = const Value.absent(),
+    this.offeringAmount = const Value.absent(),
     this.totalCount = const Value.absent(),
     this.cloudDocId = const Value.absent(),
     this.lastSyncedAt = const Value.absent(),
@@ -2046,6 +2123,8 @@ class AttendanceRecordsCompanion extends UpdateCompanion<AttendanceRecord> {
     required int meetingTypeId,
     this.notes = const Value.absent(),
     this.memo = const Value.absent(),
+    this.specialEventName = const Value.absent(),
+    this.offeringAmount = const Value.absent(),
     this.totalCount = const Value.absent(),
     this.cloudDocId = const Value.absent(),
     this.lastSyncedAt = const Value.absent(),
@@ -2063,6 +2142,8 @@ class AttendanceRecordsCompanion extends UpdateCompanion<AttendanceRecord> {
     Expression<int>? meetingTypeId,
     Expression<String>? notes,
     Expression<String>? memo,
+    Expression<String>? specialEventName,
+    Expression<int>? offeringAmount,
     Expression<int>? totalCount,
     Expression<String>? cloudDocId,
     Expression<DateTime>? lastSyncedAt,
@@ -2077,6 +2158,8 @@ class AttendanceRecordsCompanion extends UpdateCompanion<AttendanceRecord> {
       if (meetingTypeId != null) 'meeting_type_id': meetingTypeId,
       if (notes != null) 'notes': notes,
       if (memo != null) 'memo': memo,
+      if (specialEventName != null) 'special_event_name': specialEventName,
+      if (offeringAmount != null) 'offering_amount': offeringAmount,
       if (totalCount != null) 'total_count': totalCount,
       if (cloudDocId != null) 'cloud_doc_id': cloudDocId,
       if (lastSyncedAt != null) 'last_synced_at': lastSyncedAt,
@@ -2093,6 +2176,8 @@ class AttendanceRecordsCompanion extends UpdateCompanion<AttendanceRecord> {
       Value<int>? meetingTypeId,
       Value<String?>? notes,
       Value<String?>? memo,
+      Value<String?>? specialEventName,
+      Value<int?>? offeringAmount,
       Value<int>? totalCount,
       Value<String?>? cloudDocId,
       Value<DateTime?>? lastSyncedAt,
@@ -2106,6 +2191,8 @@ class AttendanceRecordsCompanion extends UpdateCompanion<AttendanceRecord> {
       meetingTypeId: meetingTypeId ?? this.meetingTypeId,
       notes: notes ?? this.notes,
       memo: memo ?? this.memo,
+      specialEventName: specialEventName ?? this.specialEventName,
+      offeringAmount: offeringAmount ?? this.offeringAmount,
       totalCount: totalCount ?? this.totalCount,
       cloudDocId: cloudDocId ?? this.cloudDocId,
       lastSyncedAt: lastSyncedAt ?? this.lastSyncedAt,
@@ -2133,6 +2220,12 @@ class AttendanceRecordsCompanion extends UpdateCompanion<AttendanceRecord> {
     }
     if (memo.present) {
       map['memo'] = Variable<String>(memo.value);
+    }
+    if (specialEventName.present) {
+      map['special_event_name'] = Variable<String>(specialEventName.value);
+    }
+    if (offeringAmount.present) {
+      map['offering_amount'] = Variable<int>(offeringAmount.value);
     }
     if (totalCount.present) {
       map['total_count'] = Variable<int>(totalCount.value);
@@ -2166,6 +2259,8 @@ class AttendanceRecordsCompanion extends UpdateCompanion<AttendanceRecord> {
           ..write('meetingTypeId: $meetingTypeId, ')
           ..write('notes: $notes, ')
           ..write('memo: $memo, ')
+          ..write('specialEventName: $specialEventName, ')
+          ..write('offeringAmount: $offeringAmount, ')
           ..write('totalCount: $totalCount, ')
           ..write('cloudDocId: $cloudDocId, ')
           ..write('lastSyncedAt: $lastSyncedAt, ')
@@ -6245,6 +6340,8 @@ typedef $$AttendanceRecordsTableCreateCompanionBuilder
   required int meetingTypeId,
   Value<String?> notes,
   Value<String?> memo,
+  Value<String?> specialEventName,
+  Value<int?> offeringAmount,
   Value<int> totalCount,
   Value<String?> cloudDocId,
   Value<DateTime?> lastSyncedAt,
@@ -6260,6 +6357,8 @@ typedef $$AttendanceRecordsTableUpdateCompanionBuilder
   Value<int> meetingTypeId,
   Value<String?> notes,
   Value<String?> memo,
+  Value<String?> specialEventName,
+  Value<int?> offeringAmount,
   Value<int> totalCount,
   Value<String?> cloudDocId,
   Value<DateTime?> lastSyncedAt,
@@ -6327,6 +6426,14 @@ class $$AttendanceRecordsTableFilterComposer
 
   ColumnFilters<String> get memo => $composableBuilder(
       column: $table.memo, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get specialEventName => $composableBuilder(
+      column: $table.specialEventName,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get offeringAmount => $composableBuilder(
+      column: $table.offeringAmount,
+      builder: (column) => ColumnFilters(column));
 
   ColumnFilters<int> get totalCount => $composableBuilder(
       column: $table.totalCount, builder: (column) => ColumnFilters(column));
@@ -6412,6 +6519,14 @@ class $$AttendanceRecordsTableOrderingComposer
   ColumnOrderings<String> get memo => $composableBuilder(
       column: $table.memo, builder: (column) => ColumnOrderings(column));
 
+  ColumnOrderings<String> get specialEventName => $composableBuilder(
+      column: $table.specialEventName,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get offeringAmount => $composableBuilder(
+      column: $table.offeringAmount,
+      builder: (column) => ColumnOrderings(column));
+
   ColumnOrderings<int> get totalCount => $composableBuilder(
       column: $table.totalCount, builder: (column) => ColumnOrderings(column));
 
@@ -6475,6 +6590,12 @@ class $$AttendanceRecordsTableAnnotationComposer
 
   GeneratedColumn<String> get memo =>
       $composableBuilder(column: $table.memo, builder: (column) => column);
+
+  GeneratedColumn<String> get specialEventName => $composableBuilder(
+      column: $table.specialEventName, builder: (column) => column);
+
+  GeneratedColumn<int> get offeringAmount => $composableBuilder(
+      column: $table.offeringAmount, builder: (column) => column);
 
   GeneratedColumn<int> get totalCount => $composableBuilder(
       column: $table.totalCount, builder: (column) => column);
@@ -6570,6 +6691,8 @@ class $$AttendanceRecordsTableTableManager extends RootTableManager<
             Value<int> meetingTypeId = const Value.absent(),
             Value<String?> notes = const Value.absent(),
             Value<String?> memo = const Value.absent(),
+            Value<String?> specialEventName = const Value.absent(),
+            Value<int?> offeringAmount = const Value.absent(),
             Value<int> totalCount = const Value.absent(),
             Value<String?> cloudDocId = const Value.absent(),
             Value<DateTime?> lastSyncedAt = const Value.absent(),
@@ -6584,6 +6707,8 @@ class $$AttendanceRecordsTableTableManager extends RootTableManager<
             meetingTypeId: meetingTypeId,
             notes: notes,
             memo: memo,
+            specialEventName: specialEventName,
+            offeringAmount: offeringAmount,
             totalCount: totalCount,
             cloudDocId: cloudDocId,
             lastSyncedAt: lastSyncedAt,
@@ -6598,6 +6723,8 @@ class $$AttendanceRecordsTableTableManager extends RootTableManager<
             required int meetingTypeId,
             Value<String?> notes = const Value.absent(),
             Value<String?> memo = const Value.absent(),
+            Value<String?> specialEventName = const Value.absent(),
+            Value<int?> offeringAmount = const Value.absent(),
             Value<int> totalCount = const Value.absent(),
             Value<String?> cloudDocId = const Value.absent(),
             Value<DateTime?> lastSyncedAt = const Value.absent(),
@@ -6612,6 +6739,8 @@ class $$AttendanceRecordsTableTableManager extends RootTableManager<
             meetingTypeId: meetingTypeId,
             notes: notes,
             memo: memo,
+            specialEventName: specialEventName,
+            offeringAmount: offeringAmount,
             totalCount: totalCount,
             cloudDocId: cloudDocId,
             lastSyncedAt: lastSyncedAt,

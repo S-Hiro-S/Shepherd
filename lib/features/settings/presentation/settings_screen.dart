@@ -5,6 +5,9 @@ import './widgets/meeting_type_settings.dart';
 import './widgets/category_settings.dart';
 import './widgets/ministry_group_settings.dart';
 import './widgets/about_app_settings.dart';
+import './widgets/sync_settings.dart';
+import './widgets/theme_settings.dart';
+import './widgets/member_import_export_settings.dart';
 import '../../auth/providers/auth_provider.dart';
 
 class SettingsScreen extends ConsumerWidget {
@@ -19,6 +22,21 @@ class SettingsScreen extends ConsumerWidget {
       body: ListView(
         padding: const EdgeInsets.all(24),
         children: [
+          _buildSectionHeader(context, '外観'),
+          const Card(
+            child: ThemeSettings(),
+          ),
+          const SizedBox(height: 32),
+          _buildSectionHeader(context, 'データ同期設定'),
+          const Card(
+            child: SyncSettings(),
+          ),
+          const SizedBox(height: 32),
+          _buildSectionHeader(context, 'メンバーデータ'),
+          const Card(
+            child: MemberImportExportSettings(),
+          ),
+          const SizedBox(height: 32),
           _buildSectionHeader(context, '集会管理'),
           const Card(
             child: MeetingTypeSettings(),

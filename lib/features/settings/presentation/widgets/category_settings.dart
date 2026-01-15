@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../database/app_database.dart';
-import '../../../../providers/member_provider.dart';
 import '../../../../providers/category_group_provider.dart';
+import '../../../../providers/meeting_type_provider.dart'; // for masterRepositoryProvider
 import '../../../../theme/app_colors.dart';
 import 'package:drift/drift.dart' hide Column;
 
@@ -105,16 +105,16 @@ class CategorySettings extends ConsumerWidget {
           ElevatedButton(
             onPressed: () async {
               if (nameController.text.isNotEmpty) {
-                final db = ref.read(databaseProvider);
+                final repository = ref.read(masterRepositoryProvider);
                 final name = nameController.text.trim();
-                final existing = await db.findInactiveCategoryByName(name);
+                final existing = await repository.findInactiveCategoryByName(name);
                 if (existing != null && context.mounted) {
                   Navigator.pop(context);
                   _showReactivateSuggestion(context, ref, existing);
                   return;
                 }
                 final now = DateTime.now();
-                await db.insertCategory(CustomCategoriesCompanion.insert(name: name, displayOrder: Value(count), createdAt: now, updatedAt: now));
+                await repository.insertCategory(CustomCategoriesCompanion.insert(name: name, displayOrder: Value(count), createdAt: now, updatedAt: now));
                 if (context.mounted) Navigator.pop(context);
               }
             },
@@ -138,12 +138,12 @@ class CategorySettings extends ConsumerWidget {
       ),
     );
     if (confirmed == true) {
-      await ref.read(databaseProvider).reactivateCategory(existing.id);
+      await ref.read(masterRepositoryProvider).reactivateCategory(existing.id);
     } else if (confirmed == false && context.mounted) {
-      final db = ref.read(databaseProvider);
-      final cats = await db.getActiveCategories();
+      final repository = ref.read(masterRepositoryProvider);
+      final cats = await repository.getActiveCategories();
       final now = DateTime.now();
-      await db.insertCategory(CustomCategoriesCompanion.insert(name: existing.name, displayOrder: Value(cats.length), createdAt: now, updatedAt: now));
+      await repository.insertCategory(CustomCategoriesCompanion.insert(name: existing.name, displayOrder: Value(cats.length), createdAt: now, updatedAt: now));
     }
   }
 
@@ -159,7 +159,7 @@ class CategorySettings extends ConsumerWidget {
           ElevatedButton(
             onPressed: () async {
               if (nameController.text.isNotEmpty) {
-                await ref.read(databaseProvider).updateCategory(cat.copyWith(name: nameController.text.trim(), updatedAt: DateTime.now()));
+                await ref.read(masterRepositoryProvider).updateCategory(cat.copyWith(name: nameController.text.trim(), updatedAt: DateTime.now()));
                 if (context.mounted) Navigator.pop(context);
               }
             },
@@ -182,11 +182,11 @@ class CategorySettings extends ConsumerWidget {
         ],
       ),
     );
-    if (confirmed == true) await ref.read(databaseProvider).deactivateCategory(cat.id);
+    if (confirmed == true) await ref.read(masterRepositoryProvider).deactivateCategory(cat.id);
   }
 
   Future<void> _reactivate(BuildContext context, WidgetRef ref, CustomCategory cat) async {
-    await ref.read(databaseProvider).reactivateCategory(cat.id);
+    await ref.read(masterRepositoryProvider).reactivateCategory(cat.id);
     if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('「${cat.name}」を復活しました')));
   }
 }

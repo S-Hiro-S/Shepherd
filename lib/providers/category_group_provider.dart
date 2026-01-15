@@ -1,39 +1,37 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../database/app_database.dart';
-import 'member_provider.dart';
+import 'meeting_type_provider.dart'; // for masterRepositoryProvider
 
-/// ???????????????????????
+/// アクティブなカテゴリーをストリームで提供
 final activeCategoriesProvider = StreamProvider<List<CustomCategory>>((ref) {
-  final db = ref.watch(databaseProvider);
-  return db.watchActiveCategories();
+  final repository = ref.watch(masterRepositoryProvider);
+  return repository.watchActiveCategories();
 });
 
-/// ????????????????????????
+/// 非アクティブなカテゴリーをストリームで提供
 final inactiveCategoriesProvider = StreamProvider<List<CustomCategory>>((ref) {
-  final db = ref.watch(databaseProvider);
-  return db.watchInactiveCategories();
+  final repository = ref.watch(masterRepositoryProvider);
+  return repository.watchInactiveCategories();
 });
 
-/// ??????????????????Future?
+/// アクティブなカテゴリーを取得 (Future)
 final activeCategoriesFutureProvider = FutureProvider<List<CustomCategory>>((ref) {
-  final db = ref.watch(databaseProvider);
-  return db.getActiveCategories();
+  return ref.watch(masterRepositoryProvider).watchActiveCategories().first;
 });
 
-/// ?????????????????????
+/// アクティブな所属グループをストリームで提供
 final activeMinistryGroupsProvider = StreamProvider<List<CustomMinistryGroup>>((ref) {
-  final db = ref.watch(databaseProvider);
-  return db.watchActiveMinistryGroups();
+  final repository = ref.watch(masterRepositoryProvider);
+  return repository.watchActiveMinistryGroups();
 });
 
-/// ??????????????????????
+/// 非アクティブな所属グループをストリームで提供
 final inactiveMinistryGroupsProvider = StreamProvider<List<CustomMinistryGroup>>((ref) {
-  final db = ref.watch(databaseProvider);
-  return db.watchInactiveMinistryGroups();
+  final repository = ref.watch(masterRepositoryProvider);
+  return repository.watchInactiveMinistryGroups();
 });
 
-/// ????????????????Future?
+/// アクティブな所属グループを取得 (Future)
 final activeMinistryGroupsFutureProvider = FutureProvider<List<CustomMinistryGroup>>((ref) {
-  final db = ref.watch(databaseProvider);
-  return db.getActiveMinistryGroups();
+  return ref.watch(masterRepositoryProvider).watchActiveMinistryGroups().first;
 });

@@ -1,7 +1,6 @@
 import 'dart:math';
 import 'package:drift/drift.dart';
 import '../database/app_database.dart';
-import '../database/app_database.dart';
 import '../models/member_category.dart';
 import '../models/attendance_method.dart';
 
@@ -51,7 +50,7 @@ class DummyDataGenerator {
         isActive: const Value(true),
         createdAt: DateTime.now(),
         updatedAt: DateTime.now(),
-        photoUrl: random.nextBool() ? Value('https://api.dicebear.com/7.x/avataaars/png?seed=$i') : const Value.absent(),
+        photoUrl: const Value.absent(),
       ));
     }
   }

@@ -1,0 +1,41 @@
+﻿Analyzing Shepherd...                                           
+
+warning - Unused import: '../../../../theme/app_theme.dart' - lib\features\attendance\presentation\attendance_screen.dart:11:8 - unused_import
+warning - Unused import: '../../../../models/attendance_method.dart' - lib\features\attendance\presentation\attendance_screen.dart:14:8 - unused_import
+warning - The declaration '_selectDate' isn't referenced - lib\features\attendance\presentation\attendance_screen.dart:37:16 - unused_element
+warning - The value of the local variable 'dateFormat' isn't used - lib\features\attendance\presentation\attendance_screen.dart:61:11 - unused_local_variable
+   info - 'value' is deprecated and shouldn't be used. Use initialValue instead. This will set the initial value for the form field. This feature was deprecated after v3.33.0-1.0.pre - lib\features\attendance\presentation\attendance_screen.dart:134:29 - deprecated_member_use
+warning - Unused import: '../../../../theme/app_theme.dart' - lib\features\attendance\presentation\widgets\attendance_member_card.dart:5:8 - unused_import
+   info - 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss - lib\features\attendance\presentation\widgets\attendance_member_card.dart:29:86 - deprecated_member_use
+   info - 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss - lib\features\attendance\presentation\widgets\attendance_member_card.dart:36:30 - deprecated_member_use
+   info - 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss - lib\features\attendance\presentation\widgets\attendance_member_card.dart:129:37 - deprecated_member_use
+   info - 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss - lib\features\attendance\presentation\widgets\attendance_member_card.dart:168:47 - deprecated_member_use
+   info - 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss - lib\features\attendance\presentation\widgets\attendance_member_card.dart:183:27 - deprecated_member_use
+   info - 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss - lib\features\attendance\presentation\widgets\attendance_member_card.dart:185:46 - deprecated_member_use
+   info - 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss - lib\features\auth\presentation\login_screen.dart:76:45 - deprecated_member_use
+   info - 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss - lib\features\auth\presentation\login_screen.dart:105:51 - deprecated_member_use
+   info - 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss - lib\features\members\presentation\widgets\member_card.dart:131:47 - deprecated_member_use
+   info - 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss - lib\features\members\presentation\widgets\member_card.dart:183:28 - deprecated_member_use
+   info - 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss - lib\features\members\presentation\widgets\member_card.dart:185:47 - deprecated_member_use
+warning - Unused import: 'package:intl/intl.dart' - lib\features\members\presentation\widgets\member_edit_dialog.dart:2:8 - unused_import
+warning - Unused import: '../../../../providers/member_provider.dart' - lib\features\settings\presentation\widgets\category_settings.dart:4:8 - unused_import
+warning - Unused import: '../../../../providers/member_provider.dart' - lib\features\settings\presentation\widgets\meeting_type_settings.dart:4:8 - unused_import
+   info - 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss - lib\features\settings\presentation\widgets\meeting_type_settings.dart:66:56 - deprecated_member_use
+   info - 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss - lib\features\settings\presentation\widgets\meeting_type_settings.dart:134:54 - deprecated_member_use
+   info - 'value' is deprecated and shouldn't be used. Use initialValue instead. This will set the initial value for the form field. This feature was deprecated after v3.33.0-1.0.pre - lib\features\settings\presentation\widgets\meeting_type_settings.dart:206:17 - deprecated_member_use
+   info - 'value' is deprecated and shouldn't be used. Use initialValue instead. This will set the initial value for the form field. This feature was deprecated after v3.33.0-1.0.pre - lib\features\settings\presentation\widgets\meeting_type_settings.dart:314:17 - deprecated_member_use
+warning - Unused import: '../../../../providers/member_provider.dart' - lib\features\settings\presentation\widgets\ministry_group_settings.dart:4:8 - unused_import
+   info - 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss - lib\features\settings\presentation\widgets\ministry_group_settings.dart:73:117 - deprecated_member_use
+warning - The value of the local variable 'isSelected' isn't used - lib\features\settings\presentation\widgets\sync_settings.dart:16:15 - unused_local_variable
+   info - 'groupValue' is deprecated and shouldn't be used. Use a RadioGroup ancestor to manage group value instead. This feature was deprecated after v3.32.0-0.0.pre - lib\features\settings\presentation\widgets\sync_settings.dart:21:11 - deprecated_member_use
+   info - 'onChanged' is deprecated and shouldn't be used. Use RadioGroup to handle value change instead. This feature was deprecated after v3.32.0-0.0.pre - lib\features\settings\presentation\widgets\sync_settings.dart:23:11 - deprecated_member_use
+warning - Unused import: 'package:intl/intl.dart' - lib\features\stats\presentation\stats_screen.dart:5:8 - unused_import
+warning - Unused import: '../../../../database/app_database.dart' - lib\features\stats\presentation\stats_screen.dart:12:8 - unused_import
+   info - Unnecessary braces in a string interpolation - lib\features\stats\presentation\stats_screen.dart:227:68 - unnecessary_brace_in_string_interps
+   info - Unnecessary braces in a string interpolation - lib\features\stats\presentation\stats_screen.dart:237:68 - unnecessary_brace_in_string_interps
+   info - 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss - lib\theme\app_theme.dart:107:43 - deprecated_member_use
+   info - 'withOpacity' is deprecated and shouldn't be used. Use .withValues() to avoid precision loss - lib\theme\app_theme.dart:123:43 - deprecated_member_use
+   info - 'useMaterial3' is deprecated and shouldn't be used. Use a ThemeData constructor (.from, .light, or .dark) instead. These constructors all have a useMaterial3 argument, and they set appropriate default values based on its value. See the useMaterial3 API documentation for full details. This feature was deprecated after v3.13.0-0.2.pre - lib\theme\app_theme.dart:125:7 - deprecated_member_use
+   info - Unnecessary 'const' keyword - lib\widgets\custom_date_picker_field.dart:151:35 - unnecessary_const
+   info - Unnecessary 'const' keyword - lib\widgets\custom_date_picker_field.dart:153:27 - unnecessary_const
+

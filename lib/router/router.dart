@@ -1,7 +1,9 @@
 import 'package:go_router/go_router.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../screens/main_scaffold.dart';
-import '../features/attendance/presentation/attendance_screen.dart';
+import '../features/attendance/presentation/meeting_selection_screen.dart';
+import '../features/attendance/presentation/checkin_screen.dart';
+import '../features/attendance/presentation/attendance_history_screen.dart';
 import '../features/members/presentation/members_screen.dart';
 import '../features/members/presentation/member_detail_screen.dart';
 import '../features/stats/presentation/stats_screen.dart';
@@ -11,7 +13,7 @@ import '../features/auth/presentation/login_screen.dart';
 import '../features/auth/providers/auth_provider.dart';
 
 final routerProvider = Provider<GoRouter>((ref) {
-  final authState = ref.watch(authStateProvider);
+  final authState = ref.watch(authNotifierProvider);
   final isAuthenticated = ref.watch(isAuthenticatedProvider);
 
   return GoRouter(
@@ -49,8 +51,30 @@ final routerProvider = Provider<GoRouter>((ref) {
             path: '/attendance',
             name: 'attendance',
             pageBuilder: (context, state) => const NoTransitionPage(
-              child: AttendanceScreen(),
+              child: MeetingSelectionScreen(),
             ),
+            routes: [
+              GoRoute(
+                path: 'checkin/:meetingTypeId/:date',
+                name: 'checkin',
+                builder: (context, state) {
+                  final meetingTypeId = int.parse(state.pathParameters['meetingTypeId']!);
+                  final dateStr = state.pathParameters['date']!;
+                  final date = DateTime.parse(dateStr);
+                  final specialEventName = state.uri.queryParameters['specialEventName'];
+                  return CheckinScreen(
+                    meetingTypeId: meetingTypeId, 
+                    date: date,
+                    specialEventName: specialEventName,
+                  );
+                },
+              ),
+              GoRoute(
+                path: 'history',
+                name: 'attendance-history',
+                builder: (context, state) => const AttendanceHistoryScreen(),
+              ),
+            ],
           ),
           GoRoute(
             path: '/members',

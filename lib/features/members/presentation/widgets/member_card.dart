@@ -5,6 +5,7 @@ import '../../../../theme/app_colors.dart';
 import '../../../../models/member_category.dart';
 import '../../../../models/ministry_group.dart';
 import '../../../../models/gender.dart';
+import '../../../../widgets/member_avatar.dart';
 
 class MemberCard extends StatelessWidget {
   final Member member;
@@ -119,21 +120,10 @@ class MemberCard extends StatelessWidget {
   }
 
   Widget _buildAvatar({double radius = 32}) {
-    if (member.photoUrl != null && member.photoUrl!.isNotEmpty) {
-      return CircleAvatar(
-        radius: radius,
-        backgroundImage: NetworkImage(member.photoUrl!),
-        backgroundColor: AppColors.outline,
-      );
-    }
-    return CircleAvatar(
+    return MemberAvatar(
+      photoUrl: member.photoUrl,
+      name: member.name,
       radius: radius,
-      backgroundColor: AppColors.primaryLight.withOpacity(0.2),
-      child: Icon(
-        PhosphorIconsRegular.user,
-        color: AppColors.primary,
-        size: radius,
-      ),
     );
   }
 

@@ -121,6 +121,12 @@ class AttendanceRecords extends Table {
   /// 集会メモ（任意）
   TextColumn get memo => text().nullable()();
 
+  /// 特別集会名（特別集会の場合のみ使用、通常集会はnull）
+  TextColumn get specialEventName => text().nullable()();
+
+  /// 献金額（任意）
+  IntColumn get offeringAmount => integer().nullable()();
+
   /// 出席人数（計算値）
   IntColumn get totalCount => integer().withDefault(const Constant(0))();
 

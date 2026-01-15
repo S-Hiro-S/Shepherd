@@ -8,11 +8,14 @@ import '../../../../database/app_database.dart';
 import '../../../../providers/member_provider.dart';
 import '../../../../providers/member_detail_provider.dart';
 import '../../../../theme/app_colors.dart';
+import '../../../../models/auth_user.dart';
 import '../../../../models/member_category.dart';
 import '../../../../models/ministry_group.dart';
 import '../../../../models/gender.dart';
+import '../../../../features/auth/providers/auth_provider.dart';
 import '../../../../widgets/custom_date_picker_field.dart';
 import 'widgets/member_edit_dialog.dart';
+import '../../../../widgets/member_avatar.dart';
 
 // Sentinel value for "unset" option in popup menus
 class _Unset { const _Unset(); }
@@ -30,6 +33,8 @@ class MemberDetailScreen extends ConsumerWidget {
       return const Scaffold(body: Center(child: Text('Invalid Details')));
     }
 
+    final userRole = ref.watch(userRoleProvider);
+    final isAdmin = userRole == UserRole.admin;
     final allMembersAsync = ref.watch(allMembersProvider);
 
     return allMembersAsync.when(
@@ -42,23 +47,26 @@ class MemberDetailScreen extends ConsumerWidget {
           );
         }
 
+        final tabCount = isAdmin ? 4 : 3;
+
         return DefaultTabController(
-          length: 4,
+          length: tabCount,
           child: Scaffold(
             appBar: AppBar(
               title: Text(member.name),
               actions: [
-                IconButton(
-                  icon: const Icon(Icons.edit),
-                  onPressed: () => _editMember(context, ref, member),
-                ),
+                if (isAdmin)
+                  IconButton(
+                    icon: const Icon(Icons.edit),
+                    onPressed: () => _editMember(context, ref, member),
+                  ),
               ],
-              bottom: const TabBar(
+              bottom: TabBar(
                 tabs: [
-                  Tab(text: 'プロフィール', icon: Icon(Icons.person)),
-                  Tab(text: '家族', icon: Icon(Icons.family_restroom)),
-                  Tab(text: '奉仕履歴', icon: Icon(Icons.handshake)),
-                  Tab(text: '牧会ノート', icon: Icon(Icons.note)),
+                  const Tab(text: 'プロフィール', icon: Icon(Icons.person)),
+                  const Tab(text: '家族', icon: Icon(Icons.family_restroom)),
+                  const Tab(text: '奉仕履歴', icon: Icon(Icons.handshake)),
+                  if (isAdmin) const Tab(text: '牧会ノート', icon: Icon(Icons.note)),
                 ],
               ),
             ),
@@ -67,7 +75,7 @@ class MemberDetailScreen extends ConsumerWidget {
                 _ProfileTab(member: member),
                 _FamilyTab(memberId: member.id),
                 _MinistryTab(memberId: member.id),
-                _PastoralLogTab(memberId: member.id),
+                if (isAdmin) _PastoralLogTab(memberId: member.id),
               ],
             ),
           ),
@@ -199,9 +207,9 @@ Future<void> _showAddRoleDialog(BuildContext context, WidgetRef ref, int memberI
           ElevatedButton(
             onPressed: () async {
               if (nameController.text.isNotEmpty) {
-                final db = ref.read(databaseProvider);
+                final repository = ref.read(memberDetailRepositoryProvider);
                 final now = DateTime.now();
-                await db.insertMinistryRole(MinistryRolesCompanion.insert(
+                await repository.insertRole(MinistryRolesCompanion.insert(
                   memberId: memberId,
                   role: nameController.text.trim(),
                   startDate: startDate,
@@ -264,9 +272,9 @@ Future<void> _showAddFamilyDialog(BuildContext context, WidgetRef ref, int membe
           TextButton(onPressed: () => Navigator.pop(context), child: const Text('キャンセル')),
           ElevatedButton(
             onPressed: selectedMemberId == null ? null : () async {
-              final db = ref.read(databaseProvider);
+              final repository = ref.read(memberDetailRepositoryProvider);
               final now = DateTime.now();
-              await db.insertFamilyRelationship(FamilyRelationshipsCompanion.insert(
+              await repository.insertFamily(FamilyRelationshipsCompanion.insert(
                 fromMemberId: memberId,
                 toMemberId: selectedMemberId!,
                 relationship: relationship,
@@ -313,9 +321,9 @@ Future<void> _showAddLogDialog(BuildContext context, WidgetRef ref, int memberId
           ElevatedButton(
             onPressed: () async {
               if (contentController.text.isNotEmpty) {
-                final db = ref.read(databaseProvider);
+                final repository = ref.read(memberDetailRepositoryProvider);
                 final now = DateTime.now();
-                await db.insertPastoralLog(PastoralLogsCompanion.insert(
+                await repository.insertLog(PastoralLogsCompanion.insert(
                   memberId: memberId,
                   content: contentController.text.trim(),
                   recordedAt: recordedAt,
@@ -351,14 +359,10 @@ class _ProfileTab extends ConsumerWidget {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              CircleAvatar(
+              MemberAvatar(
+                photoUrl: member.photoUrl,
+                name: member.name,
                 radius: 40,
-                backgroundImage: member.photoUrl != null
-                    ? NetworkImage(member.photoUrl!)
-                    : null,
-                child: member.photoUrl == null
-                    ? Text(member.name[0], style: const TextStyle(fontSize: 32))
-                    : null,
               ),
               const SizedBox(width: 24),
               Expanded(
@@ -501,16 +505,44 @@ class _ProfileTab extends ConsumerWidget {
             data: (milestones) {
               // Combine milestones with Birth/Baptism/Death
               final List<_TimelineData> events = [];
-              if (member.birthDate != null) events.add(_TimelineData(date: member.birthDate!, title: '誕生', icon: Icons.cake));
-              if (member.baptismDate != null) events.add(_TimelineData(date: member.baptismDate!, title: '受洗', icon: Icons.water_drop));
+              if (member.birthDate != null) {
+                events.add(_TimelineData(
+                  date: member.birthDate!,
+                  title: '誕生',
+                  icon: Icons.cake,
+                  sortPriority: 0, // 誕生は常に最初
+                  isYearUnknown: member.isBirthYearUnknown ?? false,
+                ));
+              }
+              if (member.baptismDate != null) {
+                events.add(_TimelineData(
+                  date: member.baptismDate!,
+                  title: '受洗',
+                  icon: Icons.water_drop,
+                  isYearUnknown: member.isBaptismYearUnknown ?? false,
+                ));
+              }
               if (member.joinedAt != null) events.add(_TimelineData(date: member.joinedAt!, title: '入会・転入', icon: Icons.login));
-              if (member.deathDate != null) events.add(_TimelineData(date: member.deathDate!, title: '召天', icon: Icons.church));
+              if (member.deathDate != null) {
+                events.add(_TimelineData(
+                  date: member.deathDate!,
+                  title: '召天',
+                  icon: Icons.church,
+                  sortPriority: 999, // 召天は常に最後
+                ));
+              }
               
               for (var m in milestones) {
                 events.add(_TimelineData(date: m.date, title: m.title, description: m.description, icon: Icons.event, id: m.id));
               }
               
-              events.sort((a, b) => a.date.compareTo(b.date));
+              // ソート: まず優先度、次に日付
+              events.sort((a, b) {
+                if (a.sortPriority != b.sortPriority) {
+                  return a.sortPriority.compareTo(b.sortPriority);
+                }
+                return a.date.compareTo(b.date);
+              });
 
               if (events.isEmpty) return const Text('記録がありません');
 
@@ -561,9 +593,9 @@ class _ProfileTab extends ConsumerWidget {
             ElevatedButton(
               onPressed: () async {
                 if (titleController.text.isNotEmpty) {
-                  final db = ref.read(databaseProvider);
+                  final repository = ref.read(memberDetailRepositoryProvider);
                   final now = DateTime.now();
-                  await db.insertMilestone(MemberMilestonesCompanion.insert(
+                  await repository.insertMilestone(MemberMilestonesCompanion.insert(
                     memberId: memberId,
                     title: titleController.text.trim(),
                     date: date, // Assuming 'date' is the correct variable, not 'selectedDate' as in the diff example.
@@ -599,8 +631,8 @@ class _ProfileTab extends ConsumerWidget {
     );
 
     if (confirmed == true) {
-      final db = ref.read(databaseProvider);
-      await db.deleteMilestone(id);
+      final repository = ref.read(memberDetailRepositoryProvider);
+      await repository.deleteMilestone(id);
     }
   }
 }
@@ -611,7 +643,17 @@ class _TimelineData {
   final String? description;
   final IconData icon;
   final int? id; // Only for database milestones
-  _TimelineData({required this.date, required this.title, this.description, required this.icon, this.id});
+  final int sortPriority; // 0=誕生(最初), 999=召天(最後), 1=その他(日付順)
+  final bool isYearUnknown; // 年不明の場合
+  _TimelineData({
+    required this.date,
+    required this.title,
+    this.description,
+    required this.icon,
+    this.id,
+    this.sortPriority = 1,
+    this.isYearUnknown = false,
+  });
 }
 
 class _TimelineItem extends StatelessWidget {
@@ -693,7 +735,7 @@ class _InfoRow extends StatelessWidget {
           children: [
             Icon(icon, size: 20, color: AppColors.textSecondary),
             const SizedBox(width: 16),
-            SizedBox(width: 100, child: Text(label, style: const TextStyle(color: AppColors.textSecondary))),
+            SizedBox(width: 120, child: Text(label, style: const TextStyle(color: AppColors.textSecondary))),
             Expanded(child: Text(value!, style: TextStyle(color: onTap != null ? AppColors.primary : AppColors.textPrimary, decoration: onTap != null ? TextDecoration.underline : null))),
           ],
         ),
@@ -768,8 +810,8 @@ class _MinistryTab extends ConsumerWidget {
     );
 
     if (confirmed == true) {
-      final db = ref.read(databaseProvider);
-      await db.deleteMinistryRole(id);
+      final repository = ref.read(memberDetailRepositoryProvider);
+      await repository.deleteRole(id);
     }
   }
 }
@@ -859,8 +901,8 @@ class _FamilyTab extends ConsumerWidget {
     );
 
     if (confirmed == true) {
-      final db = ref.read(databaseProvider);
-      await db.deleteFamilyRelationship(id);
+      final repository = ref.read(memberDetailRepositoryProvider);
+      await repository.deleteFamily(id);
     }
   }
 }

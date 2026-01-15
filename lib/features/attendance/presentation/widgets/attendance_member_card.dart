@@ -2,9 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 import '../../../../database/app_database.dart';
 import '../../../../theme/app_colors.dart';
-import '../../../../theme/app_theme.dart';
 import '../../../../models/member_category.dart';
 import '../../../../models/attendance_method.dart';
+import '../../../../widgets/member_avatar.dart';
 
 class AttendanceMemberCard extends StatelessWidget {
   final Member member;
@@ -39,14 +39,14 @@ class AttendanceMemberCard extends StatelessWidget {
       ),
       color: backgroundColor,
       child: Padding(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.all(8),
         child: Column(
           children: [
             // Header: Avatar & Name
             Row(
               children: [
                 _buildAvatar(member),
-                const SizedBox(width: 12),
+                const SizedBox(width: 8),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -55,6 +55,7 @@ class AttendanceMemberCard extends StatelessWidget {
                         member.name,
                         style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                           fontWeight: FontWeight.bold,
+                          fontSize: 13,
                         ),
                         overflow: TextOverflow.ellipsis,
                       ),
@@ -63,7 +64,7 @@ class AttendanceMemberCard extends StatelessWidget {
                           member.furigana!,
                           style: Theme.of(context).textTheme.bodySmall?.copyWith(
                             color: AppColors.textSecondary,
-                            fontSize: 10,
+                            fontSize: 9,
                           ),
                           overflow: TextOverflow.ellipsis,
                         ),
@@ -75,9 +76,7 @@ class AttendanceMemberCard extends StatelessWidget {
               ],
             ),
             
-            const SizedBox(height: 8),
-            const Divider(height: 1),
-            const SizedBox(height: 4),
+            const SizedBox(height: 6),
 
             // Action Buttons
             Row(
@@ -113,64 +112,42 @@ class AttendanceMemberCard extends StatelessWidget {
     final isSelected = currentMethod == method;
     final color = method.color;
 
-    return InkWell(
-      onTap: () {
-        // 同じものをタップしたら解除、違うものなら切り替え
-        if (isSelected) {
-          onMethodChanged(null);
-        } else {
-          onMethodChanged(method);
-        }
-      },
-      borderRadius: BorderRadius.circular(8),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-        decoration: BoxDecoration(
-          color: isSelected ? color.withOpacity(0.1) : Colors.transparent,
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(
-            color: isSelected ? color : Colors.transparent,
+    return Tooltip(
+      message: method.label,
+      child: InkWell(
+        onTap: () {
+          if (isSelected) {
+            onMethodChanged(null);
+          } else {
+            onMethodChanged(method);
+          }
+        },
+        borderRadius: BorderRadius.circular(8),
+        child: Container(
+          padding: const EdgeInsets.all(10),
+          decoration: BoxDecoration(
+            color: isSelected ? color.withOpacity(0.15) : Colors.transparent,
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(
+              color: isSelected ? color : Colors.transparent,
+              width: 1.5,
+            ),
           ),
-        ),
-        child: Column(
-          children: [
-            Icon(
-              method.icon,
-              size: 20,
-              color: isSelected ? color : AppColors.textTertiary,
-            ),
-            const SizedBox(height: 4),
-            Text(
-              method.label,
-              style: TextStyle(
-                fontSize: 10,
-                fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                color: isSelected ? color : AppColors.textTertiary,
-              ),
-              overflow: TextOverflow.ellipsis,
-            ),
-          ],
+          child: Icon(
+            method.icon,
+            size: 22,
+            color: isSelected ? color : AppColors.textTertiary,
+          ),
         ),
       ),
     );
   }
 
   Widget _buildAvatar(Member member) {
-    if (member.photoUrl != null && member.photoUrl!.isNotEmpty) {
-      return CircleAvatar(
-        radius: 16,
-        backgroundImage: NetworkImage(member.photoUrl!),
-        backgroundColor: AppColors.outline,
-      );
-    }
-    return CircleAvatar(
+    return MemberAvatar(
+      photoUrl: member.photoUrl,
+      name: member.name,
       radius: 16,
-      backgroundColor: AppColors.primaryLight.withOpacity(0.2),
-      child: Icon(
-        PhosphorIconsRegular.user,
-        color: AppColors.primary,
-        size: 16,
-      ),
     );
   }
 

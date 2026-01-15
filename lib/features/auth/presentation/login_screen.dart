@@ -12,29 +12,29 @@ class LoginScreen extends ConsumerStatefulWidget {
 }
 
 class _LoginScreenState extends ConsumerState<LoginScreen> {
-  final _emailController = TextEditingController();
+  final _userIdController = TextEditingController();
   final _passwordController = TextEditingController();
   bool _isPasswordVisible = false;
 
   @override
   void dispose() {
-    _emailController.dispose();
+    _userIdController.dispose();
     _passwordController.dispose();
     super.dispose();
   }
 
   Future<void> _handleLogin() async {
-    final email = _emailController.text.trim();
+    final userId = _userIdController.text.trim();
     final password = _passwordController.text.trim();
 
-    if (email.isEmpty || password.isEmpty) {
+    if (userId.isEmpty || password.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('メールアドレスとパスワードを入力してください')),
+        const SnackBar(content: Text('ユーザーIDとパスワードを入力してください')),
       );
       return;
     }
 
-    await ref.read(authNotifierProvider.notifier).signIn(email, password);
+    await ref.read(authNotifierProvider.notifier).signIn(userId, password);
     
     final state = ref.read(authNotifierProvider);
     if (state.hasError && mounted) {
@@ -146,9 +146,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       ),
                       const SizedBox(height: 48),
                       
-                      // メールアドレス
+                      // ユーザーID
                       const Text(
-                        'メールアドレス',
+                        'ユーザーID',
                         style: TextStyle(
                           fontWeight: FontWeight.bold,
                           fontSize: 14,
@@ -156,15 +156,15 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       ),
                       const SizedBox(height: 8),
                       TextField(
-                        controller: _emailController,
+                        controller: _userIdController,
                         decoration: InputDecoration(
-                          hintText: 'example@church.com',
-                          prefixIcon: const Icon(Icons.email_outlined),
+                          hintText: 'user123',
+                          prefixIcon: const Icon(Icons.person_outline),
                           border: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(12),
                           ),
                         ),
-                        keyboardType: TextInputType.emailAddress,
+                        keyboardType: TextInputType.text,
                         enabled: !isLoading,
                       ),
                       const SizedBox(height: 24),

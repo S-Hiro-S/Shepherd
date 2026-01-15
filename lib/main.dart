@@ -4,11 +4,16 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:window_manager/window_manager.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'router/router.dart';
 import 'theme/app_theme.dart';
+import 'providers/app_mode_provider.dart';
+import 'providers/theme_provider.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  final prefs = await SharedPreferences.getInstance();
 
   // Supabaseの初期化 (後ほど実際のURLとキーに差し替える必要があります)
   await Supabase.initialize(
@@ -37,8 +42,11 @@ void main() async {
   });
 
   runApp(
-    const ProviderScope(
-      child: ShepherdApp(),
+    ProviderScope(
+      overrides: [
+        sharedPreferencesProvider.overrideWithValue(prefs),
+      ],
+      child: const ShepherdApp(),
     ),
   );
 }
@@ -51,13 +59,12 @@ class ShepherdApp extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    // Assuming routerProvider is defined and provides a GoRouter instance
     final router = ref.watch(routerProvider);
+    final themeMode = ref.watch(themeNotifierProvider);
 
     return MaterialApp.router(
       title: 'Shepherd',
-      // Assuming AppTheme.light is defined
-      theme: AppTheme.light,
+      theme: AppTheme.getTheme(themeMode),
       routerConfig: router,
       localizationsDelegates: const [
         GlobalMaterialLocalizations.delegate,

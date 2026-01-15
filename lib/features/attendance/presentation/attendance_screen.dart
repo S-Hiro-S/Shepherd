@@ -8,10 +8,8 @@ import '../../../../providers/member_provider.dart';
 import '../../../../providers/meeting_type_provider.dart';
 import '../../../../providers/attendance_provider.dart';
 import '../../../../theme/app_colors.dart';
-import '../../../../theme/app_theme.dart';
 import '../../../../database/app_database.dart';
 import '../../../../models/member_category.dart';
-import '../../../../models/attendance_method.dart';
 
 class AttendanceScreen extends ConsumerStatefulWidget {
   const AttendanceScreen({super.key});
@@ -34,21 +32,7 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
     });
   }
 
-  Future<void> _selectDate(BuildContext context) async {
-    final currentDate = ref.read(selectedDateProvider);
-    final picked = await showDatePicker(
-      context: context,
-      initialDate: currentDate,
-      firstDate: DateTime(2020),
-      lastDate: DateTime(2100),
-      locale: const Locale('ja', 'JP'),
-    );
-    if (picked != null && picked != currentDate) {
-      ref.read(selectedDateProvider.notifier).state = picked;
-      await ref.read(attendanceNotifierProvider.notifier).loadExistingAttendance();
-      _memoController.text = ref.read(attendanceMemoProvider);
-    }
-  }
+  
   
   void _onMeetingTypeChanged(int? value) async {
     ref.read(selectedMeetingTypeIdProvider.notifier).state = value;
@@ -56,9 +40,35 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
     _memoController.text = ref.read(attendanceMemoProvider);
   }
 
+  void _showMemoDialog() {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('集会メモ'),
+        content: TextField(
+          controller: _memoController,
+          decoration: const InputDecoration(
+            hintText: '例：大雨、特別講師...',
+            border: OutlineInputBorder(),
+          ),
+          maxLines: 3,
+          autofocus: true,
+          onChanged: (value) {
+            ref.read(attendanceMemoProvider.notifier).state = value;
+          },
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('閉じる'),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final dateFormat = DateFormat('yyyy年M月d日(E)', 'ja_JP');
     final selectedDate = ref.watch(selectedDateProvider);
     final selectedMeetingTypeId = ref.watch(selectedMeetingTypeIdProvider);
     
@@ -70,10 +80,11 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
         children: [
           // Header Area
           Container(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
             color: AppColors.surface,
             child: Column(
               children: [
+                // Date + Meeting Type (top row)
                 Row(
                   children: [
                     // Date Selector
@@ -91,15 +102,14 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
                         },
                       ),
                     ),
-                    const SizedBox(width: 16),
+                    const SizedBox(width: 12),
                     // Meeting Type Selector
                     Expanded(
                       flex: 3,
                       child: meetingTypesAsync.when(
                         data: (types) {
-                          final currentDay = selectedDate.weekday; // 1 (Mon) - 7 (Sun)
+                          final currentDay = selectedDate.weekday;
                           
-                          // Prioritize meetings that match current day or have no specific day
                           final sortedTypes = List<MeetingType>.from(types);
                           sortedTypes.sort((a, b) {
                             final aMatches = a.dayOfWeek == currentDay;
@@ -115,17 +125,12 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
                             return a.displayOrder.compareTo(b.displayOrder);
                           });
 
-                          // Auto-select logic:
-                          // If current ID is null OR currently selected doesn't match and there is a better candidate
                           final exactMatches = types.where((t) => t.dayOfWeek == currentDay).toList();
                           
                           WidgetsBinding.instance.addPostFrameCallback((_) {
                             if (selectedMeetingTypeId == null && exactMatches.isNotEmpty) {
-                              // If nothing is selected, and there are exact day matches
-                              // Auto-select the first exact match
                               _onMeetingTypeChanged(exactMatches.first.id);
                             } else if (selectedMeetingTypeId == null && sortedTypes.isNotEmpty) {
-                              // Traditional fallback: select the first one in the sorted list (usually unassigned)
                               _onMeetingTypeChanged(sortedTypes.first.id);
                             }
                           });
@@ -133,12 +138,12 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
                           return DropdownButtonFormField<int>(
                             value: selectedMeetingTypeId,
                             decoration: const InputDecoration(
-                              contentPadding: EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                              border: OutlineInputBorder(
-                                borderRadius: BorderRadius.all(Radius.circular(12)),
-                              ),
+                              contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                              border: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(8))),
+                              isDense: true,
                             ),
-                            hint: const Text('集会を選択'),
+                            hint: const Text('集会を選択', style: TextStyle(fontSize: 13)),
+                            style: const TextStyle(fontSize: 13, color: AppColors.textPrimary),
                             items: sortedTypes.map((type) {
                               final isMatch = type.dayOfWeek == currentDay;
                               return DropdownMenuItem<int>(
@@ -148,6 +153,7 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
                                   style: TextStyle(
                                     fontWeight: isMatch ? FontWeight.bold : FontWeight.normal,
                                     color: isMatch ? AppColors.primary : null,
+                                    fontSize: 13,
                                   ),
                                 ),
                               );
@@ -155,83 +161,82 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
                             onChanged: _onMeetingTypeChanged,
                           );
                         },
-                        loading: () => const Center(child: CircularProgressIndicator()),
+                        loading: () => const SizedBox(height: 40, child: Center(child: CircularProgressIndicator(strokeWidth: 2))),
                         error: (_, __) => const Text('エラー'),
                       ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 16),
-                const SizedBox(height: 16),
-                // Category Filter
-                Consumer(
-                  builder: (context, ref, child) {
-                    final selectedCategory = ref.watch(selectedCategoryProvider);
-                    return DropdownButtonFormField<MemberCategory?>(
-                      initialValue: selectedCategory,
-                      decoration: const InputDecoration(
-                        hintText: 'メンバー種別で絞り込み',
-                        contentPadding: EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.all(Radius.circular(12)),
-                        ),
-                        prefixIcon: Icon(PhosphorIconsRegular.funnel),
-                      ),
-                      items: [
-                        const DropdownMenuItem<MemberCategory?>(
-                          value: null,
-                          child: Text('全ての種別'),
-                        ),
-                        ...MemberCategory.values.map((category) {
-                          return DropdownMenuItem<MemberCategory?>(
-                            value: category,
-                            child: Text(category.label),
+                const SizedBox(height: 8),
+                // Filter + Search (second row)
+                Row(
+                  children: [
+                    // Category Filter
+                    Expanded(
+                      flex: 1,
+                      child: Consumer(
+                        builder: (context, ref, child) {
+                          final selectedCategory = ref.watch(selectedCategoryProvider);
+                          return DropdownButtonFormField<MemberCategory?>(
+                            value: selectedCategory,
+                            decoration: InputDecoration(
+                              contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                              border: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(8))),
+                              isDense: true,
+                              prefixIcon: Icon(PhosphorIconsRegular.funnel, size: 18),
+                            ),
+                            style: const TextStyle(fontSize: 13, color: AppColors.textPrimary),
+                            items: [
+                              const DropdownMenuItem<MemberCategory?>(value: null, child: Text('全て', style: TextStyle(fontSize: 13))),
+                              ...MemberCategory.values.map((category) {
+                                return DropdownMenuItem<MemberCategory?>(
+                                  value: category,
+                                  child: Text(category.label, style: const TextStyle(fontSize: 13)),
+                                );
+                              }),
+                            ],
+                            onChanged: (value) {
+                              ref.read(selectedCategoryProvider.notifier).state = value;
+                            },
                           );
-                        }),
-                      ],
-                      onChanged: (value) {
-                        ref.read(selectedCategoryProvider.notifier).state = value;
-                      },
-                    );
-                  },
-                ),
-                const SizedBox(height: 16),
-                // Search Bar
-                TextField(
-                  controller: _searchController,
-                  decoration: InputDecoration(
-                    hintText: '名前で検索...',
-                    prefixIcon: Icon(PhosphorIconsRegular.magnifyingGlass),
-                    filled: true,
-                    fillColor: AppColors.background,
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      borderSide: BorderSide.none,
+                        },
+                      ),
                     ),
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 0),
-                  ),
-                  onChanged: (value) {
-                    setState(() {}); // リビルドして検索フィルタ適用
-                  },
-                ),
-                const SizedBox(height: 12),
-                // Attendance Memo
-                TextField(
-                  controller: _memoController,
-                  decoration: InputDecoration(
-                    hintText: '集会メモ（例：大雨、特別講師...）',
-                    prefixIcon: Icon(PhosphorIconsRegular.note),
-                    filled: true,
-                    fillColor: AppColors.background,
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      borderSide: BorderSide.none,
+                    const SizedBox(width: 12),
+                    // Search Bar
+                    Expanded(
+                      flex: 2,
+                      child: TextField(
+                        controller: _searchController,
+                        decoration: InputDecoration(
+                          hintText: '検索...',
+                          hintStyle: const TextStyle(fontSize: 13),
+                          prefixIcon: Icon(PhosphorIconsRegular.magnifyingGlass, size: 18),
+                          filled: true,
+                          fillColor: AppColors.background,
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(8),
+                            borderSide: BorderSide.none,
+                          ),
+                          contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                          isDense: true,
+                        ),
+                        style: const TextStyle(fontSize: 13),
+                        onChanged: (value) => setState(() {}),
+                      ),
                     ),
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                  ),
-                  onChanged: (value) {
-                    ref.read(attendanceMemoProvider.notifier).state = value;
-                  },
+                    // Memo toggle button
+                    const SizedBox(width: 8),
+                    IconButton(
+                      icon: Icon(
+                        _memoController.text.isNotEmpty ? PhosphorIconsFill.note : PhosphorIconsRegular.note,
+                        color: _memoController.text.isNotEmpty ? AppColors.primary : AppColors.textTertiary,
+                        size: 20,
+                      ),
+                      tooltip: '集会メモ',
+                      onPressed: () => _showMemoDialog(),
+                    ),
+                  ],
                 ),
               ],
             ),
@@ -273,12 +278,12 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
                   builder: (context, constraints) {
                     final crossAxisCount = constraints.maxWidth > 800 ? 3 : 2; // 2列以上保証
                     return GridView.builder(
-                      padding: const EdgeInsets.all(16),
+                      padding: const EdgeInsets.all(12),
                       gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                         crossAxisCount: crossAxisCount,
-                        childAspectRatio: 1.5, // カードのアスペクト比調整
-                        crossAxisSpacing: 12,
-                        mainAxisSpacing: 12,
+                        childAspectRatio: 1.8,
+                        crossAxisSpacing: 8,
+                        mainAxisSpacing: 8,
                       ),
                       itemCount: filteredMembers.length,
                       itemBuilder: (context, index) {
