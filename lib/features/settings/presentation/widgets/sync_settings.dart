@@ -30,26 +30,26 @@ class SyncSettings extends ConsumerWidget {
           );
         }),
         
-        // cloudSyncは開発中として非活性表示
+        // cloudSync (試験的機能)
         RadioListTile<AppMode>(
           title: Row(
             children: [
-              Text(AppMode.cloudSync.label, style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.grey)),
+              Text(AppMode.cloudSync.label, style: const TextStyle(fontWeight: FontWeight.bold)),
               const SizedBox(width: 8),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                 decoration: BoxDecoration(
-                  color: Colors.orange.withValues(alpha: 0.2),
+                  color: Colors.blue.withValues(alpha: 0.2),
                   borderRadius: BorderRadius.circular(4),
                 ),
-                child: const Text('開発中', style: TextStyle(fontSize: 10, color: Colors.orange)),
+                child: const Text('試験版', style: TextStyle(fontSize: 10, color: Colors.blue)),
               ),
             ],
           ),
-          subtitle: Text(AppMode.cloudSync.description, style: const TextStyle(color: Colors.grey)),
+          subtitle: Text(AppMode.cloudSync.description),
           value: AppMode.cloudSync,
           groupValue: currentMode,
-          onChanged: null, // 無効化
+          onChanged: (value) => _handleModeChange(context, ref, value),
         ),
         
         // Google Drive同期の詳細設定（Google Driveモードの場合のみ表示）
@@ -148,9 +148,29 @@ class SyncSettings extends ConsumerWidget {
                       Expanded(child: Text(syncState.error!, style: const TextStyle(color: Colors.red))),
                     ],
                   ),
+                  ),
                 ),
-              ),
           ],
+        ],
+
+        // クラウド同期 (PowerSync) の詳細設定
+        if (currentMode == AppMode.cloudSync) ...[
+          const Divider(height: 32),
+          const Padding(
+            padding: EdgeInsets.symmetric(horizontal: 16),
+            child: Text('クラウド同期 (PowerSync)', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+          ),
+          const SizedBox(height: 8),
+          
+          ListTile(
+            leading: const Icon(Icons.cloud_done, color: Colors.green),
+            title: const Text('同期有効'),
+            subtitle: const Text('リアルタイムでデータを同期しています'),
+            trailing: syncState.isLoading
+                ? const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2))
+                : const Icon(Icons.check_circle, color: Colors.green),
+          ),
+          // 将来的にステータス詳細（接続中、オフライン等）を表示
         ],
       ],
     );
