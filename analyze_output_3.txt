@@ -1,0 +1,14 @@
+Analyzing setup_screen.dart, settings_provider.dart, attendance_selection_screen.dart, settings_screen.dart...
+
+  error - lib\providers\settings_provider.dart:6:89 - The name 'SystemSettingsData' isn't a type, so it can't be used as a type argument. Try correcting the name to an existing type, or defining a type named 'SystemSettingsData'. - non_type_as_type_argument
+  error - lib\providers\settings_provider.dart:18:63 - The name 'SystemSettingsData' isn't a type, so it can't be used as a type argument. Try correcting the name to an existing type, or defining a type named 'SystemSettingsData'. - non_type_as_type_argument
+  error - lib\providers\settings_provider.dart:27:46 - The getter 'systemSettings' isn't defined for the type 'AppDatabase'. Try importing the library that defines 'systemSettings', correcting the name to the name of an existing getter, or defining a getter or field named 'systemSettings'. - undefined_getter
+  error - lib\providers\settings_provider.dart:27:78 - The getter 'id' isn't defined for the type 'HasResultSet'. Try importing the library that defines 'id', correcting the name to the name of an existing getter, or defining a getter or field named 'id'. - undefined_getter
+  error - lib\providers\settings_provider.dart:36:23 - The method 'SystemSettingsCompanion' isn't defined for the type 'SystemSettingsNotifier'. Try correcting the name to the name of an existing method, or defining a method named 'SystemSettingsCompanion'. - undefined_method
+  error - lib\providers\settings_provider.dart:44:24 - The getter 'systemSettings' isn't defined for the type 'AppDatabase'. Try importing the library that defines 'systemSettings', correcting the name to the name of an existing getter, or defining a getter or field named 'systemSettings'. - undefined_getter
+  error - lib\providers\settings_provider.dart:57:55 - The getter 'isSetupCompleted' isn't defined for the type 'Object'. Try importing the library that defines 'isSetupCompleted', correcting the name to the name of an existing getter, or defining a getter or field named 'isSetupCompleted'. - undefined_getter
+  error - lib\providers\settings_provider.dart:67:35 - The getter 'churchName' isn't defined for the type 'Object'. Try importing the library that defines 'churchName', correcting the name to the name of an existing getter, or defining a getter or field named 'churchName'. - undefined_getter
+warning - lib\providers\settings_provider.dart:4:8 - Unused import: '../main.dart'. Try removing the import directive. - unused_import
+   info - lib\features\attendance\presentation\attendance_selection_screen.dart:118:23 - 'value' is deprecated and shouldn't be used. Use initialValue instead. This will set the initial value for the form field. This feature was deprecated after v3.33.0-1.0.pre. Try replacing the use of the deprecated member with the replacement. - deprecated_member_use
+
+10 issues found.

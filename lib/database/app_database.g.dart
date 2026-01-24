@@ -120,6 +120,16 @@ class $MembersTable extends Members with TableInfo<$MembersTable, Member> {
   late final GeneratedColumn<DateTime> deathDate = GeneratedColumn<DateTime>(
       'death_date', aliasedName, true,
       type: DriftSqlType.dateTime, requiredDuringInsert: false);
+  static const VerificationMeta _isInSeparateListMeta =
+      const VerificationMeta('isInSeparateList');
+  @override
+  late final GeneratedColumn<bool> isInSeparateList = GeneratedColumn<bool>(
+      'is_in_separate_list', aliasedName, false,
+      type: DriftSqlType.bool,
+      requiredDuringInsert: false,
+      defaultConstraints: GeneratedColumn.constraintIsAlways(
+          'CHECK ("is_in_separate_list" IN (0, 1))'),
+      defaultValue: const Constant(false));
   @override
   late final GeneratedColumnWithTypeConverter<Gender?, int> gender =
       GeneratedColumn<int>('gender', aliasedName, true,
@@ -141,6 +151,16 @@ class $MembersTable extends Members with TableInfo<$MembersTable, Member> {
       defaultConstraints:
           GeneratedColumn.constraintIsAlways('CHECK ("is_active" IN (0, 1))'),
       defaultValue: const Constant(true));
+  static const VerificationMeta _isDeletedMeta =
+      const VerificationMeta('isDeleted');
+  @override
+  late final GeneratedColumn<bool> isDeleted = GeneratedColumn<bool>(
+      'is_deleted', aliasedName, false,
+      type: DriftSqlType.bool,
+      requiredDuringInsert: false,
+      defaultConstraints:
+          GeneratedColumn.constraintIsAlways('CHECK ("is_deleted" IN (0, 1))'),
+      defaultValue: const Constant(false));
   static const VerificationMeta _createdAtMeta =
       const VerificationMeta('createdAt');
   @override
@@ -172,9 +192,11 @@ class $MembersTable extends Members with TableInfo<$MembersTable, Member> {
         notes,
         favoriteHymn,
         deathDate,
+        isInSeparateList,
         gender,
         joinedAt,
         isActive,
+        isDeleted,
         createdAt,
         updatedAt
       ];
@@ -261,6 +283,12 @@ class $MembersTable extends Members with TableInfo<$MembersTable, Member> {
       context.handle(_deathDateMeta,
           deathDate.isAcceptableOrUnknown(data['death_date']!, _deathDateMeta));
     }
+    if (data.containsKey('is_in_separate_list')) {
+      context.handle(
+          _isInSeparateListMeta,
+          isInSeparateList.isAcceptableOrUnknown(
+              data['is_in_separate_list']!, _isInSeparateListMeta));
+    }
     if (data.containsKey('joined_at')) {
       context.handle(_joinedAtMeta,
           joinedAt.isAcceptableOrUnknown(data['joined_at']!, _joinedAtMeta));
@@ -268,6 +296,10 @@ class $MembersTable extends Members with TableInfo<$MembersTable, Member> {
     if (data.containsKey('is_active')) {
       context.handle(_isActiveMeta,
           isActive.isAcceptableOrUnknown(data['is_active']!, _isActiveMeta));
+    }
+    if (data.containsKey('is_deleted')) {
+      context.handle(_isDeletedMeta,
+          isDeleted.isAcceptableOrUnknown(data['is_deleted']!, _isDeletedMeta));
     }
     if (data.containsKey('created_at')) {
       context.handle(_createdAtMeta,
@@ -326,6 +358,8 @@ class $MembersTable extends Members with TableInfo<$MembersTable, Member> {
           .read(DriftSqlType.string, data['${effectivePrefix}favorite_hymn']),
       deathDate: attachedDatabase.typeMapping
           .read(DriftSqlType.dateTime, data['${effectivePrefix}death_date']),
+      isInSeparateList: attachedDatabase.typeMapping.read(
+          DriftSqlType.bool, data['${effectivePrefix}is_in_separate_list'])!,
       gender: $MembersTable.$convertergendern.fromSql(attachedDatabase
           .typeMapping
           .read(DriftSqlType.int, data['${effectivePrefix}gender'])),
@@ -333,6 +367,8 @@ class $MembersTable extends Members with TableInfo<$MembersTable, Member> {
           .read(DriftSqlType.dateTime, data['${effectivePrefix}joined_at']),
       isActive: attachedDatabase.typeMapping
           .read(DriftSqlType.bool, data['${effectivePrefix}is_active'])!,
+      isDeleted: attachedDatabase.typeMapping
+          .read(DriftSqlType.bool, data['${effectivePrefix}is_deleted'])!,
       createdAt: attachedDatabase.typeMapping
           .read(DriftSqlType.dateTime, data['${effectivePrefix}created_at'])!,
       updatedAt: attachedDatabase.typeMapping
@@ -412,6 +448,9 @@ class Member extends DataClass implements Insertable<Member> {
   /// 召天日（任意）
   final DateTime? deathDate;
 
+  /// 別帳簿（あまり来ない人など）
+  final bool isInSeparateList;
+
   /// 性別（任意）
   final Gender? gender;
 
@@ -420,6 +459,9 @@ class Member extends DataClass implements Insertable<Member> {
 
   /// アクティブ状態
   final bool isActive;
+
+  /// 削除フラグ（同期用）
+  final bool isDeleted;
 
   /// 作成日時
   final DateTime createdAt;
@@ -444,9 +486,11 @@ class Member extends DataClass implements Insertable<Member> {
       this.notes,
       this.favoriteHymn,
       this.deathDate,
+      required this.isInSeparateList,
       this.gender,
       this.joinedAt,
       required this.isActive,
+      required this.isDeleted,
       required this.createdAt,
       required this.updatedAt});
   @override
@@ -495,6 +539,7 @@ class Member extends DataClass implements Insertable<Member> {
     if (!nullToAbsent || deathDate != null) {
       map['death_date'] = Variable<DateTime>(deathDate);
     }
+    map['is_in_separate_list'] = Variable<bool>(isInSeparateList);
     if (!nullToAbsent || gender != null) {
       map['gender'] =
           Variable<int>($MembersTable.$convertergendern.toSql(gender));
@@ -503,6 +548,7 @@ class Member extends DataClass implements Insertable<Member> {
       map['joined_at'] = Variable<DateTime>(joinedAt);
     }
     map['is_active'] = Variable<bool>(isActive);
+    map['is_deleted'] = Variable<bool>(isDeleted);
     map['created_at'] = Variable<DateTime>(createdAt);
     map['updated_at'] = Variable<DateTime>(updatedAt);
     return map;
@@ -549,12 +595,14 @@ class Member extends DataClass implements Insertable<Member> {
       deathDate: deathDate == null && nullToAbsent
           ? const Value.absent()
           : Value(deathDate),
+      isInSeparateList: Value(isInSeparateList),
       gender:
           gender == null && nullToAbsent ? const Value.absent() : Value(gender),
       joinedAt: joinedAt == null && nullToAbsent
           ? const Value.absent()
           : Value(joinedAt),
       isActive: Value(isActive),
+      isDeleted: Value(isDeleted),
       createdAt: Value(createdAt),
       updatedAt: Value(updatedAt),
     );
@@ -584,10 +632,12 @@ class Member extends DataClass implements Insertable<Member> {
       notes: serializer.fromJson<String?>(json['notes']),
       favoriteHymn: serializer.fromJson<String?>(json['favoriteHymn']),
       deathDate: serializer.fromJson<DateTime?>(json['deathDate']),
+      isInSeparateList: serializer.fromJson<bool>(json['isInSeparateList']),
       gender: $MembersTable.$convertergendern
           .fromJson(serializer.fromJson<int?>(json['gender'])),
       joinedAt: serializer.fromJson<DateTime?>(json['joinedAt']),
       isActive: serializer.fromJson<bool>(json['isActive']),
+      isDeleted: serializer.fromJson<bool>(json['isDeleted']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
     );
@@ -615,10 +665,12 @@ class Member extends DataClass implements Insertable<Member> {
       'notes': serializer.toJson<String?>(notes),
       'favoriteHymn': serializer.toJson<String?>(favoriteHymn),
       'deathDate': serializer.toJson<DateTime?>(deathDate),
+      'isInSeparateList': serializer.toJson<bool>(isInSeparateList),
       'gender': serializer
           .toJson<int?>($MembersTable.$convertergendern.toJson(gender)),
       'joinedAt': serializer.toJson<DateTime?>(joinedAt),
       'isActive': serializer.toJson<bool>(isActive),
+      'isDeleted': serializer.toJson<bool>(isDeleted),
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
     };
@@ -642,9 +694,11 @@ class Member extends DataClass implements Insertable<Member> {
           Value<String?> notes = const Value.absent(),
           Value<String?> favoriteHymn = const Value.absent(),
           Value<DateTime?> deathDate = const Value.absent(),
+          bool? isInSeparateList,
           Value<Gender?> gender = const Value.absent(),
           Value<DateTime?> joinedAt = const Value.absent(),
           bool? isActive,
+          bool? isDeleted,
           DateTime? createdAt,
           DateTime? updatedAt}) =>
       Member(
@@ -667,9 +721,11 @@ class Member extends DataClass implements Insertable<Member> {
         favoriteHymn:
             favoriteHymn.present ? favoriteHymn.value : this.favoriteHymn,
         deathDate: deathDate.present ? deathDate.value : this.deathDate,
+        isInSeparateList: isInSeparateList ?? this.isInSeparateList,
         gender: gender.present ? gender.value : this.gender,
         joinedAt: joinedAt.present ? joinedAt.value : this.joinedAt,
         isActive: isActive ?? this.isActive,
+        isDeleted: isDeleted ?? this.isDeleted,
         createdAt: createdAt ?? this.createdAt,
         updatedAt: updatedAt ?? this.updatedAt,
       );
@@ -702,9 +758,13 @@ class Member extends DataClass implements Insertable<Member> {
           ? data.favoriteHymn.value
           : this.favoriteHymn,
       deathDate: data.deathDate.present ? data.deathDate.value : this.deathDate,
+      isInSeparateList: data.isInSeparateList.present
+          ? data.isInSeparateList.value
+          : this.isInSeparateList,
       gender: data.gender.present ? data.gender.value : this.gender,
       joinedAt: data.joinedAt.present ? data.joinedAt.value : this.joinedAt,
       isActive: data.isActive.present ? data.isActive.value : this.isActive,
+      isDeleted: data.isDeleted.present ? data.isDeleted.value : this.isDeleted,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
     );
@@ -730,9 +790,11 @@ class Member extends DataClass implements Insertable<Member> {
           ..write('notes: $notes, ')
           ..write('favoriteHymn: $favoriteHymn, ')
           ..write('deathDate: $deathDate, ')
+          ..write('isInSeparateList: $isInSeparateList, ')
           ..write('gender: $gender, ')
           ..write('joinedAt: $joinedAt, ')
           ..write('isActive: $isActive, ')
+          ..write('isDeleted: $isDeleted, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt')
           ..write(')'))
@@ -758,9 +820,11 @@ class Member extends DataClass implements Insertable<Member> {
         notes,
         favoriteHymn,
         deathDate,
+        isInSeparateList,
         gender,
         joinedAt,
         isActive,
+        isDeleted,
         createdAt,
         updatedAt
       ]);
@@ -785,9 +849,11 @@ class Member extends DataClass implements Insertable<Member> {
           other.notes == this.notes &&
           other.favoriteHymn == this.favoriteHymn &&
           other.deathDate == this.deathDate &&
+          other.isInSeparateList == this.isInSeparateList &&
           other.gender == this.gender &&
           other.joinedAt == this.joinedAt &&
           other.isActive == this.isActive &&
+          other.isDeleted == this.isDeleted &&
           other.createdAt == this.createdAt &&
           other.updatedAt == this.updatedAt);
 }
@@ -810,9 +876,11 @@ class MembersCompanion extends UpdateCompanion<Member> {
   final Value<String?> notes;
   final Value<String?> favoriteHymn;
   final Value<DateTime?> deathDate;
+  final Value<bool> isInSeparateList;
   final Value<Gender?> gender;
   final Value<DateTime?> joinedAt;
   final Value<bool> isActive;
+  final Value<bool> isDeleted;
   final Value<DateTime> createdAt;
   final Value<DateTime> updatedAt;
   const MembersCompanion({
@@ -833,9 +901,11 @@ class MembersCompanion extends UpdateCompanion<Member> {
     this.notes = const Value.absent(),
     this.favoriteHymn = const Value.absent(),
     this.deathDate = const Value.absent(),
+    this.isInSeparateList = const Value.absent(),
     this.gender = const Value.absent(),
     this.joinedAt = const Value.absent(),
     this.isActive = const Value.absent(),
+    this.isDeleted = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
   });
@@ -857,9 +927,11 @@ class MembersCompanion extends UpdateCompanion<Member> {
     this.notes = const Value.absent(),
     this.favoriteHymn = const Value.absent(),
     this.deathDate = const Value.absent(),
+    this.isInSeparateList = const Value.absent(),
     this.gender = const Value.absent(),
     this.joinedAt = const Value.absent(),
     this.isActive = const Value.absent(),
+    this.isDeleted = const Value.absent(),
     required DateTime createdAt,
     required DateTime updatedAt,
   })  : name = Value(name),
@@ -884,9 +956,11 @@ class MembersCompanion extends UpdateCompanion<Member> {
     Expression<String>? notes,
     Expression<String>? favoriteHymn,
     Expression<DateTime>? deathDate,
+    Expression<bool>? isInSeparateList,
     Expression<int>? gender,
     Expression<DateTime>? joinedAt,
     Expression<bool>? isActive,
+    Expression<bool>? isDeleted,
     Expression<DateTime>? createdAt,
     Expression<DateTime>? updatedAt,
   }) {
@@ -910,9 +984,11 @@ class MembersCompanion extends UpdateCompanion<Member> {
       if (notes != null) 'notes': notes,
       if (favoriteHymn != null) 'favorite_hymn': favoriteHymn,
       if (deathDate != null) 'death_date': deathDate,
+      if (isInSeparateList != null) 'is_in_separate_list': isInSeparateList,
       if (gender != null) 'gender': gender,
       if (joinedAt != null) 'joined_at': joinedAt,
       if (isActive != null) 'is_active': isActive,
+      if (isDeleted != null) 'is_deleted': isDeleted,
       if (createdAt != null) 'created_at': createdAt,
       if (updatedAt != null) 'updated_at': updatedAt,
     });
@@ -936,9 +1012,11 @@ class MembersCompanion extends UpdateCompanion<Member> {
       Value<String?>? notes,
       Value<String?>? favoriteHymn,
       Value<DateTime?>? deathDate,
+      Value<bool>? isInSeparateList,
       Value<Gender?>? gender,
       Value<DateTime?>? joinedAt,
       Value<bool>? isActive,
+      Value<bool>? isDeleted,
       Value<DateTime>? createdAt,
       Value<DateTime>? updatedAt}) {
     return MembersCompanion(
@@ -959,9 +1037,11 @@ class MembersCompanion extends UpdateCompanion<Member> {
       notes: notes ?? this.notes,
       favoriteHymn: favoriteHymn ?? this.favoriteHymn,
       deathDate: deathDate ?? this.deathDate,
+      isInSeparateList: isInSeparateList ?? this.isInSeparateList,
       gender: gender ?? this.gender,
       joinedAt: joinedAt ?? this.joinedAt,
       isActive: isActive ?? this.isActive,
+      isDeleted: isDeleted ?? this.isDeleted,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
     );
@@ -1024,6 +1104,9 @@ class MembersCompanion extends UpdateCompanion<Member> {
     if (deathDate.present) {
       map['death_date'] = Variable<DateTime>(deathDate.value);
     }
+    if (isInSeparateList.present) {
+      map['is_in_separate_list'] = Variable<bool>(isInSeparateList.value);
+    }
     if (gender.present) {
       map['gender'] =
           Variable<int>($MembersTable.$convertergendern.toSql(gender.value));
@@ -1033,6 +1116,9 @@ class MembersCompanion extends UpdateCompanion<Member> {
     }
     if (isActive.present) {
       map['is_active'] = Variable<bool>(isActive.value);
+    }
+    if (isDeleted.present) {
+      map['is_deleted'] = Variable<bool>(isDeleted.value);
     }
     if (createdAt.present) {
       map['created_at'] = Variable<DateTime>(createdAt.value);
@@ -1063,9 +1149,11 @@ class MembersCompanion extends UpdateCompanion<Member> {
           ..write('notes: $notes, ')
           ..write('favoriteHymn: $favoriteHymn, ')
           ..write('deathDate: $deathDate, ')
+          ..write('isInSeparateList: $isInSeparateList, ')
           ..write('gender: $gender, ')
           ..write('joinedAt: $joinedAt, ')
           ..write('isActive: $isActive, ')
+          ..write('isDeleted: $isDeleted, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt')
           ..write(')'))
@@ -1131,6 +1219,16 @@ class $MeetingTypesTable extends MeetingTypes
       defaultConstraints:
           GeneratedColumn.constraintIsAlways('CHECK ("is_active" IN (0, 1))'),
       defaultValue: const Constant(true));
+  static const VerificationMeta _isDeletedMeta =
+      const VerificationMeta('isDeleted');
+  @override
+  late final GeneratedColumn<bool> isDeleted = GeneratedColumn<bool>(
+      'is_deleted', aliasedName, false,
+      type: DriftSqlType.bool,
+      requiredDuringInsert: false,
+      defaultConstraints:
+          GeneratedColumn.constraintIsAlways('CHECK ("is_deleted" IN (0, 1))'),
+      defaultValue: const Constant(false));
   static const VerificationMeta _createdAtMeta =
       const VerificationMeta('createdAt');
   @override
@@ -1152,6 +1250,7 @@ class $MeetingTypesTable extends MeetingTypes
         dayOfWeek,
         displayOrder,
         isActive,
+        isDeleted,
         createdAt,
         updatedAt
       ];
@@ -1200,6 +1299,10 @@ class $MeetingTypesTable extends MeetingTypes
       context.handle(_isActiveMeta,
           isActive.isAcceptableOrUnknown(data['is_active']!, _isActiveMeta));
     }
+    if (data.containsKey('is_deleted')) {
+      context.handle(_isDeletedMeta,
+          isDeleted.isAcceptableOrUnknown(data['is_deleted']!, _isDeletedMeta));
+    }
     if (data.containsKey('created_at')) {
       context.handle(_createdAtMeta,
           createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta));
@@ -1235,6 +1338,8 @@ class $MeetingTypesTable extends MeetingTypes
           .read(DriftSqlType.int, data['${effectivePrefix}display_order'])!,
       isActive: attachedDatabase.typeMapping
           .read(DriftSqlType.bool, data['${effectivePrefix}is_active'])!,
+      isDeleted: attachedDatabase.typeMapping
+          .read(DriftSqlType.bool, data['${effectivePrefix}is_deleted'])!,
       createdAt: attachedDatabase.typeMapping
           .read(DriftSqlType.dateTime, data['${effectivePrefix}created_at'])!,
       updatedAt: attachedDatabase.typeMapping
@@ -1270,6 +1375,9 @@ class MeetingType extends DataClass implements Insertable<MeetingType> {
   /// アクティブ状態
   final bool isActive;
 
+  /// 削除フラグ（同期用）
+  final bool isDeleted;
+
   /// 作成日時
   final DateTime createdAt;
 
@@ -1283,6 +1391,7 @@ class MeetingType extends DataClass implements Insertable<MeetingType> {
       this.dayOfWeek,
       required this.displayOrder,
       required this.isActive,
+      required this.isDeleted,
       required this.createdAt,
       required this.updatedAt});
   @override
@@ -1301,6 +1410,7 @@ class MeetingType extends DataClass implements Insertable<MeetingType> {
     }
     map['display_order'] = Variable<int>(displayOrder);
     map['is_active'] = Variable<bool>(isActive);
+    map['is_deleted'] = Variable<bool>(isDeleted);
     map['created_at'] = Variable<DateTime>(createdAt);
     map['updated_at'] = Variable<DateTime>(updatedAt);
     return map;
@@ -1320,6 +1430,7 @@ class MeetingType extends DataClass implements Insertable<MeetingType> {
           : Value(dayOfWeek),
       displayOrder: Value(displayOrder),
       isActive: Value(isActive),
+      isDeleted: Value(isDeleted),
       createdAt: Value(createdAt),
       updatedAt: Value(updatedAt),
     );
@@ -1336,6 +1447,7 @@ class MeetingType extends DataClass implements Insertable<MeetingType> {
       dayOfWeek: serializer.fromJson<int?>(json['dayOfWeek']),
       displayOrder: serializer.fromJson<int>(json['displayOrder']),
       isActive: serializer.fromJson<bool>(json['isActive']),
+      isDeleted: serializer.fromJson<bool>(json['isDeleted']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
     );
@@ -1351,6 +1463,7 @@ class MeetingType extends DataClass implements Insertable<MeetingType> {
       'dayOfWeek': serializer.toJson<int?>(dayOfWeek),
       'displayOrder': serializer.toJson<int>(displayOrder),
       'isActive': serializer.toJson<bool>(isActive),
+      'isDeleted': serializer.toJson<bool>(isDeleted),
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
     };
@@ -1364,6 +1477,7 @@ class MeetingType extends DataClass implements Insertable<MeetingType> {
           Value<int?> dayOfWeek = const Value.absent(),
           int? displayOrder,
           bool? isActive,
+          bool? isDeleted,
           DateTime? createdAt,
           DateTime? updatedAt}) =>
       MeetingType(
@@ -1374,6 +1488,7 @@ class MeetingType extends DataClass implements Insertable<MeetingType> {
         dayOfWeek: dayOfWeek.present ? dayOfWeek.value : this.dayOfWeek,
         displayOrder: displayOrder ?? this.displayOrder,
         isActive: isActive ?? this.isActive,
+        isDeleted: isDeleted ?? this.isDeleted,
         createdAt: createdAt ?? this.createdAt,
         updatedAt: updatedAt ?? this.updatedAt,
       );
@@ -1389,6 +1504,7 @@ class MeetingType extends DataClass implements Insertable<MeetingType> {
           ? data.displayOrder.value
           : this.displayOrder,
       isActive: data.isActive.present ? data.isActive.value : this.isActive,
+      isDeleted: data.isDeleted.present ? data.isDeleted.value : this.isDeleted,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
     );
@@ -1404,6 +1520,7 @@ class MeetingType extends DataClass implements Insertable<MeetingType> {
           ..write('dayOfWeek: $dayOfWeek, ')
           ..write('displayOrder: $displayOrder, ')
           ..write('isActive: $isActive, ')
+          ..write('isDeleted: $isDeleted, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt')
           ..write(')'))
@@ -1412,7 +1529,7 @@ class MeetingType extends DataClass implements Insertable<MeetingType> {
 
   @override
   int get hashCode => Object.hash(id, name, description, color, dayOfWeek,
-      displayOrder, isActive, createdAt, updatedAt);
+      displayOrder, isActive, isDeleted, createdAt, updatedAt);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -1424,6 +1541,7 @@ class MeetingType extends DataClass implements Insertable<MeetingType> {
           other.dayOfWeek == this.dayOfWeek &&
           other.displayOrder == this.displayOrder &&
           other.isActive == this.isActive &&
+          other.isDeleted == this.isDeleted &&
           other.createdAt == this.createdAt &&
           other.updatedAt == this.updatedAt);
 }
@@ -1436,6 +1554,7 @@ class MeetingTypesCompanion extends UpdateCompanion<MeetingType> {
   final Value<int?> dayOfWeek;
   final Value<int> displayOrder;
   final Value<bool> isActive;
+  final Value<bool> isDeleted;
   final Value<DateTime> createdAt;
   final Value<DateTime> updatedAt;
   const MeetingTypesCompanion({
@@ -1446,6 +1565,7 @@ class MeetingTypesCompanion extends UpdateCompanion<MeetingType> {
     this.dayOfWeek = const Value.absent(),
     this.displayOrder = const Value.absent(),
     this.isActive = const Value.absent(),
+    this.isDeleted = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
   });
@@ -1457,6 +1577,7 @@ class MeetingTypesCompanion extends UpdateCompanion<MeetingType> {
     this.dayOfWeek = const Value.absent(),
     this.displayOrder = const Value.absent(),
     this.isActive = const Value.absent(),
+    this.isDeleted = const Value.absent(),
     required DateTime createdAt,
     required DateTime updatedAt,
   })  : name = Value(name),
@@ -1470,6 +1591,7 @@ class MeetingTypesCompanion extends UpdateCompanion<MeetingType> {
     Expression<int>? dayOfWeek,
     Expression<int>? displayOrder,
     Expression<bool>? isActive,
+    Expression<bool>? isDeleted,
     Expression<DateTime>? createdAt,
     Expression<DateTime>? updatedAt,
   }) {
@@ -1481,6 +1603,7 @@ class MeetingTypesCompanion extends UpdateCompanion<MeetingType> {
       if (dayOfWeek != null) 'day_of_week': dayOfWeek,
       if (displayOrder != null) 'display_order': displayOrder,
       if (isActive != null) 'is_active': isActive,
+      if (isDeleted != null) 'is_deleted': isDeleted,
       if (createdAt != null) 'created_at': createdAt,
       if (updatedAt != null) 'updated_at': updatedAt,
     });
@@ -1494,6 +1617,7 @@ class MeetingTypesCompanion extends UpdateCompanion<MeetingType> {
       Value<int?>? dayOfWeek,
       Value<int>? displayOrder,
       Value<bool>? isActive,
+      Value<bool>? isDeleted,
       Value<DateTime>? createdAt,
       Value<DateTime>? updatedAt}) {
     return MeetingTypesCompanion(
@@ -1504,6 +1628,7 @@ class MeetingTypesCompanion extends UpdateCompanion<MeetingType> {
       dayOfWeek: dayOfWeek ?? this.dayOfWeek,
       displayOrder: displayOrder ?? this.displayOrder,
       isActive: isActive ?? this.isActive,
+      isDeleted: isDeleted ?? this.isDeleted,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
     );
@@ -1533,6 +1658,9 @@ class MeetingTypesCompanion extends UpdateCompanion<MeetingType> {
     if (isActive.present) {
       map['is_active'] = Variable<bool>(isActive.value);
     }
+    if (isDeleted.present) {
+      map['is_deleted'] = Variable<bool>(isDeleted.value);
+    }
     if (createdAt.present) {
       map['created_at'] = Variable<DateTime>(createdAt.value);
     }
@@ -1552,6 +1680,7 @@ class MeetingTypesCompanion extends UpdateCompanion<MeetingType> {
           ..write('dayOfWeek: $dayOfWeek, ')
           ..write('displayOrder: $displayOrder, ')
           ..write('isActive: $isActive, ')
+          ..write('isDeleted: $isDeleted, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt')
           ..write(')'))
@@ -1618,6 +1747,28 @@ class $AttendanceRecordsTable extends AttendanceRecords
       type: DriftSqlType.int,
       requiredDuringInsert: false,
       defaultValue: const Constant(0));
+  static const VerificationMeta _isSummaryOnlyMeta =
+      const VerificationMeta('isSummaryOnly');
+  @override
+  late final GeneratedColumn<bool> isSummaryOnly = GeneratedColumn<bool>(
+      'is_summary_only', aliasedName, false,
+      type: DriftSqlType.bool,
+      requiredDuringInsert: false,
+      defaultConstraints: GeneratedColumn.constraintIsAlways(
+          'CHECK ("is_summary_only" IN (0, 1))'),
+      defaultValue: const Constant(false));
+  static const VerificationMeta _manualAdultCountMeta =
+      const VerificationMeta('manualAdultCount');
+  @override
+  late final GeneratedColumn<int> manualAdultCount = GeneratedColumn<int>(
+      'manual_adult_count', aliasedName, true,
+      type: DriftSqlType.int, requiredDuringInsert: false);
+  static const VerificationMeta _manualChildCountMeta =
+      const VerificationMeta('manualChildCount');
+  @override
+  late final GeneratedColumn<int> manualChildCount = GeneratedColumn<int>(
+      'manual_child_count', aliasedName, true,
+      type: DriftSqlType.int, requiredDuringInsert: false);
   static const VerificationMeta _cloudDocIdMeta =
       const VerificationMeta('cloudDocId');
   @override
@@ -1639,6 +1790,16 @@ class $AttendanceRecordsTable extends AttendanceRecords
       requiredDuringInsert: false,
       defaultConstraints:
           GeneratedColumn.constraintIsAlways('CHECK ("needs_sync" IN (0, 1))'),
+      defaultValue: const Constant(false));
+  static const VerificationMeta _isDeletedMeta =
+      const VerificationMeta('isDeleted');
+  @override
+  late final GeneratedColumn<bool> isDeleted = GeneratedColumn<bool>(
+      'is_deleted', aliasedName, false,
+      type: DriftSqlType.bool,
+      requiredDuringInsert: false,
+      defaultConstraints:
+          GeneratedColumn.constraintIsAlways('CHECK ("is_deleted" IN (0, 1))'),
       defaultValue: const Constant(false));
   static const VerificationMeta _createdAtMeta =
       const VerificationMeta('createdAt');
@@ -1668,9 +1829,13 @@ class $AttendanceRecordsTable extends AttendanceRecords
         specialEventName,
         offeringAmount,
         totalCount,
+        isSummaryOnly,
+        manualAdultCount,
+        manualChildCount,
         cloudDocId,
         lastSyncedAt,
         needsSync,
+        isDeleted,
         createdAt,
         updatedAt,
         updatedBy
@@ -1728,6 +1893,24 @@ class $AttendanceRecordsTable extends AttendanceRecords
           totalCount.isAcceptableOrUnknown(
               data['total_count']!, _totalCountMeta));
     }
+    if (data.containsKey('is_summary_only')) {
+      context.handle(
+          _isSummaryOnlyMeta,
+          isSummaryOnly.isAcceptableOrUnknown(
+              data['is_summary_only']!, _isSummaryOnlyMeta));
+    }
+    if (data.containsKey('manual_adult_count')) {
+      context.handle(
+          _manualAdultCountMeta,
+          manualAdultCount.isAcceptableOrUnknown(
+              data['manual_adult_count']!, _manualAdultCountMeta));
+    }
+    if (data.containsKey('manual_child_count')) {
+      context.handle(
+          _manualChildCountMeta,
+          manualChildCount.isAcceptableOrUnknown(
+              data['manual_child_count']!, _manualChildCountMeta));
+    }
     if (data.containsKey('cloud_doc_id')) {
       context.handle(
           _cloudDocIdMeta,
@@ -1743,6 +1926,10 @@ class $AttendanceRecordsTable extends AttendanceRecords
     if (data.containsKey('needs_sync')) {
       context.handle(_needsSyncMeta,
           needsSync.isAcceptableOrUnknown(data['needs_sync']!, _needsSyncMeta));
+    }
+    if (data.containsKey('is_deleted')) {
+      context.handle(_isDeletedMeta,
+          isDeleted.isAcceptableOrUnknown(data['is_deleted']!, _isDeletedMeta));
     }
     if (data.containsKey('created_at')) {
       context.handle(_createdAtMeta,
@@ -1785,12 +1972,20 @@ class $AttendanceRecordsTable extends AttendanceRecords
           .read(DriftSqlType.int, data['${effectivePrefix}offering_amount']),
       totalCount: attachedDatabase.typeMapping
           .read(DriftSqlType.int, data['${effectivePrefix}total_count'])!,
+      isSummaryOnly: attachedDatabase.typeMapping
+          .read(DriftSqlType.bool, data['${effectivePrefix}is_summary_only'])!,
+      manualAdultCount: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}manual_adult_count']),
+      manualChildCount: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}manual_child_count']),
       cloudDocId: attachedDatabase.typeMapping
           .read(DriftSqlType.string, data['${effectivePrefix}cloud_doc_id']),
       lastSyncedAt: attachedDatabase.typeMapping.read(
           DriftSqlType.dateTime, data['${effectivePrefix}last_synced_at']),
       needsSync: attachedDatabase.typeMapping
           .read(DriftSqlType.bool, data['${effectivePrefix}needs_sync'])!,
+      isDeleted: attachedDatabase.typeMapping
+          .read(DriftSqlType.bool, data['${effectivePrefix}is_deleted'])!,
       createdAt: attachedDatabase.typeMapping
           .read(DriftSqlType.dateTime, data['${effectivePrefix}created_at'])!,
       updatedAt: attachedDatabase.typeMapping
@@ -1832,10 +2027,22 @@ class AttendanceRecord extends DataClass
   /// 出席人数（計算値）
   final int totalCount;
 
+  /// 簡易入力モード（人数のみ直接入力、メンバー操作で変更しない）
+  final bool isSummaryOnly;
+
+  /// 手動入力時の大人人数
+  final int? manualAdultCount;
+
+  /// 手動入力時の子供人数
+  final int? manualChildCount;
+
   /// 同期管理用（将来用）
   final String? cloudDocId;
   final DateTime? lastSyncedAt;
   final bool needsSync;
+
+  /// 削除フラグ（同期用）
+  final bool isDeleted;
 
   /// 作成日時
   final DateTime createdAt;
@@ -1854,9 +2061,13 @@ class AttendanceRecord extends DataClass
       this.specialEventName,
       this.offeringAmount,
       required this.totalCount,
+      required this.isSummaryOnly,
+      this.manualAdultCount,
+      this.manualChildCount,
       this.cloudDocId,
       this.lastSyncedAt,
       required this.needsSync,
+      required this.isDeleted,
       required this.createdAt,
       required this.updatedAt,
       this.updatedBy});
@@ -1879,6 +2090,13 @@ class AttendanceRecord extends DataClass
       map['offering_amount'] = Variable<int>(offeringAmount);
     }
     map['total_count'] = Variable<int>(totalCount);
+    map['is_summary_only'] = Variable<bool>(isSummaryOnly);
+    if (!nullToAbsent || manualAdultCount != null) {
+      map['manual_adult_count'] = Variable<int>(manualAdultCount);
+    }
+    if (!nullToAbsent || manualChildCount != null) {
+      map['manual_child_count'] = Variable<int>(manualChildCount);
+    }
     if (!nullToAbsent || cloudDocId != null) {
       map['cloud_doc_id'] = Variable<String>(cloudDocId);
     }
@@ -1886,6 +2104,7 @@ class AttendanceRecord extends DataClass
       map['last_synced_at'] = Variable<DateTime>(lastSyncedAt);
     }
     map['needs_sync'] = Variable<bool>(needsSync);
+    map['is_deleted'] = Variable<bool>(isDeleted);
     map['created_at'] = Variable<DateTime>(createdAt);
     map['updated_at'] = Variable<DateTime>(updatedAt);
     if (!nullToAbsent || updatedBy != null) {
@@ -1909,6 +2128,13 @@ class AttendanceRecord extends DataClass
           ? const Value.absent()
           : Value(offeringAmount),
       totalCount: Value(totalCount),
+      isSummaryOnly: Value(isSummaryOnly),
+      manualAdultCount: manualAdultCount == null && nullToAbsent
+          ? const Value.absent()
+          : Value(manualAdultCount),
+      manualChildCount: manualChildCount == null && nullToAbsent
+          ? const Value.absent()
+          : Value(manualChildCount),
       cloudDocId: cloudDocId == null && nullToAbsent
           ? const Value.absent()
           : Value(cloudDocId),
@@ -1916,6 +2142,7 @@ class AttendanceRecord extends DataClass
           ? const Value.absent()
           : Value(lastSyncedAt),
       needsSync: Value(needsSync),
+      isDeleted: Value(isDeleted),
       createdAt: Value(createdAt),
       updatedAt: Value(updatedAt),
       updatedBy: updatedBy == null && nullToAbsent
@@ -1936,9 +2163,13 @@ class AttendanceRecord extends DataClass
       specialEventName: serializer.fromJson<String?>(json['specialEventName']),
       offeringAmount: serializer.fromJson<int?>(json['offeringAmount']),
       totalCount: serializer.fromJson<int>(json['totalCount']),
+      isSummaryOnly: serializer.fromJson<bool>(json['isSummaryOnly']),
+      manualAdultCount: serializer.fromJson<int?>(json['manualAdultCount']),
+      manualChildCount: serializer.fromJson<int?>(json['manualChildCount']),
       cloudDocId: serializer.fromJson<String?>(json['cloudDocId']),
       lastSyncedAt: serializer.fromJson<DateTime?>(json['lastSyncedAt']),
       needsSync: serializer.fromJson<bool>(json['needsSync']),
+      isDeleted: serializer.fromJson<bool>(json['isDeleted']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
       updatedBy: serializer.fromJson<String?>(json['updatedBy']),
@@ -1956,9 +2187,13 @@ class AttendanceRecord extends DataClass
       'specialEventName': serializer.toJson<String?>(specialEventName),
       'offeringAmount': serializer.toJson<int?>(offeringAmount),
       'totalCount': serializer.toJson<int>(totalCount),
+      'isSummaryOnly': serializer.toJson<bool>(isSummaryOnly),
+      'manualAdultCount': serializer.toJson<int?>(manualAdultCount),
+      'manualChildCount': serializer.toJson<int?>(manualChildCount),
       'cloudDocId': serializer.toJson<String?>(cloudDocId),
       'lastSyncedAt': serializer.toJson<DateTime?>(lastSyncedAt),
       'needsSync': serializer.toJson<bool>(needsSync),
+      'isDeleted': serializer.toJson<bool>(isDeleted),
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
       'updatedBy': serializer.toJson<String?>(updatedBy),
@@ -1974,9 +2209,13 @@ class AttendanceRecord extends DataClass
           Value<String?> specialEventName = const Value.absent(),
           Value<int?> offeringAmount = const Value.absent(),
           int? totalCount,
+          bool? isSummaryOnly,
+          Value<int?> manualAdultCount = const Value.absent(),
+          Value<int?> manualChildCount = const Value.absent(),
           Value<String?> cloudDocId = const Value.absent(),
           Value<DateTime?> lastSyncedAt = const Value.absent(),
           bool? needsSync,
+          bool? isDeleted,
           DateTime? createdAt,
           DateTime? updatedAt,
           Value<String?> updatedBy = const Value.absent()}) =>
@@ -1992,10 +2231,18 @@ class AttendanceRecord extends DataClass
         offeringAmount:
             offeringAmount.present ? offeringAmount.value : this.offeringAmount,
         totalCount: totalCount ?? this.totalCount,
+        isSummaryOnly: isSummaryOnly ?? this.isSummaryOnly,
+        manualAdultCount: manualAdultCount.present
+            ? manualAdultCount.value
+            : this.manualAdultCount,
+        manualChildCount: manualChildCount.present
+            ? manualChildCount.value
+            : this.manualChildCount,
         cloudDocId: cloudDocId.present ? cloudDocId.value : this.cloudDocId,
         lastSyncedAt:
             lastSyncedAt.present ? lastSyncedAt.value : this.lastSyncedAt,
         needsSync: needsSync ?? this.needsSync,
+        isDeleted: isDeleted ?? this.isDeleted,
         createdAt: createdAt ?? this.createdAt,
         updatedAt: updatedAt ?? this.updatedAt,
         updatedBy: updatedBy.present ? updatedBy.value : this.updatedBy,
@@ -2017,12 +2264,22 @@ class AttendanceRecord extends DataClass
           : this.offeringAmount,
       totalCount:
           data.totalCount.present ? data.totalCount.value : this.totalCount,
+      isSummaryOnly: data.isSummaryOnly.present
+          ? data.isSummaryOnly.value
+          : this.isSummaryOnly,
+      manualAdultCount: data.manualAdultCount.present
+          ? data.manualAdultCount.value
+          : this.manualAdultCount,
+      manualChildCount: data.manualChildCount.present
+          ? data.manualChildCount.value
+          : this.manualChildCount,
       cloudDocId:
           data.cloudDocId.present ? data.cloudDocId.value : this.cloudDocId,
       lastSyncedAt: data.lastSyncedAt.present
           ? data.lastSyncedAt.value
           : this.lastSyncedAt,
       needsSync: data.needsSync.present ? data.needsSync.value : this.needsSync,
+      isDeleted: data.isDeleted.present ? data.isDeleted.value : this.isDeleted,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
       updatedBy: data.updatedBy.present ? data.updatedBy.value : this.updatedBy,
@@ -2040,9 +2297,13 @@ class AttendanceRecord extends DataClass
           ..write('specialEventName: $specialEventName, ')
           ..write('offeringAmount: $offeringAmount, ')
           ..write('totalCount: $totalCount, ')
+          ..write('isSummaryOnly: $isSummaryOnly, ')
+          ..write('manualAdultCount: $manualAdultCount, ')
+          ..write('manualChildCount: $manualChildCount, ')
           ..write('cloudDocId: $cloudDocId, ')
           ..write('lastSyncedAt: $lastSyncedAt, ')
           ..write('needsSync: $needsSync, ')
+          ..write('isDeleted: $isDeleted, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('updatedBy: $updatedBy')
@@ -2060,9 +2321,13 @@ class AttendanceRecord extends DataClass
       specialEventName,
       offeringAmount,
       totalCount,
+      isSummaryOnly,
+      manualAdultCount,
+      manualChildCount,
       cloudDocId,
       lastSyncedAt,
       needsSync,
+      isDeleted,
       createdAt,
       updatedAt,
       updatedBy);
@@ -2078,9 +2343,13 @@ class AttendanceRecord extends DataClass
           other.specialEventName == this.specialEventName &&
           other.offeringAmount == this.offeringAmount &&
           other.totalCount == this.totalCount &&
+          other.isSummaryOnly == this.isSummaryOnly &&
+          other.manualAdultCount == this.manualAdultCount &&
+          other.manualChildCount == this.manualChildCount &&
           other.cloudDocId == this.cloudDocId &&
           other.lastSyncedAt == this.lastSyncedAt &&
           other.needsSync == this.needsSync &&
+          other.isDeleted == this.isDeleted &&
           other.createdAt == this.createdAt &&
           other.updatedAt == this.updatedAt &&
           other.updatedBy == this.updatedBy);
@@ -2095,9 +2364,13 @@ class AttendanceRecordsCompanion extends UpdateCompanion<AttendanceRecord> {
   final Value<String?> specialEventName;
   final Value<int?> offeringAmount;
   final Value<int> totalCount;
+  final Value<bool> isSummaryOnly;
+  final Value<int?> manualAdultCount;
+  final Value<int?> manualChildCount;
   final Value<String?> cloudDocId;
   final Value<DateTime?> lastSyncedAt;
   final Value<bool> needsSync;
+  final Value<bool> isDeleted;
   final Value<DateTime> createdAt;
   final Value<DateTime> updatedAt;
   final Value<String?> updatedBy;
@@ -2110,9 +2383,13 @@ class AttendanceRecordsCompanion extends UpdateCompanion<AttendanceRecord> {
     this.specialEventName = const Value.absent(),
     this.offeringAmount = const Value.absent(),
     this.totalCount = const Value.absent(),
+    this.isSummaryOnly = const Value.absent(),
+    this.manualAdultCount = const Value.absent(),
+    this.manualChildCount = const Value.absent(),
     this.cloudDocId = const Value.absent(),
     this.lastSyncedAt = const Value.absent(),
     this.needsSync = const Value.absent(),
+    this.isDeleted = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.updatedBy = const Value.absent(),
@@ -2126,9 +2403,13 @@ class AttendanceRecordsCompanion extends UpdateCompanion<AttendanceRecord> {
     this.specialEventName = const Value.absent(),
     this.offeringAmount = const Value.absent(),
     this.totalCount = const Value.absent(),
+    this.isSummaryOnly = const Value.absent(),
+    this.manualAdultCount = const Value.absent(),
+    this.manualChildCount = const Value.absent(),
     this.cloudDocId = const Value.absent(),
     this.lastSyncedAt = const Value.absent(),
     this.needsSync = const Value.absent(),
+    this.isDeleted = const Value.absent(),
     required DateTime createdAt,
     required DateTime updatedAt,
     this.updatedBy = const Value.absent(),
@@ -2145,9 +2426,13 @@ class AttendanceRecordsCompanion extends UpdateCompanion<AttendanceRecord> {
     Expression<String>? specialEventName,
     Expression<int>? offeringAmount,
     Expression<int>? totalCount,
+    Expression<bool>? isSummaryOnly,
+    Expression<int>? manualAdultCount,
+    Expression<int>? manualChildCount,
     Expression<String>? cloudDocId,
     Expression<DateTime>? lastSyncedAt,
     Expression<bool>? needsSync,
+    Expression<bool>? isDeleted,
     Expression<DateTime>? createdAt,
     Expression<DateTime>? updatedAt,
     Expression<String>? updatedBy,
@@ -2161,9 +2446,13 @@ class AttendanceRecordsCompanion extends UpdateCompanion<AttendanceRecord> {
       if (specialEventName != null) 'special_event_name': specialEventName,
       if (offeringAmount != null) 'offering_amount': offeringAmount,
       if (totalCount != null) 'total_count': totalCount,
+      if (isSummaryOnly != null) 'is_summary_only': isSummaryOnly,
+      if (manualAdultCount != null) 'manual_adult_count': manualAdultCount,
+      if (manualChildCount != null) 'manual_child_count': manualChildCount,
       if (cloudDocId != null) 'cloud_doc_id': cloudDocId,
       if (lastSyncedAt != null) 'last_synced_at': lastSyncedAt,
       if (needsSync != null) 'needs_sync': needsSync,
+      if (isDeleted != null) 'is_deleted': isDeleted,
       if (createdAt != null) 'created_at': createdAt,
       if (updatedAt != null) 'updated_at': updatedAt,
       if (updatedBy != null) 'updated_by': updatedBy,
@@ -2179,9 +2468,13 @@ class AttendanceRecordsCompanion extends UpdateCompanion<AttendanceRecord> {
       Value<String?>? specialEventName,
       Value<int?>? offeringAmount,
       Value<int>? totalCount,
+      Value<bool>? isSummaryOnly,
+      Value<int?>? manualAdultCount,
+      Value<int?>? manualChildCount,
       Value<String?>? cloudDocId,
       Value<DateTime?>? lastSyncedAt,
       Value<bool>? needsSync,
+      Value<bool>? isDeleted,
       Value<DateTime>? createdAt,
       Value<DateTime>? updatedAt,
       Value<String?>? updatedBy}) {
@@ -2194,9 +2487,13 @@ class AttendanceRecordsCompanion extends UpdateCompanion<AttendanceRecord> {
       specialEventName: specialEventName ?? this.specialEventName,
       offeringAmount: offeringAmount ?? this.offeringAmount,
       totalCount: totalCount ?? this.totalCount,
+      isSummaryOnly: isSummaryOnly ?? this.isSummaryOnly,
+      manualAdultCount: manualAdultCount ?? this.manualAdultCount,
+      manualChildCount: manualChildCount ?? this.manualChildCount,
       cloudDocId: cloudDocId ?? this.cloudDocId,
       lastSyncedAt: lastSyncedAt ?? this.lastSyncedAt,
       needsSync: needsSync ?? this.needsSync,
+      isDeleted: isDeleted ?? this.isDeleted,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       updatedBy: updatedBy ?? this.updatedBy,
@@ -2230,6 +2527,15 @@ class AttendanceRecordsCompanion extends UpdateCompanion<AttendanceRecord> {
     if (totalCount.present) {
       map['total_count'] = Variable<int>(totalCount.value);
     }
+    if (isSummaryOnly.present) {
+      map['is_summary_only'] = Variable<bool>(isSummaryOnly.value);
+    }
+    if (manualAdultCount.present) {
+      map['manual_adult_count'] = Variable<int>(manualAdultCount.value);
+    }
+    if (manualChildCount.present) {
+      map['manual_child_count'] = Variable<int>(manualChildCount.value);
+    }
     if (cloudDocId.present) {
       map['cloud_doc_id'] = Variable<String>(cloudDocId.value);
     }
@@ -2238,6 +2544,9 @@ class AttendanceRecordsCompanion extends UpdateCompanion<AttendanceRecord> {
     }
     if (needsSync.present) {
       map['needs_sync'] = Variable<bool>(needsSync.value);
+    }
+    if (isDeleted.present) {
+      map['is_deleted'] = Variable<bool>(isDeleted.value);
     }
     if (createdAt.present) {
       map['created_at'] = Variable<DateTime>(createdAt.value);
@@ -2262,9 +2571,13 @@ class AttendanceRecordsCompanion extends UpdateCompanion<AttendanceRecord> {
           ..write('specialEventName: $specialEventName, ')
           ..write('offeringAmount: $offeringAmount, ')
           ..write('totalCount: $totalCount, ')
+          ..write('isSummaryOnly: $isSummaryOnly, ')
+          ..write('manualAdultCount: $manualAdultCount, ')
+          ..write('manualChildCount: $manualChildCount, ')
           ..write('cloudDocId: $cloudDocId, ')
           ..write('lastSyncedAt: $lastSyncedAt, ')
           ..write('needsSync: $needsSync, ')
+          ..write('isDeleted: $isDeleted, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('updatedBy: $updatedBy')
@@ -2314,9 +2627,25 @@ class $AttendanceMembersTable extends AttendanceMembers
   late final GeneratedColumn<String> memo = GeneratedColumn<String>(
       'memo', aliasedName, true,
       type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _isDeletedMeta =
+      const VerificationMeta('isDeleted');
+  @override
+  late final GeneratedColumn<bool> isDeleted = GeneratedColumn<bool>(
+      'is_deleted', aliasedName, false,
+      type: DriftSqlType.bool,
+      requiredDuringInsert: false,
+      defaultConstraints:
+          GeneratedColumn.constraintIsAlways('CHECK ("is_deleted" IN (0, 1))'),
+      defaultValue: const Constant(false));
+  static const VerificationMeta _updatedAtMeta =
+      const VerificationMeta('updatedAt');
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+      'updated_at', aliasedName, true,
+      type: DriftSqlType.dateTime, requiredDuringInsert: false);
   @override
   List<GeneratedColumn> get $columns =>
-      [attendanceId, memberId, checkedAt, method, memo];
+      [attendanceId, memberId, checkedAt, method, memo, isDeleted, updatedAt];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -2351,6 +2680,14 @@ class $AttendanceMembersTable extends AttendanceMembers
       context.handle(
           _memoMeta, memo.isAcceptableOrUnknown(data['memo']!, _memoMeta));
     }
+    if (data.containsKey('is_deleted')) {
+      context.handle(_isDeletedMeta,
+          isDeleted.isAcceptableOrUnknown(data['is_deleted']!, _isDeletedMeta));
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(_updatedAtMeta,
+          updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta));
+    }
     return context;
   }
 
@@ -2371,6 +2708,10 @@ class $AttendanceMembersTable extends AttendanceMembers
           .read(DriftSqlType.int, data['${effectivePrefix}method'])),
       memo: attachedDatabase.typeMapping
           .read(DriftSqlType.string, data['${effectivePrefix}memo']),
+      isDeleted: attachedDatabase.typeMapping
+          .read(DriftSqlType.bool, data['${effectivePrefix}is_deleted'])!,
+      updatedAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}updated_at']),
     );
   }
 
@@ -2401,12 +2742,20 @@ class AttendanceMember extends DataClass
 
   /// 個別メモ（任意）
   final String? memo;
+
+  /// 削除フラグ（同期用）
+  final bool isDeleted;
+
+  /// 更新日時
+  final DateTime? updatedAt;
   const AttendanceMember(
       {required this.attendanceId,
       required this.memberId,
       required this.checkedAt,
       this.method,
-      this.memo});
+      this.memo,
+      required this.isDeleted,
+      this.updatedAt});
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
@@ -2420,6 +2769,10 @@ class AttendanceMember extends DataClass
     if (!nullToAbsent || memo != null) {
       map['memo'] = Variable<String>(memo);
     }
+    map['is_deleted'] = Variable<bool>(isDeleted);
+    if (!nullToAbsent || updatedAt != null) {
+      map['updated_at'] = Variable<DateTime>(updatedAt);
+    }
     return map;
   }
 
@@ -2431,6 +2784,10 @@ class AttendanceMember extends DataClass
       method:
           method == null && nullToAbsent ? const Value.absent() : Value(method),
       memo: memo == null && nullToAbsent ? const Value.absent() : Value(memo),
+      isDeleted: Value(isDeleted),
+      updatedAt: updatedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(updatedAt),
     );
   }
 
@@ -2444,6 +2801,8 @@ class AttendanceMember extends DataClass
       method: $AttendanceMembersTable.$convertermethodn
           .fromJson(serializer.fromJson<int?>(json['method'])),
       memo: serializer.fromJson<String?>(json['memo']),
+      isDeleted: serializer.fromJson<bool>(json['isDeleted']),
+      updatedAt: serializer.fromJson<DateTime?>(json['updatedAt']),
     );
   }
   @override
@@ -2456,6 +2815,8 @@ class AttendanceMember extends DataClass
       'method': serializer.toJson<int?>(
           $AttendanceMembersTable.$convertermethodn.toJson(method)),
       'memo': serializer.toJson<String?>(memo),
+      'isDeleted': serializer.toJson<bool>(isDeleted),
+      'updatedAt': serializer.toJson<DateTime?>(updatedAt),
     };
   }
 
@@ -2464,13 +2825,17 @@ class AttendanceMember extends DataClass
           int? memberId,
           DateTime? checkedAt,
           Value<AttendanceMethod?> method = const Value.absent(),
-          Value<String?> memo = const Value.absent()}) =>
+          Value<String?> memo = const Value.absent(),
+          bool? isDeleted,
+          Value<DateTime?> updatedAt = const Value.absent()}) =>
       AttendanceMember(
         attendanceId: attendanceId ?? this.attendanceId,
         memberId: memberId ?? this.memberId,
         checkedAt: checkedAt ?? this.checkedAt,
         method: method.present ? method.value : this.method,
         memo: memo.present ? memo.value : this.memo,
+        isDeleted: isDeleted ?? this.isDeleted,
+        updatedAt: updatedAt.present ? updatedAt.value : this.updatedAt,
       );
   AttendanceMember copyWithCompanion(AttendanceMembersCompanion data) {
     return AttendanceMember(
@@ -2481,6 +2846,8 @@ class AttendanceMember extends DataClass
       checkedAt: data.checkedAt.present ? data.checkedAt.value : this.checkedAt,
       method: data.method.present ? data.method.value : this.method,
       memo: data.memo.present ? data.memo.value : this.memo,
+      isDeleted: data.isDeleted.present ? data.isDeleted.value : this.isDeleted,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
     );
   }
 
@@ -2491,14 +2858,16 @@ class AttendanceMember extends DataClass
           ..write('memberId: $memberId, ')
           ..write('checkedAt: $checkedAt, ')
           ..write('method: $method, ')
-          ..write('memo: $memo')
+          ..write('memo: $memo, ')
+          ..write('isDeleted: $isDeleted, ')
+          ..write('updatedAt: $updatedAt')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode =>
-      Object.hash(attendanceId, memberId, checkedAt, method, memo);
+  int get hashCode => Object.hash(
+      attendanceId, memberId, checkedAt, method, memo, isDeleted, updatedAt);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -2507,7 +2876,9 @@ class AttendanceMember extends DataClass
           other.memberId == this.memberId &&
           other.checkedAt == this.checkedAt &&
           other.method == this.method &&
-          other.memo == this.memo);
+          other.memo == this.memo &&
+          other.isDeleted == this.isDeleted &&
+          other.updatedAt == this.updatedAt);
 }
 
 class AttendanceMembersCompanion extends UpdateCompanion<AttendanceMember> {
@@ -2516,6 +2887,8 @@ class AttendanceMembersCompanion extends UpdateCompanion<AttendanceMember> {
   final Value<DateTime> checkedAt;
   final Value<AttendanceMethod?> method;
   final Value<String?> memo;
+  final Value<bool> isDeleted;
+  final Value<DateTime?> updatedAt;
   final Value<int> rowid;
   const AttendanceMembersCompanion({
     this.attendanceId = const Value.absent(),
@@ -2523,6 +2896,8 @@ class AttendanceMembersCompanion extends UpdateCompanion<AttendanceMember> {
     this.checkedAt = const Value.absent(),
     this.method = const Value.absent(),
     this.memo = const Value.absent(),
+    this.isDeleted = const Value.absent(),
+    this.updatedAt = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   AttendanceMembersCompanion.insert({
@@ -2531,6 +2906,8 @@ class AttendanceMembersCompanion extends UpdateCompanion<AttendanceMember> {
     required DateTime checkedAt,
     this.method = const Value.absent(),
     this.memo = const Value.absent(),
+    this.isDeleted = const Value.absent(),
+    this.updatedAt = const Value.absent(),
     this.rowid = const Value.absent(),
   })  : attendanceId = Value(attendanceId),
         memberId = Value(memberId),
@@ -2541,6 +2918,8 @@ class AttendanceMembersCompanion extends UpdateCompanion<AttendanceMember> {
     Expression<DateTime>? checkedAt,
     Expression<int>? method,
     Expression<String>? memo,
+    Expression<bool>? isDeleted,
+    Expression<DateTime>? updatedAt,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -2549,6 +2928,8 @@ class AttendanceMembersCompanion extends UpdateCompanion<AttendanceMember> {
       if (checkedAt != null) 'checked_at': checkedAt,
       if (method != null) 'method': method,
       if (memo != null) 'memo': memo,
+      if (isDeleted != null) 'is_deleted': isDeleted,
+      if (updatedAt != null) 'updated_at': updatedAt,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -2559,6 +2940,8 @@ class AttendanceMembersCompanion extends UpdateCompanion<AttendanceMember> {
       Value<DateTime>? checkedAt,
       Value<AttendanceMethod?>? method,
       Value<String?>? memo,
+      Value<bool>? isDeleted,
+      Value<DateTime?>? updatedAt,
       Value<int>? rowid}) {
     return AttendanceMembersCompanion(
       attendanceId: attendanceId ?? this.attendanceId,
@@ -2566,6 +2949,8 @@ class AttendanceMembersCompanion extends UpdateCompanion<AttendanceMember> {
       checkedAt: checkedAt ?? this.checkedAt,
       method: method ?? this.method,
       memo: memo ?? this.memo,
+      isDeleted: isDeleted ?? this.isDeleted,
+      updatedAt: updatedAt ?? this.updatedAt,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -2589,6 +2974,12 @@ class AttendanceMembersCompanion extends UpdateCompanion<AttendanceMember> {
     if (memo.present) {
       map['memo'] = Variable<String>(memo.value);
     }
+    if (isDeleted.present) {
+      map['is_deleted'] = Variable<bool>(isDeleted.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -2603,6 +2994,8 @@ class AttendanceMembersCompanion extends UpdateCompanion<AttendanceMember> {
           ..write('checkedAt: $checkedAt, ')
           ..write('method: $method, ')
           ..write('memo: $memo, ')
+          ..write('isDeleted: $isDeleted, ')
+          ..write('updatedAt: $updatedAt, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -2639,8 +3032,25 @@ class $MeetingRegularsTable extends MeetingRegulars
   late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
       'created_at', aliasedName, false,
       type: DriftSqlType.dateTime, requiredDuringInsert: true);
+  static const VerificationMeta _isDeletedMeta =
+      const VerificationMeta('isDeleted');
   @override
-  List<GeneratedColumn> get $columns => [meetingTypeId, memberId, createdAt];
+  late final GeneratedColumn<bool> isDeleted = GeneratedColumn<bool>(
+      'is_deleted', aliasedName, false,
+      type: DriftSqlType.bool,
+      requiredDuringInsert: false,
+      defaultConstraints:
+          GeneratedColumn.constraintIsAlways('CHECK ("is_deleted" IN (0, 1))'),
+      defaultValue: const Constant(false));
+  static const VerificationMeta _updatedAtMeta =
+      const VerificationMeta('updatedAt');
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+      'updated_at', aliasedName, true,
+      type: DriftSqlType.dateTime, requiredDuringInsert: false);
+  @override
+  List<GeneratedColumn> get $columns =>
+      [meetingTypeId, memberId, createdAt, isDeleted, updatedAt];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -2671,6 +3081,14 @@ class $MeetingRegularsTable extends MeetingRegulars
     } else if (isInserting) {
       context.missing(_createdAtMeta);
     }
+    if (data.containsKey('is_deleted')) {
+      context.handle(_isDeletedMeta,
+          isDeleted.isAcceptableOrUnknown(data['is_deleted']!, _isDeletedMeta));
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(_updatedAtMeta,
+          updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta));
+    }
     return context;
   }
 
@@ -2686,6 +3104,10 @@ class $MeetingRegularsTable extends MeetingRegulars
           .read(DriftSqlType.int, data['${effectivePrefix}member_id'])!,
       createdAt: attachedDatabase.typeMapping
           .read(DriftSqlType.dateTime, data['${effectivePrefix}created_at'])!,
+      isDeleted: attachedDatabase.typeMapping
+          .read(DriftSqlType.bool, data['${effectivePrefix}is_deleted'])!,
+      updatedAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}updated_at']),
     );
   }
 
@@ -2704,16 +3126,28 @@ class MeetingRegular extends DataClass implements Insertable<MeetingRegular> {
 
   /// 作成日時
   final DateTime createdAt;
+
+  /// 削除フラグ（同期用）
+  final bool isDeleted;
+
+  /// 更新日時
+  final DateTime? updatedAt;
   const MeetingRegular(
       {required this.meetingTypeId,
       required this.memberId,
-      required this.createdAt});
+      required this.createdAt,
+      required this.isDeleted,
+      this.updatedAt});
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
     map['meeting_type_id'] = Variable<int>(meetingTypeId);
     map['member_id'] = Variable<int>(memberId);
     map['created_at'] = Variable<DateTime>(createdAt);
+    map['is_deleted'] = Variable<bool>(isDeleted);
+    if (!nullToAbsent || updatedAt != null) {
+      map['updated_at'] = Variable<DateTime>(updatedAt);
+    }
     return map;
   }
 
@@ -2722,6 +3156,10 @@ class MeetingRegular extends DataClass implements Insertable<MeetingRegular> {
       meetingTypeId: Value(meetingTypeId),
       memberId: Value(memberId),
       createdAt: Value(createdAt),
+      isDeleted: Value(isDeleted),
+      updatedAt: updatedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(updatedAt),
     );
   }
 
@@ -2732,6 +3170,8 @@ class MeetingRegular extends DataClass implements Insertable<MeetingRegular> {
       meetingTypeId: serializer.fromJson<int>(json['meetingTypeId']),
       memberId: serializer.fromJson<int>(json['memberId']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      isDeleted: serializer.fromJson<bool>(json['isDeleted']),
+      updatedAt: serializer.fromJson<DateTime?>(json['updatedAt']),
     );
   }
   @override
@@ -2741,15 +3181,23 @@ class MeetingRegular extends DataClass implements Insertable<MeetingRegular> {
       'meetingTypeId': serializer.toJson<int>(meetingTypeId),
       'memberId': serializer.toJson<int>(memberId),
       'createdAt': serializer.toJson<DateTime>(createdAt),
+      'isDeleted': serializer.toJson<bool>(isDeleted),
+      'updatedAt': serializer.toJson<DateTime?>(updatedAt),
     };
   }
 
   MeetingRegular copyWith(
-          {int? meetingTypeId, int? memberId, DateTime? createdAt}) =>
+          {int? meetingTypeId,
+          int? memberId,
+          DateTime? createdAt,
+          bool? isDeleted,
+          Value<DateTime?> updatedAt = const Value.absent()}) =>
       MeetingRegular(
         meetingTypeId: meetingTypeId ?? this.meetingTypeId,
         memberId: memberId ?? this.memberId,
         createdAt: createdAt ?? this.createdAt,
+        isDeleted: isDeleted ?? this.isDeleted,
+        updatedAt: updatedAt.present ? updatedAt.value : this.updatedAt,
       );
   MeetingRegular copyWithCompanion(MeetingRegularsCompanion data) {
     return MeetingRegular(
@@ -2758,6 +3206,8 @@ class MeetingRegular extends DataClass implements Insertable<MeetingRegular> {
           : this.meetingTypeId,
       memberId: data.memberId.present ? data.memberId.value : this.memberId,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      isDeleted: data.isDeleted.present ? data.isDeleted.value : this.isDeleted,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
     );
   }
 
@@ -2766,37 +3216,48 @@ class MeetingRegular extends DataClass implements Insertable<MeetingRegular> {
     return (StringBuffer('MeetingRegular(')
           ..write('meetingTypeId: $meetingTypeId, ')
           ..write('memberId: $memberId, ')
-          ..write('createdAt: $createdAt')
+          ..write('createdAt: $createdAt, ')
+          ..write('isDeleted: $isDeleted, ')
+          ..write('updatedAt: $updatedAt')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(meetingTypeId, memberId, createdAt);
+  int get hashCode =>
+      Object.hash(meetingTypeId, memberId, createdAt, isDeleted, updatedAt);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       (other is MeetingRegular &&
           other.meetingTypeId == this.meetingTypeId &&
           other.memberId == this.memberId &&
-          other.createdAt == this.createdAt);
+          other.createdAt == this.createdAt &&
+          other.isDeleted == this.isDeleted &&
+          other.updatedAt == this.updatedAt);
 }
 
 class MeetingRegularsCompanion extends UpdateCompanion<MeetingRegular> {
   final Value<int> meetingTypeId;
   final Value<int> memberId;
   final Value<DateTime> createdAt;
+  final Value<bool> isDeleted;
+  final Value<DateTime?> updatedAt;
   final Value<int> rowid;
   const MeetingRegularsCompanion({
     this.meetingTypeId = const Value.absent(),
     this.memberId = const Value.absent(),
     this.createdAt = const Value.absent(),
+    this.isDeleted = const Value.absent(),
+    this.updatedAt = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   MeetingRegularsCompanion.insert({
     required int meetingTypeId,
     required int memberId,
     required DateTime createdAt,
+    this.isDeleted = const Value.absent(),
+    this.updatedAt = const Value.absent(),
     this.rowid = const Value.absent(),
   })  : meetingTypeId = Value(meetingTypeId),
         memberId = Value(memberId),
@@ -2805,12 +3266,16 @@ class MeetingRegularsCompanion extends UpdateCompanion<MeetingRegular> {
     Expression<int>? meetingTypeId,
     Expression<int>? memberId,
     Expression<DateTime>? createdAt,
+    Expression<bool>? isDeleted,
+    Expression<DateTime>? updatedAt,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
       if (meetingTypeId != null) 'meeting_type_id': meetingTypeId,
       if (memberId != null) 'member_id': memberId,
       if (createdAt != null) 'created_at': createdAt,
+      if (isDeleted != null) 'is_deleted': isDeleted,
+      if (updatedAt != null) 'updated_at': updatedAt,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -2819,11 +3284,15 @@ class MeetingRegularsCompanion extends UpdateCompanion<MeetingRegular> {
       {Value<int>? meetingTypeId,
       Value<int>? memberId,
       Value<DateTime>? createdAt,
+      Value<bool>? isDeleted,
+      Value<DateTime?>? updatedAt,
       Value<int>? rowid}) {
     return MeetingRegularsCompanion(
       meetingTypeId: meetingTypeId ?? this.meetingTypeId,
       memberId: memberId ?? this.memberId,
       createdAt: createdAt ?? this.createdAt,
+      isDeleted: isDeleted ?? this.isDeleted,
+      updatedAt: updatedAt ?? this.updatedAt,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -2840,6 +3309,12 @@ class MeetingRegularsCompanion extends UpdateCompanion<MeetingRegular> {
     if (createdAt.present) {
       map['created_at'] = Variable<DateTime>(createdAt.value);
     }
+    if (isDeleted.present) {
+      map['is_deleted'] = Variable<bool>(isDeleted.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -2852,6 +3327,8 @@ class MeetingRegularsCompanion extends UpdateCompanion<MeetingRegular> {
           ..write('meetingTypeId: $meetingTypeId, ')
           ..write('memberId: $memberId, ')
           ..write('createdAt: $createdAt, ')
+          ..write('isDeleted: $isDeleted, ')
+          ..write('updatedAt: $updatedAt, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -2907,6 +3384,16 @@ class $MemberMilestonesTable extends MemberMilestones
   late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
       'created_at', aliasedName, false,
       type: DriftSqlType.dateTime, requiredDuringInsert: true);
+  static const VerificationMeta _isDeletedMeta =
+      const VerificationMeta('isDeleted');
+  @override
+  late final GeneratedColumn<bool> isDeleted = GeneratedColumn<bool>(
+      'is_deleted', aliasedName, false,
+      type: DriftSqlType.bool,
+      requiredDuringInsert: false,
+      defaultConstraints:
+          GeneratedColumn.constraintIsAlways('CHECK ("is_deleted" IN (0, 1))'),
+      defaultValue: const Constant(false));
   static const VerificationMeta _updatedAtMeta =
       const VerificationMeta('updatedAt');
   @override
@@ -2915,7 +3402,7 @@ class $MemberMilestonesTable extends MemberMilestones
       type: DriftSqlType.dateTime, requiredDuringInsert: true);
   @override
   List<GeneratedColumn> get $columns =>
-      [id, memberId, date, title, description, createdAt, updatedAt];
+      [id, memberId, date, title, description, createdAt, isDeleted, updatedAt];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -2959,6 +3446,10 @@ class $MemberMilestonesTable extends MemberMilestones
     } else if (isInserting) {
       context.missing(_createdAtMeta);
     }
+    if (data.containsKey('is_deleted')) {
+      context.handle(_isDeletedMeta,
+          isDeleted.isAcceptableOrUnknown(data['is_deleted']!, _isDeletedMeta));
+    }
     if (data.containsKey('updated_at')) {
       context.handle(_updatedAtMeta,
           updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta));
@@ -2986,6 +3477,8 @@ class $MemberMilestonesTable extends MemberMilestones
           .read(DriftSqlType.string, data['${effectivePrefix}description']),
       createdAt: attachedDatabase.typeMapping
           .read(DriftSqlType.dateTime, data['${effectivePrefix}created_at'])!,
+      isDeleted: attachedDatabase.typeMapping
+          .read(DriftSqlType.bool, data['${effectivePrefix}is_deleted'])!,
       updatedAt: attachedDatabase.typeMapping
           .read(DriftSqlType.dateTime, data['${effectivePrefix}updated_at'])!,
     );
@@ -3004,6 +3497,9 @@ class MemberMilestone extends DataClass implements Insertable<MemberMilestone> {
   final String title;
   final String? description;
   final DateTime createdAt;
+
+  /// 削除フラグ（同期用）
+  final bool isDeleted;
   final DateTime updatedAt;
   const MemberMilestone(
       {required this.id,
@@ -3012,6 +3508,7 @@ class MemberMilestone extends DataClass implements Insertable<MemberMilestone> {
       required this.title,
       this.description,
       required this.createdAt,
+      required this.isDeleted,
       required this.updatedAt});
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -3024,6 +3521,7 @@ class MemberMilestone extends DataClass implements Insertable<MemberMilestone> {
       map['description'] = Variable<String>(description);
     }
     map['created_at'] = Variable<DateTime>(createdAt);
+    map['is_deleted'] = Variable<bool>(isDeleted);
     map['updated_at'] = Variable<DateTime>(updatedAt);
     return map;
   }
@@ -3038,6 +3536,7 @@ class MemberMilestone extends DataClass implements Insertable<MemberMilestone> {
           ? const Value.absent()
           : Value(description),
       createdAt: Value(createdAt),
+      isDeleted: Value(isDeleted),
       updatedAt: Value(updatedAt),
     );
   }
@@ -3052,6 +3551,7 @@ class MemberMilestone extends DataClass implements Insertable<MemberMilestone> {
       title: serializer.fromJson<String>(json['title']),
       description: serializer.fromJson<String?>(json['description']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      isDeleted: serializer.fromJson<bool>(json['isDeleted']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
     );
   }
@@ -3065,6 +3565,7 @@ class MemberMilestone extends DataClass implements Insertable<MemberMilestone> {
       'title': serializer.toJson<String>(title),
       'description': serializer.toJson<String?>(description),
       'createdAt': serializer.toJson<DateTime>(createdAt),
+      'isDeleted': serializer.toJson<bool>(isDeleted),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
     };
   }
@@ -3076,6 +3577,7 @@ class MemberMilestone extends DataClass implements Insertable<MemberMilestone> {
           String? title,
           Value<String?> description = const Value.absent(),
           DateTime? createdAt,
+          bool? isDeleted,
           DateTime? updatedAt}) =>
       MemberMilestone(
         id: id ?? this.id,
@@ -3084,6 +3586,7 @@ class MemberMilestone extends DataClass implements Insertable<MemberMilestone> {
         title: title ?? this.title,
         description: description.present ? description.value : this.description,
         createdAt: createdAt ?? this.createdAt,
+        isDeleted: isDeleted ?? this.isDeleted,
         updatedAt: updatedAt ?? this.updatedAt,
       );
   MemberMilestone copyWithCompanion(MemberMilestonesCompanion data) {
@@ -3095,6 +3598,7 @@ class MemberMilestone extends DataClass implements Insertable<MemberMilestone> {
       description:
           data.description.present ? data.description.value : this.description,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      isDeleted: data.isDeleted.present ? data.isDeleted.value : this.isDeleted,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
     );
   }
@@ -3108,14 +3612,15 @@ class MemberMilestone extends DataClass implements Insertable<MemberMilestone> {
           ..write('title: $title, ')
           ..write('description: $description, ')
           ..write('createdAt: $createdAt, ')
+          ..write('isDeleted: $isDeleted, ')
           ..write('updatedAt: $updatedAt')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode =>
-      Object.hash(id, memberId, date, title, description, createdAt, updatedAt);
+  int get hashCode => Object.hash(
+      id, memberId, date, title, description, createdAt, isDeleted, updatedAt);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -3126,6 +3631,7 @@ class MemberMilestone extends DataClass implements Insertable<MemberMilestone> {
           other.title == this.title &&
           other.description == this.description &&
           other.createdAt == this.createdAt &&
+          other.isDeleted == this.isDeleted &&
           other.updatedAt == this.updatedAt);
 }
 
@@ -3136,6 +3642,7 @@ class MemberMilestonesCompanion extends UpdateCompanion<MemberMilestone> {
   final Value<String> title;
   final Value<String?> description;
   final Value<DateTime> createdAt;
+  final Value<bool> isDeleted;
   final Value<DateTime> updatedAt;
   const MemberMilestonesCompanion({
     this.id = const Value.absent(),
@@ -3144,6 +3651,7 @@ class MemberMilestonesCompanion extends UpdateCompanion<MemberMilestone> {
     this.title = const Value.absent(),
     this.description = const Value.absent(),
     this.createdAt = const Value.absent(),
+    this.isDeleted = const Value.absent(),
     this.updatedAt = const Value.absent(),
   });
   MemberMilestonesCompanion.insert({
@@ -3153,6 +3661,7 @@ class MemberMilestonesCompanion extends UpdateCompanion<MemberMilestone> {
     required String title,
     this.description = const Value.absent(),
     required DateTime createdAt,
+    this.isDeleted = const Value.absent(),
     required DateTime updatedAt,
   })  : memberId = Value(memberId),
         date = Value(date),
@@ -3166,6 +3675,7 @@ class MemberMilestonesCompanion extends UpdateCompanion<MemberMilestone> {
     Expression<String>? title,
     Expression<String>? description,
     Expression<DateTime>? createdAt,
+    Expression<bool>? isDeleted,
     Expression<DateTime>? updatedAt,
   }) {
     return RawValuesInsertable({
@@ -3175,6 +3685,7 @@ class MemberMilestonesCompanion extends UpdateCompanion<MemberMilestone> {
       if (title != null) 'title': title,
       if (description != null) 'description': description,
       if (createdAt != null) 'created_at': createdAt,
+      if (isDeleted != null) 'is_deleted': isDeleted,
       if (updatedAt != null) 'updated_at': updatedAt,
     });
   }
@@ -3186,6 +3697,7 @@ class MemberMilestonesCompanion extends UpdateCompanion<MemberMilestone> {
       Value<String>? title,
       Value<String?>? description,
       Value<DateTime>? createdAt,
+      Value<bool>? isDeleted,
       Value<DateTime>? updatedAt}) {
     return MemberMilestonesCompanion(
       id: id ?? this.id,
@@ -3194,6 +3706,7 @@ class MemberMilestonesCompanion extends UpdateCompanion<MemberMilestone> {
       title: title ?? this.title,
       description: description ?? this.description,
       createdAt: createdAt ?? this.createdAt,
+      isDeleted: isDeleted ?? this.isDeleted,
       updatedAt: updatedAt ?? this.updatedAt,
     );
   }
@@ -3219,6 +3732,9 @@ class MemberMilestonesCompanion extends UpdateCompanion<MemberMilestone> {
     if (createdAt.present) {
       map['created_at'] = Variable<DateTime>(createdAt.value);
     }
+    if (isDeleted.present) {
+      map['is_deleted'] = Variable<bool>(isDeleted.value);
+    }
     if (updatedAt.present) {
       map['updated_at'] = Variable<DateTime>(updatedAt.value);
     }
@@ -3234,6 +3750,7 @@ class MemberMilestonesCompanion extends UpdateCompanion<MemberMilestone> {
           ..write('title: $title, ')
           ..write('description: $description, ')
           ..write('createdAt: $createdAt, ')
+          ..write('isDeleted: $isDeleted, ')
           ..write('updatedAt: $updatedAt')
           ..write(')'))
         .toString();
@@ -3290,6 +3807,16 @@ class $MinistryRolesTable extends MinistryRoles
   late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
       'created_at', aliasedName, false,
       type: DriftSqlType.dateTime, requiredDuringInsert: true);
+  static const VerificationMeta _isDeletedMeta =
+      const VerificationMeta('isDeleted');
+  @override
+  late final GeneratedColumn<bool> isDeleted = GeneratedColumn<bool>(
+      'is_deleted', aliasedName, false,
+      type: DriftSqlType.bool,
+      requiredDuringInsert: false,
+      defaultConstraints:
+          GeneratedColumn.constraintIsAlways('CHECK ("is_deleted" IN (0, 1))'),
+      defaultValue: const Constant(false));
   static const VerificationMeta _updatedAtMeta =
       const VerificationMeta('updatedAt');
   @override
@@ -3298,7 +3825,7 @@ class $MinistryRolesTable extends MinistryRoles
       type: DriftSqlType.dateTime, requiredDuringInsert: true);
   @override
   List<GeneratedColumn> get $columns =>
-      [id, memberId, role, startDate, endDate, createdAt, updatedAt];
+      [id, memberId, role, startDate, endDate, createdAt, isDeleted, updatedAt];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -3340,6 +3867,10 @@ class $MinistryRolesTable extends MinistryRoles
     } else if (isInserting) {
       context.missing(_createdAtMeta);
     }
+    if (data.containsKey('is_deleted')) {
+      context.handle(_isDeletedMeta,
+          isDeleted.isAcceptableOrUnknown(data['is_deleted']!, _isDeletedMeta));
+    }
     if (data.containsKey('updated_at')) {
       context.handle(_updatedAtMeta,
           updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta));
@@ -3367,6 +3898,8 @@ class $MinistryRolesTable extends MinistryRoles
           .read(DriftSqlType.dateTime, data['${effectivePrefix}end_date']),
       createdAt: attachedDatabase.typeMapping
           .read(DriftSqlType.dateTime, data['${effectivePrefix}created_at'])!,
+      isDeleted: attachedDatabase.typeMapping
+          .read(DriftSqlType.bool, data['${effectivePrefix}is_deleted'])!,
       updatedAt: attachedDatabase.typeMapping
           .read(DriftSqlType.dateTime, data['${effectivePrefix}updated_at'])!,
     );
@@ -3385,6 +3918,9 @@ class MinistryRole extends DataClass implements Insertable<MinistryRole> {
   final DateTime startDate;
   final DateTime? endDate;
   final DateTime createdAt;
+
+  /// 削除フラグ（同期用）
+  final bool isDeleted;
   final DateTime updatedAt;
   const MinistryRole(
       {required this.id,
@@ -3393,6 +3929,7 @@ class MinistryRole extends DataClass implements Insertable<MinistryRole> {
       required this.startDate,
       this.endDate,
       required this.createdAt,
+      required this.isDeleted,
       required this.updatedAt});
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -3405,6 +3942,7 @@ class MinistryRole extends DataClass implements Insertable<MinistryRole> {
       map['end_date'] = Variable<DateTime>(endDate);
     }
     map['created_at'] = Variable<DateTime>(createdAt);
+    map['is_deleted'] = Variable<bool>(isDeleted);
     map['updated_at'] = Variable<DateTime>(updatedAt);
     return map;
   }
@@ -3419,6 +3957,7 @@ class MinistryRole extends DataClass implements Insertable<MinistryRole> {
           ? const Value.absent()
           : Value(endDate),
       createdAt: Value(createdAt),
+      isDeleted: Value(isDeleted),
       updatedAt: Value(updatedAt),
     );
   }
@@ -3433,6 +3972,7 @@ class MinistryRole extends DataClass implements Insertable<MinistryRole> {
       startDate: serializer.fromJson<DateTime>(json['startDate']),
       endDate: serializer.fromJson<DateTime?>(json['endDate']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      isDeleted: serializer.fromJson<bool>(json['isDeleted']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
     );
   }
@@ -3446,6 +3986,7 @@ class MinistryRole extends DataClass implements Insertable<MinistryRole> {
       'startDate': serializer.toJson<DateTime>(startDate),
       'endDate': serializer.toJson<DateTime?>(endDate),
       'createdAt': serializer.toJson<DateTime>(createdAt),
+      'isDeleted': serializer.toJson<bool>(isDeleted),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
     };
   }
@@ -3457,6 +3998,7 @@ class MinistryRole extends DataClass implements Insertable<MinistryRole> {
           DateTime? startDate,
           Value<DateTime?> endDate = const Value.absent(),
           DateTime? createdAt,
+          bool? isDeleted,
           DateTime? updatedAt}) =>
       MinistryRole(
         id: id ?? this.id,
@@ -3465,6 +4007,7 @@ class MinistryRole extends DataClass implements Insertable<MinistryRole> {
         startDate: startDate ?? this.startDate,
         endDate: endDate.present ? endDate.value : this.endDate,
         createdAt: createdAt ?? this.createdAt,
+        isDeleted: isDeleted ?? this.isDeleted,
         updatedAt: updatedAt ?? this.updatedAt,
       );
   MinistryRole copyWithCompanion(MinistryRolesCompanion data) {
@@ -3475,6 +4018,7 @@ class MinistryRole extends DataClass implements Insertable<MinistryRole> {
       startDate: data.startDate.present ? data.startDate.value : this.startDate,
       endDate: data.endDate.present ? data.endDate.value : this.endDate,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      isDeleted: data.isDeleted.present ? data.isDeleted.value : this.isDeleted,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
     );
   }
@@ -3488,14 +4032,15 @@ class MinistryRole extends DataClass implements Insertable<MinistryRole> {
           ..write('startDate: $startDate, ')
           ..write('endDate: $endDate, ')
           ..write('createdAt: $createdAt, ')
+          ..write('isDeleted: $isDeleted, ')
           ..write('updatedAt: $updatedAt')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode =>
-      Object.hash(id, memberId, role, startDate, endDate, createdAt, updatedAt);
+  int get hashCode => Object.hash(
+      id, memberId, role, startDate, endDate, createdAt, isDeleted, updatedAt);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -3506,6 +4051,7 @@ class MinistryRole extends DataClass implements Insertable<MinistryRole> {
           other.startDate == this.startDate &&
           other.endDate == this.endDate &&
           other.createdAt == this.createdAt &&
+          other.isDeleted == this.isDeleted &&
           other.updatedAt == this.updatedAt);
 }
 
@@ -3516,6 +4062,7 @@ class MinistryRolesCompanion extends UpdateCompanion<MinistryRole> {
   final Value<DateTime> startDate;
   final Value<DateTime?> endDate;
   final Value<DateTime> createdAt;
+  final Value<bool> isDeleted;
   final Value<DateTime> updatedAt;
   const MinistryRolesCompanion({
     this.id = const Value.absent(),
@@ -3524,6 +4071,7 @@ class MinistryRolesCompanion extends UpdateCompanion<MinistryRole> {
     this.startDate = const Value.absent(),
     this.endDate = const Value.absent(),
     this.createdAt = const Value.absent(),
+    this.isDeleted = const Value.absent(),
     this.updatedAt = const Value.absent(),
   });
   MinistryRolesCompanion.insert({
@@ -3533,6 +4081,7 @@ class MinistryRolesCompanion extends UpdateCompanion<MinistryRole> {
     required DateTime startDate,
     this.endDate = const Value.absent(),
     required DateTime createdAt,
+    this.isDeleted = const Value.absent(),
     required DateTime updatedAt,
   })  : memberId = Value(memberId),
         role = Value(role),
@@ -3546,6 +4095,7 @@ class MinistryRolesCompanion extends UpdateCompanion<MinistryRole> {
     Expression<DateTime>? startDate,
     Expression<DateTime>? endDate,
     Expression<DateTime>? createdAt,
+    Expression<bool>? isDeleted,
     Expression<DateTime>? updatedAt,
   }) {
     return RawValuesInsertable({
@@ -3555,6 +4105,7 @@ class MinistryRolesCompanion extends UpdateCompanion<MinistryRole> {
       if (startDate != null) 'start_date': startDate,
       if (endDate != null) 'end_date': endDate,
       if (createdAt != null) 'created_at': createdAt,
+      if (isDeleted != null) 'is_deleted': isDeleted,
       if (updatedAt != null) 'updated_at': updatedAt,
     });
   }
@@ -3566,6 +4117,7 @@ class MinistryRolesCompanion extends UpdateCompanion<MinistryRole> {
       Value<DateTime>? startDate,
       Value<DateTime?>? endDate,
       Value<DateTime>? createdAt,
+      Value<bool>? isDeleted,
       Value<DateTime>? updatedAt}) {
     return MinistryRolesCompanion(
       id: id ?? this.id,
@@ -3574,6 +4126,7 @@ class MinistryRolesCompanion extends UpdateCompanion<MinistryRole> {
       startDate: startDate ?? this.startDate,
       endDate: endDate ?? this.endDate,
       createdAt: createdAt ?? this.createdAt,
+      isDeleted: isDeleted ?? this.isDeleted,
       updatedAt: updatedAt ?? this.updatedAt,
     );
   }
@@ -3599,6 +4152,9 @@ class MinistryRolesCompanion extends UpdateCompanion<MinistryRole> {
     if (createdAt.present) {
       map['created_at'] = Variable<DateTime>(createdAt.value);
     }
+    if (isDeleted.present) {
+      map['is_deleted'] = Variable<bool>(isDeleted.value);
+    }
     if (updatedAt.present) {
       map['updated_at'] = Variable<DateTime>(updatedAt.value);
     }
@@ -3614,6 +4170,7 @@ class MinistryRolesCompanion extends UpdateCompanion<MinistryRole> {
           ..write('startDate: $startDate, ')
           ..write('endDate: $endDate, ')
           ..write('createdAt: $createdAt, ')
+          ..write('isDeleted: $isDeleted, ')
           ..write('updatedAt: $updatedAt')
           ..write(')'))
         .toString();
@@ -3668,6 +4225,16 @@ class $FamilyRelationshipsTable extends FamilyRelationships
   late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
       'created_at', aliasedName, false,
       type: DriftSqlType.dateTime, requiredDuringInsert: true);
+  static const VerificationMeta _isDeletedMeta =
+      const VerificationMeta('isDeleted');
+  @override
+  late final GeneratedColumn<bool> isDeleted = GeneratedColumn<bool>(
+      'is_deleted', aliasedName, false,
+      type: DriftSqlType.bool,
+      requiredDuringInsert: false,
+      defaultConstraints:
+          GeneratedColumn.constraintIsAlways('CHECK ("is_deleted" IN (0, 1))'),
+      defaultValue: const Constant(false));
   static const VerificationMeta _updatedAtMeta =
       const VerificationMeta('updatedAt');
   @override
@@ -3675,8 +4242,15 @@ class $FamilyRelationshipsTable extends FamilyRelationships
       'updated_at', aliasedName, false,
       type: DriftSqlType.dateTime, requiredDuringInsert: true);
   @override
-  List<GeneratedColumn> get $columns =>
-      [id, fromMemberId, toMemberId, relationship, createdAt, updatedAt];
+  List<GeneratedColumn> get $columns => [
+        id,
+        fromMemberId,
+        toMemberId,
+        relationship,
+        createdAt,
+        isDeleted,
+        updatedAt
+      ];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -3720,6 +4294,10 @@ class $FamilyRelationshipsTable extends FamilyRelationships
     } else if (isInserting) {
       context.missing(_createdAtMeta);
     }
+    if (data.containsKey('is_deleted')) {
+      context.handle(_isDeletedMeta,
+          isDeleted.isAcceptableOrUnknown(data['is_deleted']!, _isDeletedMeta));
+    }
     if (data.containsKey('updated_at')) {
       context.handle(_updatedAtMeta,
           updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta));
@@ -3745,6 +4323,8 @@ class $FamilyRelationshipsTable extends FamilyRelationships
           .read(DriftSqlType.string, data['${effectivePrefix}relationship'])!,
       createdAt: attachedDatabase.typeMapping
           .read(DriftSqlType.dateTime, data['${effectivePrefix}created_at'])!,
+      isDeleted: attachedDatabase.typeMapping
+          .read(DriftSqlType.bool, data['${effectivePrefix}is_deleted'])!,
       updatedAt: attachedDatabase.typeMapping
           .read(DriftSqlType.dateTime, data['${effectivePrefix}updated_at'])!,
     );
@@ -3763,6 +4343,9 @@ class FamilyRelationship extends DataClass
   final int toMemberId;
   final String relationship;
   final DateTime createdAt;
+
+  /// 削除フラグ（同期用）
+  final bool isDeleted;
   final DateTime updatedAt;
   const FamilyRelationship(
       {required this.id,
@@ -3770,6 +4353,7 @@ class FamilyRelationship extends DataClass
       required this.toMemberId,
       required this.relationship,
       required this.createdAt,
+      required this.isDeleted,
       required this.updatedAt});
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -3779,6 +4363,7 @@ class FamilyRelationship extends DataClass
     map['to_member_id'] = Variable<int>(toMemberId);
     map['relationship'] = Variable<String>(relationship);
     map['created_at'] = Variable<DateTime>(createdAt);
+    map['is_deleted'] = Variable<bool>(isDeleted);
     map['updated_at'] = Variable<DateTime>(updatedAt);
     return map;
   }
@@ -3790,6 +4375,7 @@ class FamilyRelationship extends DataClass
       toMemberId: Value(toMemberId),
       relationship: Value(relationship),
       createdAt: Value(createdAt),
+      isDeleted: Value(isDeleted),
       updatedAt: Value(updatedAt),
     );
   }
@@ -3803,6 +4389,7 @@ class FamilyRelationship extends DataClass
       toMemberId: serializer.fromJson<int>(json['toMemberId']),
       relationship: serializer.fromJson<String>(json['relationship']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      isDeleted: serializer.fromJson<bool>(json['isDeleted']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
     );
   }
@@ -3815,6 +4402,7 @@ class FamilyRelationship extends DataClass
       'toMemberId': serializer.toJson<int>(toMemberId),
       'relationship': serializer.toJson<String>(relationship),
       'createdAt': serializer.toJson<DateTime>(createdAt),
+      'isDeleted': serializer.toJson<bool>(isDeleted),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
     };
   }
@@ -3825,6 +4413,7 @@ class FamilyRelationship extends DataClass
           int? toMemberId,
           String? relationship,
           DateTime? createdAt,
+          bool? isDeleted,
           DateTime? updatedAt}) =>
       FamilyRelationship(
         id: id ?? this.id,
@@ -3832,6 +4421,7 @@ class FamilyRelationship extends DataClass
         toMemberId: toMemberId ?? this.toMemberId,
         relationship: relationship ?? this.relationship,
         createdAt: createdAt ?? this.createdAt,
+        isDeleted: isDeleted ?? this.isDeleted,
         updatedAt: updatedAt ?? this.updatedAt,
       );
   FamilyRelationship copyWithCompanion(FamilyRelationshipsCompanion data) {
@@ -3846,6 +4436,7 @@ class FamilyRelationship extends DataClass
           ? data.relationship.value
           : this.relationship,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      isDeleted: data.isDeleted.present ? data.isDeleted.value : this.isDeleted,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
     );
   }
@@ -3858,14 +4449,15 @@ class FamilyRelationship extends DataClass
           ..write('toMemberId: $toMemberId, ')
           ..write('relationship: $relationship, ')
           ..write('createdAt: $createdAt, ')
+          ..write('isDeleted: $isDeleted, ')
           ..write('updatedAt: $updatedAt')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(
-      id, fromMemberId, toMemberId, relationship, createdAt, updatedAt);
+  int get hashCode => Object.hash(id, fromMemberId, toMemberId, relationship,
+      createdAt, isDeleted, updatedAt);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -3875,6 +4467,7 @@ class FamilyRelationship extends DataClass
           other.toMemberId == this.toMemberId &&
           other.relationship == this.relationship &&
           other.createdAt == this.createdAt &&
+          other.isDeleted == this.isDeleted &&
           other.updatedAt == this.updatedAt);
 }
 
@@ -3884,6 +4477,7 @@ class FamilyRelationshipsCompanion extends UpdateCompanion<FamilyRelationship> {
   final Value<int> toMemberId;
   final Value<String> relationship;
   final Value<DateTime> createdAt;
+  final Value<bool> isDeleted;
   final Value<DateTime> updatedAt;
   const FamilyRelationshipsCompanion({
     this.id = const Value.absent(),
@@ -3891,6 +4485,7 @@ class FamilyRelationshipsCompanion extends UpdateCompanion<FamilyRelationship> {
     this.toMemberId = const Value.absent(),
     this.relationship = const Value.absent(),
     this.createdAt = const Value.absent(),
+    this.isDeleted = const Value.absent(),
     this.updatedAt = const Value.absent(),
   });
   FamilyRelationshipsCompanion.insert({
@@ -3899,6 +4494,7 @@ class FamilyRelationshipsCompanion extends UpdateCompanion<FamilyRelationship> {
     required int toMemberId,
     required String relationship,
     required DateTime createdAt,
+    this.isDeleted = const Value.absent(),
     required DateTime updatedAt,
   })  : fromMemberId = Value(fromMemberId),
         toMemberId = Value(toMemberId),
@@ -3911,6 +4507,7 @@ class FamilyRelationshipsCompanion extends UpdateCompanion<FamilyRelationship> {
     Expression<int>? toMemberId,
     Expression<String>? relationship,
     Expression<DateTime>? createdAt,
+    Expression<bool>? isDeleted,
     Expression<DateTime>? updatedAt,
   }) {
     return RawValuesInsertable({
@@ -3919,6 +4516,7 @@ class FamilyRelationshipsCompanion extends UpdateCompanion<FamilyRelationship> {
       if (toMemberId != null) 'to_member_id': toMemberId,
       if (relationship != null) 'relationship': relationship,
       if (createdAt != null) 'created_at': createdAt,
+      if (isDeleted != null) 'is_deleted': isDeleted,
       if (updatedAt != null) 'updated_at': updatedAt,
     });
   }
@@ -3929,6 +4527,7 @@ class FamilyRelationshipsCompanion extends UpdateCompanion<FamilyRelationship> {
       Value<int>? toMemberId,
       Value<String>? relationship,
       Value<DateTime>? createdAt,
+      Value<bool>? isDeleted,
       Value<DateTime>? updatedAt}) {
     return FamilyRelationshipsCompanion(
       id: id ?? this.id,
@@ -3936,6 +4535,7 @@ class FamilyRelationshipsCompanion extends UpdateCompanion<FamilyRelationship> {
       toMemberId: toMemberId ?? this.toMemberId,
       relationship: relationship ?? this.relationship,
       createdAt: createdAt ?? this.createdAt,
+      isDeleted: isDeleted ?? this.isDeleted,
       updatedAt: updatedAt ?? this.updatedAt,
     );
   }
@@ -3958,6 +4558,9 @@ class FamilyRelationshipsCompanion extends UpdateCompanion<FamilyRelationship> {
     if (createdAt.present) {
       map['created_at'] = Variable<DateTime>(createdAt.value);
     }
+    if (isDeleted.present) {
+      map['is_deleted'] = Variable<bool>(isDeleted.value);
+    }
     if (updatedAt.present) {
       map['updated_at'] = Variable<DateTime>(updatedAt.value);
     }
@@ -3972,6 +4575,7 @@ class FamilyRelationshipsCompanion extends UpdateCompanion<FamilyRelationship> {
           ..write('toMemberId: $toMemberId, ')
           ..write('relationship: $relationship, ')
           ..write('createdAt: $createdAt, ')
+          ..write('isDeleted: $isDeleted, ')
           ..write('updatedAt: $updatedAt')
           ..write(')'))
         .toString();
@@ -4020,6 +4624,16 @@ class $PastoralLogsTable extends PastoralLogs
   late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
       'created_at', aliasedName, false,
       type: DriftSqlType.dateTime, requiredDuringInsert: true);
+  static const VerificationMeta _isDeletedMeta =
+      const VerificationMeta('isDeleted');
+  @override
+  late final GeneratedColumn<bool> isDeleted = GeneratedColumn<bool>(
+      'is_deleted', aliasedName, false,
+      type: DriftSqlType.bool,
+      requiredDuringInsert: false,
+      defaultConstraints:
+          GeneratedColumn.constraintIsAlways('CHECK ("is_deleted" IN (0, 1))'),
+      defaultValue: const Constant(false));
   static const VerificationMeta _updatedAtMeta =
       const VerificationMeta('updatedAt');
   @override
@@ -4028,7 +4642,7 @@ class $PastoralLogsTable extends PastoralLogs
       type: DriftSqlType.dateTime, requiredDuringInsert: true);
   @override
   List<GeneratedColumn> get $columns =>
-      [id, memberId, recordedAt, content, createdAt, updatedAt];
+      [id, memberId, recordedAt, content, createdAt, isDeleted, updatedAt];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -4068,6 +4682,10 @@ class $PastoralLogsTable extends PastoralLogs
     } else if (isInserting) {
       context.missing(_createdAtMeta);
     }
+    if (data.containsKey('is_deleted')) {
+      context.handle(_isDeletedMeta,
+          isDeleted.isAcceptableOrUnknown(data['is_deleted']!, _isDeletedMeta));
+    }
     if (data.containsKey('updated_at')) {
       context.handle(_updatedAtMeta,
           updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta));
@@ -4093,6 +4711,8 @@ class $PastoralLogsTable extends PastoralLogs
           .read(DriftSqlType.string, data['${effectivePrefix}content'])!,
       createdAt: attachedDatabase.typeMapping
           .read(DriftSqlType.dateTime, data['${effectivePrefix}created_at'])!,
+      isDeleted: attachedDatabase.typeMapping
+          .read(DriftSqlType.bool, data['${effectivePrefix}is_deleted'])!,
       updatedAt: attachedDatabase.typeMapping
           .read(DriftSqlType.dateTime, data['${effectivePrefix}updated_at'])!,
     );
@@ -4110,6 +4730,9 @@ class PastoralLog extends DataClass implements Insertable<PastoralLog> {
   final DateTime recordedAt;
   final String content;
   final DateTime createdAt;
+
+  /// 削除フラグ（同期用）
+  final bool isDeleted;
   final DateTime updatedAt;
   const PastoralLog(
       {required this.id,
@@ -4117,6 +4740,7 @@ class PastoralLog extends DataClass implements Insertable<PastoralLog> {
       required this.recordedAt,
       required this.content,
       required this.createdAt,
+      required this.isDeleted,
       required this.updatedAt});
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -4126,6 +4750,7 @@ class PastoralLog extends DataClass implements Insertable<PastoralLog> {
     map['recorded_at'] = Variable<DateTime>(recordedAt);
     map['content'] = Variable<String>(content);
     map['created_at'] = Variable<DateTime>(createdAt);
+    map['is_deleted'] = Variable<bool>(isDeleted);
     map['updated_at'] = Variable<DateTime>(updatedAt);
     return map;
   }
@@ -4137,6 +4762,7 @@ class PastoralLog extends DataClass implements Insertable<PastoralLog> {
       recordedAt: Value(recordedAt),
       content: Value(content),
       createdAt: Value(createdAt),
+      isDeleted: Value(isDeleted),
       updatedAt: Value(updatedAt),
     );
   }
@@ -4150,6 +4776,7 @@ class PastoralLog extends DataClass implements Insertable<PastoralLog> {
       recordedAt: serializer.fromJson<DateTime>(json['recordedAt']),
       content: serializer.fromJson<String>(json['content']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      isDeleted: serializer.fromJson<bool>(json['isDeleted']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
     );
   }
@@ -4162,6 +4789,7 @@ class PastoralLog extends DataClass implements Insertable<PastoralLog> {
       'recordedAt': serializer.toJson<DateTime>(recordedAt),
       'content': serializer.toJson<String>(content),
       'createdAt': serializer.toJson<DateTime>(createdAt),
+      'isDeleted': serializer.toJson<bool>(isDeleted),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
     };
   }
@@ -4172,6 +4800,7 @@ class PastoralLog extends DataClass implements Insertable<PastoralLog> {
           DateTime? recordedAt,
           String? content,
           DateTime? createdAt,
+          bool? isDeleted,
           DateTime? updatedAt}) =>
       PastoralLog(
         id: id ?? this.id,
@@ -4179,6 +4808,7 @@ class PastoralLog extends DataClass implements Insertable<PastoralLog> {
         recordedAt: recordedAt ?? this.recordedAt,
         content: content ?? this.content,
         createdAt: createdAt ?? this.createdAt,
+        isDeleted: isDeleted ?? this.isDeleted,
         updatedAt: updatedAt ?? this.updatedAt,
       );
   PastoralLog copyWithCompanion(PastoralLogsCompanion data) {
@@ -4189,6 +4819,7 @@ class PastoralLog extends DataClass implements Insertable<PastoralLog> {
           data.recordedAt.present ? data.recordedAt.value : this.recordedAt,
       content: data.content.present ? data.content.value : this.content,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      isDeleted: data.isDeleted.present ? data.isDeleted.value : this.isDeleted,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
     );
   }
@@ -4201,14 +4832,15 @@ class PastoralLog extends DataClass implements Insertable<PastoralLog> {
           ..write('recordedAt: $recordedAt, ')
           ..write('content: $content, ')
           ..write('createdAt: $createdAt, ')
+          ..write('isDeleted: $isDeleted, ')
           ..write('updatedAt: $updatedAt')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode =>
-      Object.hash(id, memberId, recordedAt, content, createdAt, updatedAt);
+  int get hashCode => Object.hash(
+      id, memberId, recordedAt, content, createdAt, isDeleted, updatedAt);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -4218,6 +4850,7 @@ class PastoralLog extends DataClass implements Insertable<PastoralLog> {
           other.recordedAt == this.recordedAt &&
           other.content == this.content &&
           other.createdAt == this.createdAt &&
+          other.isDeleted == this.isDeleted &&
           other.updatedAt == this.updatedAt);
 }
 
@@ -4227,6 +4860,7 @@ class PastoralLogsCompanion extends UpdateCompanion<PastoralLog> {
   final Value<DateTime> recordedAt;
   final Value<String> content;
   final Value<DateTime> createdAt;
+  final Value<bool> isDeleted;
   final Value<DateTime> updatedAt;
   const PastoralLogsCompanion({
     this.id = const Value.absent(),
@@ -4234,6 +4868,7 @@ class PastoralLogsCompanion extends UpdateCompanion<PastoralLog> {
     this.recordedAt = const Value.absent(),
     this.content = const Value.absent(),
     this.createdAt = const Value.absent(),
+    this.isDeleted = const Value.absent(),
     this.updatedAt = const Value.absent(),
   });
   PastoralLogsCompanion.insert({
@@ -4242,6 +4877,7 @@ class PastoralLogsCompanion extends UpdateCompanion<PastoralLog> {
     required DateTime recordedAt,
     required String content,
     required DateTime createdAt,
+    this.isDeleted = const Value.absent(),
     required DateTime updatedAt,
   })  : memberId = Value(memberId),
         recordedAt = Value(recordedAt),
@@ -4254,6 +4890,7 @@ class PastoralLogsCompanion extends UpdateCompanion<PastoralLog> {
     Expression<DateTime>? recordedAt,
     Expression<String>? content,
     Expression<DateTime>? createdAt,
+    Expression<bool>? isDeleted,
     Expression<DateTime>? updatedAt,
   }) {
     return RawValuesInsertable({
@@ -4262,6 +4899,7 @@ class PastoralLogsCompanion extends UpdateCompanion<PastoralLog> {
       if (recordedAt != null) 'recorded_at': recordedAt,
       if (content != null) 'content': content,
       if (createdAt != null) 'created_at': createdAt,
+      if (isDeleted != null) 'is_deleted': isDeleted,
       if (updatedAt != null) 'updated_at': updatedAt,
     });
   }
@@ -4272,6 +4910,7 @@ class PastoralLogsCompanion extends UpdateCompanion<PastoralLog> {
       Value<DateTime>? recordedAt,
       Value<String>? content,
       Value<DateTime>? createdAt,
+      Value<bool>? isDeleted,
       Value<DateTime>? updatedAt}) {
     return PastoralLogsCompanion(
       id: id ?? this.id,
@@ -4279,6 +4918,7 @@ class PastoralLogsCompanion extends UpdateCompanion<PastoralLog> {
       recordedAt: recordedAt ?? this.recordedAt,
       content: content ?? this.content,
       createdAt: createdAt ?? this.createdAt,
+      isDeleted: isDeleted ?? this.isDeleted,
       updatedAt: updatedAt ?? this.updatedAt,
     );
   }
@@ -4301,6 +4941,9 @@ class PastoralLogsCompanion extends UpdateCompanion<PastoralLog> {
     if (createdAt.present) {
       map['created_at'] = Variable<DateTime>(createdAt.value);
     }
+    if (isDeleted.present) {
+      map['is_deleted'] = Variable<bool>(isDeleted.value);
+    }
     if (updatedAt.present) {
       map['updated_at'] = Variable<DateTime>(updatedAt.value);
     }
@@ -4315,6 +4958,7 @@ class PastoralLogsCompanion extends UpdateCompanion<PastoralLog> {
           ..write('recordedAt: $recordedAt, ')
           ..write('content: $content, ')
           ..write('createdAt: $createdAt, ')
+          ..write('isDeleted: $isDeleted, ')
           ..write('updatedAt: $updatedAt')
           ..write(')'))
         .toString();
@@ -4373,6 +5017,16 @@ class $CustomCategoriesTable extends CustomCategories
   late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
       'created_at', aliasedName, false,
       type: DriftSqlType.dateTime, requiredDuringInsert: true);
+  static const VerificationMeta _isDeletedMeta =
+      const VerificationMeta('isDeleted');
+  @override
+  late final GeneratedColumn<bool> isDeleted = GeneratedColumn<bool>(
+      'is_deleted', aliasedName, false,
+      type: DriftSqlType.bool,
+      requiredDuringInsert: false,
+      defaultConstraints:
+          GeneratedColumn.constraintIsAlways('CHECK ("is_deleted" IN (0, 1))'),
+      defaultValue: const Constant(false));
   static const VerificationMeta _updatedAtMeta =
       const VerificationMeta('updatedAt');
   @override
@@ -4380,8 +5034,16 @@ class $CustomCategoriesTable extends CustomCategories
       'updated_at', aliasedName, false,
       type: DriftSqlType.dateTime, requiredDuringInsert: true);
   @override
-  List<GeneratedColumn> get $columns =>
-      [id, name, color, displayOrder, isActive, createdAt, updatedAt];
+  List<GeneratedColumn> get $columns => [
+        id,
+        name,
+        color,
+        displayOrder,
+        isActive,
+        createdAt,
+        isDeleted,
+        updatedAt
+      ];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -4421,6 +5083,10 @@ class $CustomCategoriesTable extends CustomCategories
     } else if (isInserting) {
       context.missing(_createdAtMeta);
     }
+    if (data.containsKey('is_deleted')) {
+      context.handle(_isDeletedMeta,
+          isDeleted.isAcceptableOrUnknown(data['is_deleted']!, _isDeletedMeta));
+    }
     if (data.containsKey('updated_at')) {
       context.handle(_updatedAtMeta,
           updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta));
@@ -4448,6 +5114,8 @@ class $CustomCategoriesTable extends CustomCategories
           .read(DriftSqlType.bool, data['${effectivePrefix}is_active'])!,
       createdAt: attachedDatabase.typeMapping
           .read(DriftSqlType.dateTime, data['${effectivePrefix}created_at'])!,
+      isDeleted: attachedDatabase.typeMapping
+          .read(DriftSqlType.bool, data['${effectivePrefix}is_deleted'])!,
       updatedAt: attachedDatabase.typeMapping
           .read(DriftSqlType.dateTime, data['${effectivePrefix}updated_at'])!,
     );
@@ -4466,6 +5134,9 @@ class CustomCategory extends DataClass implements Insertable<CustomCategory> {
   final int displayOrder;
   final bool isActive;
   final DateTime createdAt;
+
+  /// 削除フラグ（同期用）
+  final bool isDeleted;
   final DateTime updatedAt;
   const CustomCategory(
       {required this.id,
@@ -4474,6 +5145,7 @@ class CustomCategory extends DataClass implements Insertable<CustomCategory> {
       required this.displayOrder,
       required this.isActive,
       required this.createdAt,
+      required this.isDeleted,
       required this.updatedAt});
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -4486,6 +5158,7 @@ class CustomCategory extends DataClass implements Insertable<CustomCategory> {
     map['display_order'] = Variable<int>(displayOrder);
     map['is_active'] = Variable<bool>(isActive);
     map['created_at'] = Variable<DateTime>(createdAt);
+    map['is_deleted'] = Variable<bool>(isDeleted);
     map['updated_at'] = Variable<DateTime>(updatedAt);
     return map;
   }
@@ -4499,6 +5172,7 @@ class CustomCategory extends DataClass implements Insertable<CustomCategory> {
       displayOrder: Value(displayOrder),
       isActive: Value(isActive),
       createdAt: Value(createdAt),
+      isDeleted: Value(isDeleted),
       updatedAt: Value(updatedAt),
     );
   }
@@ -4513,6 +5187,7 @@ class CustomCategory extends DataClass implements Insertable<CustomCategory> {
       displayOrder: serializer.fromJson<int>(json['displayOrder']),
       isActive: serializer.fromJson<bool>(json['isActive']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      isDeleted: serializer.fromJson<bool>(json['isDeleted']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
     );
   }
@@ -4526,6 +5201,7 @@ class CustomCategory extends DataClass implements Insertable<CustomCategory> {
       'displayOrder': serializer.toJson<int>(displayOrder),
       'isActive': serializer.toJson<bool>(isActive),
       'createdAt': serializer.toJson<DateTime>(createdAt),
+      'isDeleted': serializer.toJson<bool>(isDeleted),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
     };
   }
@@ -4537,6 +5213,7 @@ class CustomCategory extends DataClass implements Insertable<CustomCategory> {
           int? displayOrder,
           bool? isActive,
           DateTime? createdAt,
+          bool? isDeleted,
           DateTime? updatedAt}) =>
       CustomCategory(
         id: id ?? this.id,
@@ -4545,6 +5222,7 @@ class CustomCategory extends DataClass implements Insertable<CustomCategory> {
         displayOrder: displayOrder ?? this.displayOrder,
         isActive: isActive ?? this.isActive,
         createdAt: createdAt ?? this.createdAt,
+        isDeleted: isDeleted ?? this.isDeleted,
         updatedAt: updatedAt ?? this.updatedAt,
       );
   CustomCategory copyWithCompanion(CustomCategoriesCompanion data) {
@@ -4557,6 +5235,7 @@ class CustomCategory extends DataClass implements Insertable<CustomCategory> {
           : this.displayOrder,
       isActive: data.isActive.present ? data.isActive.value : this.isActive,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      isDeleted: data.isDeleted.present ? data.isDeleted.value : this.isDeleted,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
     );
   }
@@ -4570,6 +5249,7 @@ class CustomCategory extends DataClass implements Insertable<CustomCategory> {
           ..write('displayOrder: $displayOrder, ')
           ..write('isActive: $isActive, ')
           ..write('createdAt: $createdAt, ')
+          ..write('isDeleted: $isDeleted, ')
           ..write('updatedAt: $updatedAt')
           ..write(')'))
         .toString();
@@ -4577,7 +5257,7 @@ class CustomCategory extends DataClass implements Insertable<CustomCategory> {
 
   @override
   int get hashCode => Object.hash(
-      id, name, color, displayOrder, isActive, createdAt, updatedAt);
+      id, name, color, displayOrder, isActive, createdAt, isDeleted, updatedAt);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -4588,6 +5268,7 @@ class CustomCategory extends DataClass implements Insertable<CustomCategory> {
           other.displayOrder == this.displayOrder &&
           other.isActive == this.isActive &&
           other.createdAt == this.createdAt &&
+          other.isDeleted == this.isDeleted &&
           other.updatedAt == this.updatedAt);
 }
 
@@ -4598,6 +5279,7 @@ class CustomCategoriesCompanion extends UpdateCompanion<CustomCategory> {
   final Value<int> displayOrder;
   final Value<bool> isActive;
   final Value<DateTime> createdAt;
+  final Value<bool> isDeleted;
   final Value<DateTime> updatedAt;
   const CustomCategoriesCompanion({
     this.id = const Value.absent(),
@@ -4606,6 +5288,7 @@ class CustomCategoriesCompanion extends UpdateCompanion<CustomCategory> {
     this.displayOrder = const Value.absent(),
     this.isActive = const Value.absent(),
     this.createdAt = const Value.absent(),
+    this.isDeleted = const Value.absent(),
     this.updatedAt = const Value.absent(),
   });
   CustomCategoriesCompanion.insert({
@@ -4615,6 +5298,7 @@ class CustomCategoriesCompanion extends UpdateCompanion<CustomCategory> {
     this.displayOrder = const Value.absent(),
     this.isActive = const Value.absent(),
     required DateTime createdAt,
+    this.isDeleted = const Value.absent(),
     required DateTime updatedAt,
   })  : name = Value(name),
         createdAt = Value(createdAt),
@@ -4626,6 +5310,7 @@ class CustomCategoriesCompanion extends UpdateCompanion<CustomCategory> {
     Expression<int>? displayOrder,
     Expression<bool>? isActive,
     Expression<DateTime>? createdAt,
+    Expression<bool>? isDeleted,
     Expression<DateTime>? updatedAt,
   }) {
     return RawValuesInsertable({
@@ -4635,6 +5320,7 @@ class CustomCategoriesCompanion extends UpdateCompanion<CustomCategory> {
       if (displayOrder != null) 'display_order': displayOrder,
       if (isActive != null) 'is_active': isActive,
       if (createdAt != null) 'created_at': createdAt,
+      if (isDeleted != null) 'is_deleted': isDeleted,
       if (updatedAt != null) 'updated_at': updatedAt,
     });
   }
@@ -4646,6 +5332,7 @@ class CustomCategoriesCompanion extends UpdateCompanion<CustomCategory> {
       Value<int>? displayOrder,
       Value<bool>? isActive,
       Value<DateTime>? createdAt,
+      Value<bool>? isDeleted,
       Value<DateTime>? updatedAt}) {
     return CustomCategoriesCompanion(
       id: id ?? this.id,
@@ -4654,6 +5341,7 @@ class CustomCategoriesCompanion extends UpdateCompanion<CustomCategory> {
       displayOrder: displayOrder ?? this.displayOrder,
       isActive: isActive ?? this.isActive,
       createdAt: createdAt ?? this.createdAt,
+      isDeleted: isDeleted ?? this.isDeleted,
       updatedAt: updatedAt ?? this.updatedAt,
     );
   }
@@ -4679,6 +5367,9 @@ class CustomCategoriesCompanion extends UpdateCompanion<CustomCategory> {
     if (createdAt.present) {
       map['created_at'] = Variable<DateTime>(createdAt.value);
     }
+    if (isDeleted.present) {
+      map['is_deleted'] = Variable<bool>(isDeleted.value);
+    }
     if (updatedAt.present) {
       map['updated_at'] = Variable<DateTime>(updatedAt.value);
     }
@@ -4694,6 +5385,7 @@ class CustomCategoriesCompanion extends UpdateCompanion<CustomCategory> {
           ..write('displayOrder: $displayOrder, ')
           ..write('isActive: $isActive, ')
           ..write('createdAt: $createdAt, ')
+          ..write('isDeleted: $isDeleted, ')
           ..write('updatedAt: $updatedAt')
           ..write(')'))
         .toString();
@@ -4752,6 +5444,16 @@ class $CustomMinistryGroupsTable extends CustomMinistryGroups
   late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
       'created_at', aliasedName, false,
       type: DriftSqlType.dateTime, requiredDuringInsert: true);
+  static const VerificationMeta _isDeletedMeta =
+      const VerificationMeta('isDeleted');
+  @override
+  late final GeneratedColumn<bool> isDeleted = GeneratedColumn<bool>(
+      'is_deleted', aliasedName, false,
+      type: DriftSqlType.bool,
+      requiredDuringInsert: false,
+      defaultConstraints:
+          GeneratedColumn.constraintIsAlways('CHECK ("is_deleted" IN (0, 1))'),
+      defaultValue: const Constant(false));
   static const VerificationMeta _updatedAtMeta =
       const VerificationMeta('updatedAt');
   @override
@@ -4759,8 +5461,16 @@ class $CustomMinistryGroupsTable extends CustomMinistryGroups
       'updated_at', aliasedName, false,
       type: DriftSqlType.dateTime, requiredDuringInsert: true);
   @override
-  List<GeneratedColumn> get $columns =>
-      [id, name, color, displayOrder, isActive, createdAt, updatedAt];
+  List<GeneratedColumn> get $columns => [
+        id,
+        name,
+        color,
+        displayOrder,
+        isActive,
+        createdAt,
+        isDeleted,
+        updatedAt
+      ];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -4801,6 +5511,10 @@ class $CustomMinistryGroupsTable extends CustomMinistryGroups
     } else if (isInserting) {
       context.missing(_createdAtMeta);
     }
+    if (data.containsKey('is_deleted')) {
+      context.handle(_isDeletedMeta,
+          isDeleted.isAcceptableOrUnknown(data['is_deleted']!, _isDeletedMeta));
+    }
     if (data.containsKey('updated_at')) {
       context.handle(_updatedAtMeta,
           updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta));
@@ -4828,6 +5542,8 @@ class $CustomMinistryGroupsTable extends CustomMinistryGroups
           .read(DriftSqlType.bool, data['${effectivePrefix}is_active'])!,
       createdAt: attachedDatabase.typeMapping
           .read(DriftSqlType.dateTime, data['${effectivePrefix}created_at'])!,
+      isDeleted: attachedDatabase.typeMapping
+          .read(DriftSqlType.bool, data['${effectivePrefix}is_deleted'])!,
       updatedAt: attachedDatabase.typeMapping
           .read(DriftSqlType.dateTime, data['${effectivePrefix}updated_at'])!,
     );
@@ -4847,6 +5563,9 @@ class CustomMinistryGroup extends DataClass
   final int displayOrder;
   final bool isActive;
   final DateTime createdAt;
+
+  /// 削除フラグ（同期用）
+  final bool isDeleted;
   final DateTime updatedAt;
   const CustomMinistryGroup(
       {required this.id,
@@ -4855,6 +5574,7 @@ class CustomMinistryGroup extends DataClass
       required this.displayOrder,
       required this.isActive,
       required this.createdAt,
+      required this.isDeleted,
       required this.updatedAt});
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -4867,6 +5587,7 @@ class CustomMinistryGroup extends DataClass
     map['display_order'] = Variable<int>(displayOrder);
     map['is_active'] = Variable<bool>(isActive);
     map['created_at'] = Variable<DateTime>(createdAt);
+    map['is_deleted'] = Variable<bool>(isDeleted);
     map['updated_at'] = Variable<DateTime>(updatedAt);
     return map;
   }
@@ -4880,6 +5601,7 @@ class CustomMinistryGroup extends DataClass
       displayOrder: Value(displayOrder),
       isActive: Value(isActive),
       createdAt: Value(createdAt),
+      isDeleted: Value(isDeleted),
       updatedAt: Value(updatedAt),
     );
   }
@@ -4894,6 +5616,7 @@ class CustomMinistryGroup extends DataClass
       displayOrder: serializer.fromJson<int>(json['displayOrder']),
       isActive: serializer.fromJson<bool>(json['isActive']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      isDeleted: serializer.fromJson<bool>(json['isDeleted']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
     );
   }
@@ -4907,6 +5630,7 @@ class CustomMinistryGroup extends DataClass
       'displayOrder': serializer.toJson<int>(displayOrder),
       'isActive': serializer.toJson<bool>(isActive),
       'createdAt': serializer.toJson<DateTime>(createdAt),
+      'isDeleted': serializer.toJson<bool>(isDeleted),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
     };
   }
@@ -4918,6 +5642,7 @@ class CustomMinistryGroup extends DataClass
           int? displayOrder,
           bool? isActive,
           DateTime? createdAt,
+          bool? isDeleted,
           DateTime? updatedAt}) =>
       CustomMinistryGroup(
         id: id ?? this.id,
@@ -4926,6 +5651,7 @@ class CustomMinistryGroup extends DataClass
         displayOrder: displayOrder ?? this.displayOrder,
         isActive: isActive ?? this.isActive,
         createdAt: createdAt ?? this.createdAt,
+        isDeleted: isDeleted ?? this.isDeleted,
         updatedAt: updatedAt ?? this.updatedAt,
       );
   CustomMinistryGroup copyWithCompanion(CustomMinistryGroupsCompanion data) {
@@ -4938,6 +5664,7 @@ class CustomMinistryGroup extends DataClass
           : this.displayOrder,
       isActive: data.isActive.present ? data.isActive.value : this.isActive,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      isDeleted: data.isDeleted.present ? data.isDeleted.value : this.isDeleted,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
     );
   }
@@ -4951,6 +5678,7 @@ class CustomMinistryGroup extends DataClass
           ..write('displayOrder: $displayOrder, ')
           ..write('isActive: $isActive, ')
           ..write('createdAt: $createdAt, ')
+          ..write('isDeleted: $isDeleted, ')
           ..write('updatedAt: $updatedAt')
           ..write(')'))
         .toString();
@@ -4958,7 +5686,7 @@ class CustomMinistryGroup extends DataClass
 
   @override
   int get hashCode => Object.hash(
-      id, name, color, displayOrder, isActive, createdAt, updatedAt);
+      id, name, color, displayOrder, isActive, createdAt, isDeleted, updatedAt);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -4969,6 +5697,7 @@ class CustomMinistryGroup extends DataClass
           other.displayOrder == this.displayOrder &&
           other.isActive == this.isActive &&
           other.createdAt == this.createdAt &&
+          other.isDeleted == this.isDeleted &&
           other.updatedAt == this.updatedAt);
 }
 
@@ -4980,6 +5709,7 @@ class CustomMinistryGroupsCompanion
   final Value<int> displayOrder;
   final Value<bool> isActive;
   final Value<DateTime> createdAt;
+  final Value<bool> isDeleted;
   final Value<DateTime> updatedAt;
   const CustomMinistryGroupsCompanion({
     this.id = const Value.absent(),
@@ -4988,6 +5718,7 @@ class CustomMinistryGroupsCompanion
     this.displayOrder = const Value.absent(),
     this.isActive = const Value.absent(),
     this.createdAt = const Value.absent(),
+    this.isDeleted = const Value.absent(),
     this.updatedAt = const Value.absent(),
   });
   CustomMinistryGroupsCompanion.insert({
@@ -4997,6 +5728,7 @@ class CustomMinistryGroupsCompanion
     this.displayOrder = const Value.absent(),
     this.isActive = const Value.absent(),
     required DateTime createdAt,
+    this.isDeleted = const Value.absent(),
     required DateTime updatedAt,
   })  : name = Value(name),
         createdAt = Value(createdAt),
@@ -5008,6 +5740,7 @@ class CustomMinistryGroupsCompanion
     Expression<int>? displayOrder,
     Expression<bool>? isActive,
     Expression<DateTime>? createdAt,
+    Expression<bool>? isDeleted,
     Expression<DateTime>? updatedAt,
   }) {
     return RawValuesInsertable({
@@ -5017,6 +5750,7 @@ class CustomMinistryGroupsCompanion
       if (displayOrder != null) 'display_order': displayOrder,
       if (isActive != null) 'is_active': isActive,
       if (createdAt != null) 'created_at': createdAt,
+      if (isDeleted != null) 'is_deleted': isDeleted,
       if (updatedAt != null) 'updated_at': updatedAt,
     });
   }
@@ -5028,6 +5762,7 @@ class CustomMinistryGroupsCompanion
       Value<int>? displayOrder,
       Value<bool>? isActive,
       Value<DateTime>? createdAt,
+      Value<bool>? isDeleted,
       Value<DateTime>? updatedAt}) {
     return CustomMinistryGroupsCompanion(
       id: id ?? this.id,
@@ -5036,6 +5771,7 @@ class CustomMinistryGroupsCompanion
       displayOrder: displayOrder ?? this.displayOrder,
       isActive: isActive ?? this.isActive,
       createdAt: createdAt ?? this.createdAt,
+      isDeleted: isDeleted ?? this.isDeleted,
       updatedAt: updatedAt ?? this.updatedAt,
     );
   }
@@ -5061,6 +5797,9 @@ class CustomMinistryGroupsCompanion
     if (createdAt.present) {
       map['created_at'] = Variable<DateTime>(createdAt.value);
     }
+    if (isDeleted.present) {
+      map['is_deleted'] = Variable<bool>(isDeleted.value);
+    }
     if (updatedAt.present) {
       map['updated_at'] = Variable<DateTime>(updatedAt.value);
     }
@@ -5075,6 +5814,900 @@ class CustomMinistryGroupsCompanion
           ..write('color: $color, ')
           ..write('displayOrder: $displayOrder, ')
           ..write('isActive: $isActive, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('isDeleted: $isDeleted, ')
+          ..write('updatedAt: $updatedAt')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $AttendanceGuestsTable extends AttendanceGuests
+    with TableInfo<$AttendanceGuestsTable, AttendanceGuest> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $AttendanceGuestsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+      'id', aliasedName, false,
+      hasAutoIncrement: true,
+      type: DriftSqlType.int,
+      requiredDuringInsert: false,
+      defaultConstraints:
+          GeneratedColumn.constraintIsAlways('PRIMARY KEY AUTOINCREMENT'));
+  static const VerificationMeta _attendanceIdMeta =
+      const VerificationMeta('attendanceId');
+  @override
+  late final GeneratedColumn<int> attendanceId = GeneratedColumn<int>(
+      'attendance_id', aliasedName, false,
+      type: DriftSqlType.int,
+      requiredDuringInsert: true,
+      defaultConstraints: GeneratedColumn.constraintIsAlways(
+          'REFERENCES attendance_records (id)'));
+  static const VerificationMeta _guestNameMeta =
+      const VerificationMeta('guestName');
+  @override
+  late final GeneratedColumn<String> guestName = GeneratedColumn<String>(
+      'guest_name', aliasedName, false,
+      additionalChecks:
+          GeneratedColumn.checkTextLength(minTextLength: 1, maxTextLength: 100),
+      type: DriftSqlType.string,
+      requiredDuringInsert: true);
+  static const VerificationMeta _adultMaleCountMeta =
+      const VerificationMeta('adultMaleCount');
+  @override
+  late final GeneratedColumn<int> adultMaleCount = GeneratedColumn<int>(
+      'adult_male_count', aliasedName, false,
+      type: DriftSqlType.int,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(0));
+  static const VerificationMeta _adultFemaleCountMeta =
+      const VerificationMeta('adultFemaleCount');
+  @override
+  late final GeneratedColumn<int> adultFemaleCount = GeneratedColumn<int>(
+      'adult_female_count', aliasedName, false,
+      type: DriftSqlType.int,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(0));
+  static const VerificationMeta _childMaleCountMeta =
+      const VerificationMeta('childMaleCount');
+  @override
+  late final GeneratedColumn<int> childMaleCount = GeneratedColumn<int>(
+      'child_male_count', aliasedName, false,
+      type: DriftSqlType.int,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(0));
+  static const VerificationMeta _childFemaleCountMeta =
+      const VerificationMeta('childFemaleCount');
+  @override
+  late final GeneratedColumn<int> childFemaleCount = GeneratedColumn<int>(
+      'child_female_count', aliasedName, false,
+      type: DriftSqlType.int,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(0));
+  static const VerificationMeta _createdAtMeta =
+      const VerificationMeta('createdAt');
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+      'created_at', aliasedName, false,
+      type: DriftSqlType.dateTime, requiredDuringInsert: true);
+  static const VerificationMeta _isDeletedMeta =
+      const VerificationMeta('isDeleted');
+  @override
+  late final GeneratedColumn<bool> isDeleted = GeneratedColumn<bool>(
+      'is_deleted', aliasedName, false,
+      type: DriftSqlType.bool,
+      requiredDuringInsert: false,
+      defaultConstraints:
+          GeneratedColumn.constraintIsAlways('CHECK ("is_deleted" IN (0, 1))'),
+      defaultValue: const Constant(false));
+  static const VerificationMeta _updatedAtMeta =
+      const VerificationMeta('updatedAt');
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+      'updated_at', aliasedName, false,
+      type: DriftSqlType.dateTime, requiredDuringInsert: true);
+  @override
+  List<GeneratedColumn> get $columns => [
+        id,
+        attendanceId,
+        guestName,
+        adultMaleCount,
+        adultFemaleCount,
+        childMaleCount,
+        childFemaleCount,
+        createdAt,
+        isDeleted,
+        updatedAt
+      ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'attendance_guests';
+  @override
+  VerificationContext validateIntegrity(Insertable<AttendanceGuest> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('attendance_id')) {
+      context.handle(
+          _attendanceIdMeta,
+          attendanceId.isAcceptableOrUnknown(
+              data['attendance_id']!, _attendanceIdMeta));
+    } else if (isInserting) {
+      context.missing(_attendanceIdMeta);
+    }
+    if (data.containsKey('guest_name')) {
+      context.handle(_guestNameMeta,
+          guestName.isAcceptableOrUnknown(data['guest_name']!, _guestNameMeta));
+    } else if (isInserting) {
+      context.missing(_guestNameMeta);
+    }
+    if (data.containsKey('adult_male_count')) {
+      context.handle(
+          _adultMaleCountMeta,
+          adultMaleCount.isAcceptableOrUnknown(
+              data['adult_male_count']!, _adultMaleCountMeta));
+    }
+    if (data.containsKey('adult_female_count')) {
+      context.handle(
+          _adultFemaleCountMeta,
+          adultFemaleCount.isAcceptableOrUnknown(
+              data['adult_female_count']!, _adultFemaleCountMeta));
+    }
+    if (data.containsKey('child_male_count')) {
+      context.handle(
+          _childMaleCountMeta,
+          childMaleCount.isAcceptableOrUnknown(
+              data['child_male_count']!, _childMaleCountMeta));
+    }
+    if (data.containsKey('child_female_count')) {
+      context.handle(
+          _childFemaleCountMeta,
+          childFemaleCount.isAcceptableOrUnknown(
+              data['child_female_count']!, _childFemaleCountMeta));
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(_createdAtMeta,
+          createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta));
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    if (data.containsKey('is_deleted')) {
+      context.handle(_isDeletedMeta,
+          isDeleted.isAcceptableOrUnknown(data['is_deleted']!, _isDeletedMeta));
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(_updatedAtMeta,
+          updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta));
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  AttendanceGuest map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return AttendanceGuest(
+      id: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}id'])!,
+      attendanceId: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}attendance_id'])!,
+      guestName: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}guest_name'])!,
+      adultMaleCount: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}adult_male_count'])!,
+      adultFemaleCount: attachedDatabase.typeMapping.read(
+          DriftSqlType.int, data['${effectivePrefix}adult_female_count'])!,
+      childMaleCount: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}child_male_count'])!,
+      childFemaleCount: attachedDatabase.typeMapping.read(
+          DriftSqlType.int, data['${effectivePrefix}child_female_count'])!,
+      createdAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}created_at'])!,
+      isDeleted: attachedDatabase.typeMapping
+          .read(DriftSqlType.bool, data['${effectivePrefix}is_deleted'])!,
+      updatedAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}updated_at'])!,
+    );
+  }
+
+  @override
+  $AttendanceGuestsTable createAlias(String alias) {
+    return $AttendanceGuestsTable(attachedDatabase, alias);
+  }
+}
+
+class AttendanceGuest extends DataClass implements Insertable<AttendanceGuest> {
+  /// ID
+  final int id;
+
+  /// 出席記録ID
+  final int attendanceId;
+
+  /// ゲスト名（メモ・備忘録用）
+  final String guestName;
+
+  /// 大人男性数
+  final int adultMaleCount;
+
+  /// 大人女性数
+  final int adultFemaleCount;
+
+  /// 子供男性数
+  final int childMaleCount;
+
+  /// 子供女性数
+  final int childFemaleCount;
+
+  /// 作成日時
+  final DateTime createdAt;
+
+  /// 削除フラグ（同期用）
+  final bool isDeleted;
+
+  /// 更新日時
+  final DateTime updatedAt;
+  const AttendanceGuest(
+      {required this.id,
+      required this.attendanceId,
+      required this.guestName,
+      required this.adultMaleCount,
+      required this.adultFemaleCount,
+      required this.childMaleCount,
+      required this.childFemaleCount,
+      required this.createdAt,
+      required this.isDeleted,
+      required this.updatedAt});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['attendance_id'] = Variable<int>(attendanceId);
+    map['guest_name'] = Variable<String>(guestName);
+    map['adult_male_count'] = Variable<int>(adultMaleCount);
+    map['adult_female_count'] = Variable<int>(adultFemaleCount);
+    map['child_male_count'] = Variable<int>(childMaleCount);
+    map['child_female_count'] = Variable<int>(childFemaleCount);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    map['is_deleted'] = Variable<bool>(isDeleted);
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    return map;
+  }
+
+  AttendanceGuestsCompanion toCompanion(bool nullToAbsent) {
+    return AttendanceGuestsCompanion(
+      id: Value(id),
+      attendanceId: Value(attendanceId),
+      guestName: Value(guestName),
+      adultMaleCount: Value(adultMaleCount),
+      adultFemaleCount: Value(adultFemaleCount),
+      childMaleCount: Value(childMaleCount),
+      childFemaleCount: Value(childFemaleCount),
+      createdAt: Value(createdAt),
+      isDeleted: Value(isDeleted),
+      updatedAt: Value(updatedAt),
+    );
+  }
+
+  factory AttendanceGuest.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return AttendanceGuest(
+      id: serializer.fromJson<int>(json['id']),
+      attendanceId: serializer.fromJson<int>(json['attendanceId']),
+      guestName: serializer.fromJson<String>(json['guestName']),
+      adultMaleCount: serializer.fromJson<int>(json['adultMaleCount']),
+      adultFemaleCount: serializer.fromJson<int>(json['adultFemaleCount']),
+      childMaleCount: serializer.fromJson<int>(json['childMaleCount']),
+      childFemaleCount: serializer.fromJson<int>(json['childFemaleCount']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      isDeleted: serializer.fromJson<bool>(json['isDeleted']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'attendanceId': serializer.toJson<int>(attendanceId),
+      'guestName': serializer.toJson<String>(guestName),
+      'adultMaleCount': serializer.toJson<int>(adultMaleCount),
+      'adultFemaleCount': serializer.toJson<int>(adultFemaleCount),
+      'childMaleCount': serializer.toJson<int>(childMaleCount),
+      'childFemaleCount': serializer.toJson<int>(childFemaleCount),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+      'isDeleted': serializer.toJson<bool>(isDeleted),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+    };
+  }
+
+  AttendanceGuest copyWith(
+          {int? id,
+          int? attendanceId,
+          String? guestName,
+          int? adultMaleCount,
+          int? adultFemaleCount,
+          int? childMaleCount,
+          int? childFemaleCount,
+          DateTime? createdAt,
+          bool? isDeleted,
+          DateTime? updatedAt}) =>
+      AttendanceGuest(
+        id: id ?? this.id,
+        attendanceId: attendanceId ?? this.attendanceId,
+        guestName: guestName ?? this.guestName,
+        adultMaleCount: adultMaleCount ?? this.adultMaleCount,
+        adultFemaleCount: adultFemaleCount ?? this.adultFemaleCount,
+        childMaleCount: childMaleCount ?? this.childMaleCount,
+        childFemaleCount: childFemaleCount ?? this.childFemaleCount,
+        createdAt: createdAt ?? this.createdAt,
+        isDeleted: isDeleted ?? this.isDeleted,
+        updatedAt: updatedAt ?? this.updatedAt,
+      );
+  AttendanceGuest copyWithCompanion(AttendanceGuestsCompanion data) {
+    return AttendanceGuest(
+      id: data.id.present ? data.id.value : this.id,
+      attendanceId: data.attendanceId.present
+          ? data.attendanceId.value
+          : this.attendanceId,
+      guestName: data.guestName.present ? data.guestName.value : this.guestName,
+      adultMaleCount: data.adultMaleCount.present
+          ? data.adultMaleCount.value
+          : this.adultMaleCount,
+      adultFemaleCount: data.adultFemaleCount.present
+          ? data.adultFemaleCount.value
+          : this.adultFemaleCount,
+      childMaleCount: data.childMaleCount.present
+          ? data.childMaleCount.value
+          : this.childMaleCount,
+      childFemaleCount: data.childFemaleCount.present
+          ? data.childFemaleCount.value
+          : this.childFemaleCount,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      isDeleted: data.isDeleted.present ? data.isDeleted.value : this.isDeleted,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AttendanceGuest(')
+          ..write('id: $id, ')
+          ..write('attendanceId: $attendanceId, ')
+          ..write('guestName: $guestName, ')
+          ..write('adultMaleCount: $adultMaleCount, ')
+          ..write('adultFemaleCount: $adultFemaleCount, ')
+          ..write('childMaleCount: $childMaleCount, ')
+          ..write('childFemaleCount: $childFemaleCount, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('isDeleted: $isDeleted, ')
+          ..write('updatedAt: $updatedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+      id,
+      attendanceId,
+      guestName,
+      adultMaleCount,
+      adultFemaleCount,
+      childMaleCount,
+      childFemaleCount,
+      createdAt,
+      isDeleted,
+      updatedAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is AttendanceGuest &&
+          other.id == this.id &&
+          other.attendanceId == this.attendanceId &&
+          other.guestName == this.guestName &&
+          other.adultMaleCount == this.adultMaleCount &&
+          other.adultFemaleCount == this.adultFemaleCount &&
+          other.childMaleCount == this.childMaleCount &&
+          other.childFemaleCount == this.childFemaleCount &&
+          other.createdAt == this.createdAt &&
+          other.isDeleted == this.isDeleted &&
+          other.updatedAt == this.updatedAt);
+}
+
+class AttendanceGuestsCompanion extends UpdateCompanion<AttendanceGuest> {
+  final Value<int> id;
+  final Value<int> attendanceId;
+  final Value<String> guestName;
+  final Value<int> adultMaleCount;
+  final Value<int> adultFemaleCount;
+  final Value<int> childMaleCount;
+  final Value<int> childFemaleCount;
+  final Value<DateTime> createdAt;
+  final Value<bool> isDeleted;
+  final Value<DateTime> updatedAt;
+  const AttendanceGuestsCompanion({
+    this.id = const Value.absent(),
+    this.attendanceId = const Value.absent(),
+    this.guestName = const Value.absent(),
+    this.adultMaleCount = const Value.absent(),
+    this.adultFemaleCount = const Value.absent(),
+    this.childMaleCount = const Value.absent(),
+    this.childFemaleCount = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.isDeleted = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+  });
+  AttendanceGuestsCompanion.insert({
+    this.id = const Value.absent(),
+    required int attendanceId,
+    required String guestName,
+    this.adultMaleCount = const Value.absent(),
+    this.adultFemaleCount = const Value.absent(),
+    this.childMaleCount = const Value.absent(),
+    this.childFemaleCount = const Value.absent(),
+    required DateTime createdAt,
+    this.isDeleted = const Value.absent(),
+    required DateTime updatedAt,
+  })  : attendanceId = Value(attendanceId),
+        guestName = Value(guestName),
+        createdAt = Value(createdAt),
+        updatedAt = Value(updatedAt);
+  static Insertable<AttendanceGuest> custom({
+    Expression<int>? id,
+    Expression<int>? attendanceId,
+    Expression<String>? guestName,
+    Expression<int>? adultMaleCount,
+    Expression<int>? adultFemaleCount,
+    Expression<int>? childMaleCount,
+    Expression<int>? childFemaleCount,
+    Expression<DateTime>? createdAt,
+    Expression<bool>? isDeleted,
+    Expression<DateTime>? updatedAt,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (attendanceId != null) 'attendance_id': attendanceId,
+      if (guestName != null) 'guest_name': guestName,
+      if (adultMaleCount != null) 'adult_male_count': adultMaleCount,
+      if (adultFemaleCount != null) 'adult_female_count': adultFemaleCount,
+      if (childMaleCount != null) 'child_male_count': childMaleCount,
+      if (childFemaleCount != null) 'child_female_count': childFemaleCount,
+      if (createdAt != null) 'created_at': createdAt,
+      if (isDeleted != null) 'is_deleted': isDeleted,
+      if (updatedAt != null) 'updated_at': updatedAt,
+    });
+  }
+
+  AttendanceGuestsCompanion copyWith(
+      {Value<int>? id,
+      Value<int>? attendanceId,
+      Value<String>? guestName,
+      Value<int>? adultMaleCount,
+      Value<int>? adultFemaleCount,
+      Value<int>? childMaleCount,
+      Value<int>? childFemaleCount,
+      Value<DateTime>? createdAt,
+      Value<bool>? isDeleted,
+      Value<DateTime>? updatedAt}) {
+    return AttendanceGuestsCompanion(
+      id: id ?? this.id,
+      attendanceId: attendanceId ?? this.attendanceId,
+      guestName: guestName ?? this.guestName,
+      adultMaleCount: adultMaleCount ?? this.adultMaleCount,
+      adultFemaleCount: adultFemaleCount ?? this.adultFemaleCount,
+      childMaleCount: childMaleCount ?? this.childMaleCount,
+      childFemaleCount: childFemaleCount ?? this.childFemaleCount,
+      createdAt: createdAt ?? this.createdAt,
+      isDeleted: isDeleted ?? this.isDeleted,
+      updatedAt: updatedAt ?? this.updatedAt,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (attendanceId.present) {
+      map['attendance_id'] = Variable<int>(attendanceId.value);
+    }
+    if (guestName.present) {
+      map['guest_name'] = Variable<String>(guestName.value);
+    }
+    if (adultMaleCount.present) {
+      map['adult_male_count'] = Variable<int>(adultMaleCount.value);
+    }
+    if (adultFemaleCount.present) {
+      map['adult_female_count'] = Variable<int>(adultFemaleCount.value);
+    }
+    if (childMaleCount.present) {
+      map['child_male_count'] = Variable<int>(childMaleCount.value);
+    }
+    if (childFemaleCount.present) {
+      map['child_female_count'] = Variable<int>(childFemaleCount.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (isDeleted.present) {
+      map['is_deleted'] = Variable<bool>(isDeleted.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AttendanceGuestsCompanion(')
+          ..write('id: $id, ')
+          ..write('attendanceId: $attendanceId, ')
+          ..write('guestName: $guestName, ')
+          ..write('adultMaleCount: $adultMaleCount, ')
+          ..write('adultFemaleCount: $adultFemaleCount, ')
+          ..write('childMaleCount: $childMaleCount, ')
+          ..write('childFemaleCount: $childFemaleCount, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('isDeleted: $isDeleted, ')
+          ..write('updatedAt: $updatedAt')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $SystemSettingsTable extends SystemSettings
+    with TableInfo<$SystemSettingsTable, SystemSetting> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $SystemSettingsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+      'id', aliasedName, false,
+      hasAutoIncrement: true,
+      type: DriftSqlType.int,
+      requiredDuringInsert: false,
+      defaultConstraints:
+          GeneratedColumn.constraintIsAlways('PRIMARY KEY AUTOINCREMENT'));
+  static const VerificationMeta _churchNameMeta =
+      const VerificationMeta('churchName');
+  @override
+  late final GeneratedColumn<String> churchName = GeneratedColumn<String>(
+      'church_name', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: false,
+      defaultValue: const Constant('Shepherd'));
+  static const VerificationMeta _isSetupCompletedMeta =
+      const VerificationMeta('isSetupCompleted');
+  @override
+  late final GeneratedColumn<bool> isSetupCompleted = GeneratedColumn<bool>(
+      'is_setup_completed', aliasedName, false,
+      type: DriftSqlType.bool,
+      requiredDuringInsert: false,
+      defaultConstraints: GeneratedColumn.constraintIsAlways(
+          'CHECK ("is_setup_completed" IN (0, 1))'),
+      defaultValue: const Constant(false));
+  static const VerificationMeta _isDeletedMeta =
+      const VerificationMeta('isDeleted');
+  @override
+  late final GeneratedColumn<bool> isDeleted = GeneratedColumn<bool>(
+      'is_deleted', aliasedName, false,
+      type: DriftSqlType.bool,
+      requiredDuringInsert: false,
+      defaultConstraints:
+          GeneratedColumn.constraintIsAlways('CHECK ("is_deleted" IN (0, 1))'),
+      defaultValue: const Constant(false));
+  static const VerificationMeta _createdAtMeta =
+      const VerificationMeta('createdAt');
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+      'created_at', aliasedName, false,
+      type: DriftSqlType.dateTime, requiredDuringInsert: true);
+  static const VerificationMeta _updatedAtMeta =
+      const VerificationMeta('updatedAt');
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+      'updated_at', aliasedName, false,
+      type: DriftSqlType.dateTime, requiredDuringInsert: true);
+  @override
+  List<GeneratedColumn> get $columns =>
+      [id, churchName, isSetupCompleted, isDeleted, createdAt, updatedAt];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'system_settings';
+  @override
+  VerificationContext validateIntegrity(Insertable<SystemSetting> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('church_name')) {
+      context.handle(
+          _churchNameMeta,
+          churchName.isAcceptableOrUnknown(
+              data['church_name']!, _churchNameMeta));
+    }
+    if (data.containsKey('is_setup_completed')) {
+      context.handle(
+          _isSetupCompletedMeta,
+          isSetupCompleted.isAcceptableOrUnknown(
+              data['is_setup_completed']!, _isSetupCompletedMeta));
+    }
+    if (data.containsKey('is_deleted')) {
+      context.handle(_isDeletedMeta,
+          isDeleted.isAcceptableOrUnknown(data['is_deleted']!, _isDeletedMeta));
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(_createdAtMeta,
+          createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta));
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(_updatedAtMeta,
+          updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta));
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  SystemSetting map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return SystemSetting(
+      id: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}id'])!,
+      churchName: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}church_name'])!,
+      isSetupCompleted: attachedDatabase.typeMapping.read(
+          DriftSqlType.bool, data['${effectivePrefix}is_setup_completed'])!,
+      isDeleted: attachedDatabase.typeMapping
+          .read(DriftSqlType.bool, data['${effectivePrefix}is_deleted'])!,
+      createdAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}created_at'])!,
+      updatedAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}updated_at'])!,
+    );
+  }
+
+  @override
+  $SystemSettingsTable createAlias(String alias) {
+    return $SystemSettingsTable(attachedDatabase, alias);
+  }
+}
+
+class SystemSetting extends DataClass implements Insertable<SystemSetting> {
+  final int id;
+  final String churchName;
+  final bool isSetupCompleted;
+
+  /// 削除フラグ（同期用）
+  final bool isDeleted;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+  const SystemSetting(
+      {required this.id,
+      required this.churchName,
+      required this.isSetupCompleted,
+      required this.isDeleted,
+      required this.createdAt,
+      required this.updatedAt});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['church_name'] = Variable<String>(churchName);
+    map['is_setup_completed'] = Variable<bool>(isSetupCompleted);
+    map['is_deleted'] = Variable<bool>(isDeleted);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    return map;
+  }
+
+  SystemSettingsCompanion toCompanion(bool nullToAbsent) {
+    return SystemSettingsCompanion(
+      id: Value(id),
+      churchName: Value(churchName),
+      isSetupCompleted: Value(isSetupCompleted),
+      isDeleted: Value(isDeleted),
+      createdAt: Value(createdAt),
+      updatedAt: Value(updatedAt),
+    );
+  }
+
+  factory SystemSetting.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return SystemSetting(
+      id: serializer.fromJson<int>(json['id']),
+      churchName: serializer.fromJson<String>(json['churchName']),
+      isSetupCompleted: serializer.fromJson<bool>(json['isSetupCompleted']),
+      isDeleted: serializer.fromJson<bool>(json['isDeleted']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'churchName': serializer.toJson<String>(churchName),
+      'isSetupCompleted': serializer.toJson<bool>(isSetupCompleted),
+      'isDeleted': serializer.toJson<bool>(isDeleted),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+    };
+  }
+
+  SystemSetting copyWith(
+          {int? id,
+          String? churchName,
+          bool? isSetupCompleted,
+          bool? isDeleted,
+          DateTime? createdAt,
+          DateTime? updatedAt}) =>
+      SystemSetting(
+        id: id ?? this.id,
+        churchName: churchName ?? this.churchName,
+        isSetupCompleted: isSetupCompleted ?? this.isSetupCompleted,
+        isDeleted: isDeleted ?? this.isDeleted,
+        createdAt: createdAt ?? this.createdAt,
+        updatedAt: updatedAt ?? this.updatedAt,
+      );
+  SystemSetting copyWithCompanion(SystemSettingsCompanion data) {
+    return SystemSetting(
+      id: data.id.present ? data.id.value : this.id,
+      churchName:
+          data.churchName.present ? data.churchName.value : this.churchName,
+      isSetupCompleted: data.isSetupCompleted.present
+          ? data.isSetupCompleted.value
+          : this.isSetupCompleted,
+      isDeleted: data.isDeleted.present ? data.isDeleted.value : this.isDeleted,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SystemSetting(')
+          ..write('id: $id, ')
+          ..write('churchName: $churchName, ')
+          ..write('isSetupCompleted: $isSetupCompleted, ')
+          ..write('isDeleted: $isDeleted, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+      id, churchName, isSetupCompleted, isDeleted, createdAt, updatedAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is SystemSetting &&
+          other.id == this.id &&
+          other.churchName == this.churchName &&
+          other.isSetupCompleted == this.isSetupCompleted &&
+          other.isDeleted == this.isDeleted &&
+          other.createdAt == this.createdAt &&
+          other.updatedAt == this.updatedAt);
+}
+
+class SystemSettingsCompanion extends UpdateCompanion<SystemSetting> {
+  final Value<int> id;
+  final Value<String> churchName;
+  final Value<bool> isSetupCompleted;
+  final Value<bool> isDeleted;
+  final Value<DateTime> createdAt;
+  final Value<DateTime> updatedAt;
+  const SystemSettingsCompanion({
+    this.id = const Value.absent(),
+    this.churchName = const Value.absent(),
+    this.isSetupCompleted = const Value.absent(),
+    this.isDeleted = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+  });
+  SystemSettingsCompanion.insert({
+    this.id = const Value.absent(),
+    this.churchName = const Value.absent(),
+    this.isSetupCompleted = const Value.absent(),
+    this.isDeleted = const Value.absent(),
+    required DateTime createdAt,
+    required DateTime updatedAt,
+  })  : createdAt = Value(createdAt),
+        updatedAt = Value(updatedAt);
+  static Insertable<SystemSetting> custom({
+    Expression<int>? id,
+    Expression<String>? churchName,
+    Expression<bool>? isSetupCompleted,
+    Expression<bool>? isDeleted,
+    Expression<DateTime>? createdAt,
+    Expression<DateTime>? updatedAt,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (churchName != null) 'church_name': churchName,
+      if (isSetupCompleted != null) 'is_setup_completed': isSetupCompleted,
+      if (isDeleted != null) 'is_deleted': isDeleted,
+      if (createdAt != null) 'created_at': createdAt,
+      if (updatedAt != null) 'updated_at': updatedAt,
+    });
+  }
+
+  SystemSettingsCompanion copyWith(
+      {Value<int>? id,
+      Value<String>? churchName,
+      Value<bool>? isSetupCompleted,
+      Value<bool>? isDeleted,
+      Value<DateTime>? createdAt,
+      Value<DateTime>? updatedAt}) {
+    return SystemSettingsCompanion(
+      id: id ?? this.id,
+      churchName: churchName ?? this.churchName,
+      isSetupCompleted: isSetupCompleted ?? this.isSetupCompleted,
+      isDeleted: isDeleted ?? this.isDeleted,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (churchName.present) {
+      map['church_name'] = Variable<String>(churchName.value);
+    }
+    if (isSetupCompleted.present) {
+      map['is_setup_completed'] = Variable<bool>(isSetupCompleted.value);
+    }
+    if (isDeleted.present) {
+      map['is_deleted'] = Variable<bool>(isDeleted.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SystemSettingsCompanion(')
+          ..write('id: $id, ')
+          ..write('churchName: $churchName, ')
+          ..write('isSetupCompleted: $isSetupCompleted, ')
+          ..write('isDeleted: $isDeleted, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt')
           ..write(')'))
@@ -5103,6 +6736,9 @@ abstract class _$AppDatabase extends GeneratedDatabase {
       $CustomCategoriesTable(this);
   late final $CustomMinistryGroupsTable customMinistryGroups =
       $CustomMinistryGroupsTable(this);
+  late final $AttendanceGuestsTable attendanceGuests =
+      $AttendanceGuestsTable(this);
+  late final $SystemSettingsTable systemSettings = $SystemSettingsTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -5118,7 +6754,9 @@ abstract class _$AppDatabase extends GeneratedDatabase {
         familyRelationships,
         pastoralLogs,
         customCategories,
-        customMinistryGroups
+        customMinistryGroups,
+        attendanceGuests,
+        systemSettings
       ];
 }
 
@@ -5140,9 +6778,11 @@ typedef $$MembersTableCreateCompanionBuilder = MembersCompanion Function({
   Value<String?> notes,
   Value<String?> favoriteHymn,
   Value<DateTime?> deathDate,
+  Value<bool> isInSeparateList,
   Value<Gender?> gender,
   Value<DateTime?> joinedAt,
   Value<bool> isActive,
+  Value<bool> isDeleted,
   required DateTime createdAt,
   required DateTime updatedAt,
 });
@@ -5164,9 +6804,11 @@ typedef $$MembersTableUpdateCompanionBuilder = MembersCompanion Function({
   Value<String?> notes,
   Value<String?> favoriteHymn,
   Value<DateTime?> deathDate,
+  Value<bool> isInSeparateList,
   Value<Gender?> gender,
   Value<DateTime?> joinedAt,
   Value<bool> isActive,
+  Value<bool> isDeleted,
   Value<DateTime> createdAt,
   Value<DateTime> updatedAt,
 });
@@ -5323,6 +6965,10 @@ class $$MembersTableFilterComposer
   ColumnFilters<DateTime> get deathDate => $composableBuilder(
       column: $table.deathDate, builder: (column) => ColumnFilters(column));
 
+  ColumnFilters<bool> get isInSeparateList => $composableBuilder(
+      column: $table.isInSeparateList,
+      builder: (column) => ColumnFilters(column));
+
   ColumnWithTypeConverterFilters<Gender?, Gender, int> get gender =>
       $composableBuilder(
           column: $table.gender,
@@ -5333,6 +6979,9 @@ class $$MembersTableFilterComposer
 
   ColumnFilters<bool> get isActive => $composableBuilder(
       column: $table.isActive, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<bool> get isDeleted => $composableBuilder(
+      column: $table.isDeleted, builder: (column) => ColumnFilters(column));
 
   ColumnFilters<DateTime> get createdAt => $composableBuilder(
       column: $table.createdAt, builder: (column) => ColumnFilters(column));
@@ -5510,6 +7159,10 @@ class $$MembersTableOrderingComposer
   ColumnOrderings<DateTime> get deathDate => $composableBuilder(
       column: $table.deathDate, builder: (column) => ColumnOrderings(column));
 
+  ColumnOrderings<bool> get isInSeparateList => $composableBuilder(
+      column: $table.isInSeparateList,
+      builder: (column) => ColumnOrderings(column));
+
   ColumnOrderings<int> get gender => $composableBuilder(
       column: $table.gender, builder: (column) => ColumnOrderings(column));
 
@@ -5518,6 +7171,9 @@ class $$MembersTableOrderingComposer
 
   ColumnOrderings<bool> get isActive => $composableBuilder(
       column: $table.isActive, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<bool> get isDeleted => $composableBuilder(
+      column: $table.isDeleted, builder: (column) => ColumnOrderings(column));
 
   ColumnOrderings<DateTime> get createdAt => $composableBuilder(
       column: $table.createdAt, builder: (column) => ColumnOrderings(column));
@@ -5587,6 +7243,9 @@ class $$MembersTableAnnotationComposer
   GeneratedColumn<DateTime> get deathDate =>
       $composableBuilder(column: $table.deathDate, builder: (column) => column);
 
+  GeneratedColumn<bool> get isInSeparateList => $composableBuilder(
+      column: $table.isInSeparateList, builder: (column) => column);
+
   GeneratedColumnWithTypeConverter<Gender?, int> get gender =>
       $composableBuilder(column: $table.gender, builder: (column) => column);
 
@@ -5595,6 +7254,9 @@ class $$MembersTableAnnotationComposer
 
   GeneratedColumn<bool> get isActive =>
       $composableBuilder(column: $table.isActive, builder: (column) => column);
+
+  GeneratedColumn<bool> get isDeleted =>
+      $composableBuilder(column: $table.isDeleted, builder: (column) => column);
 
   GeneratedColumn<DateTime> get createdAt =>
       $composableBuilder(column: $table.createdAt, builder: (column) => column);
@@ -5754,9 +7416,11 @@ class $$MembersTableTableManager extends RootTableManager<
             Value<String?> notes = const Value.absent(),
             Value<String?> favoriteHymn = const Value.absent(),
             Value<DateTime?> deathDate = const Value.absent(),
+            Value<bool> isInSeparateList = const Value.absent(),
             Value<Gender?> gender = const Value.absent(),
             Value<DateTime?> joinedAt = const Value.absent(),
             Value<bool> isActive = const Value.absent(),
+            Value<bool> isDeleted = const Value.absent(),
             Value<DateTime> createdAt = const Value.absent(),
             Value<DateTime> updatedAt = const Value.absent(),
           }) =>
@@ -5778,9 +7442,11 @@ class $$MembersTableTableManager extends RootTableManager<
             notes: notes,
             favoriteHymn: favoriteHymn,
             deathDate: deathDate,
+            isInSeparateList: isInSeparateList,
             gender: gender,
             joinedAt: joinedAt,
             isActive: isActive,
+            isDeleted: isDeleted,
             createdAt: createdAt,
             updatedAt: updatedAt,
           ),
@@ -5802,9 +7468,11 @@ class $$MembersTableTableManager extends RootTableManager<
             Value<String?> notes = const Value.absent(),
             Value<String?> favoriteHymn = const Value.absent(),
             Value<DateTime?> deathDate = const Value.absent(),
+            Value<bool> isInSeparateList = const Value.absent(),
             Value<Gender?> gender = const Value.absent(),
             Value<DateTime?> joinedAt = const Value.absent(),
             Value<bool> isActive = const Value.absent(),
+            Value<bool> isDeleted = const Value.absent(),
             required DateTime createdAt,
             required DateTime updatedAt,
           }) =>
@@ -5826,9 +7494,11 @@ class $$MembersTableTableManager extends RootTableManager<
             notes: notes,
             favoriteHymn: favoriteHymn,
             deathDate: deathDate,
+            isInSeparateList: isInSeparateList,
             gender: gender,
             joinedAt: joinedAt,
             isActive: isActive,
+            isDeleted: isDeleted,
             createdAt: createdAt,
             updatedAt: updatedAt,
           ),
@@ -5952,6 +7622,7 @@ typedef $$MeetingTypesTableCreateCompanionBuilder = MeetingTypesCompanion
   Value<int?> dayOfWeek,
   Value<int> displayOrder,
   Value<bool> isActive,
+  Value<bool> isDeleted,
   required DateTime createdAt,
   required DateTime updatedAt,
 });
@@ -5964,6 +7635,7 @@ typedef $$MeetingTypesTableUpdateCompanionBuilder = MeetingTypesCompanion
   Value<int?> dayOfWeek,
   Value<int> displayOrder,
   Value<bool> isActive,
+  Value<bool> isDeleted,
   Value<DateTime> createdAt,
   Value<DateTime> updatedAt,
 });
@@ -6036,6 +7708,9 @@ class $$MeetingTypesTableFilterComposer
 
   ColumnFilters<bool> get isActive => $composableBuilder(
       column: $table.isActive, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<bool> get isDeleted => $composableBuilder(
+      column: $table.isDeleted, builder: (column) => ColumnFilters(column));
 
   ColumnFilters<DateTime> get createdAt => $composableBuilder(
       column: $table.createdAt, builder: (column) => ColumnFilters(column));
@@ -6117,6 +7792,9 @@ class $$MeetingTypesTableOrderingComposer
   ColumnOrderings<bool> get isActive => $composableBuilder(
       column: $table.isActive, builder: (column) => ColumnOrderings(column));
 
+  ColumnOrderings<bool> get isDeleted => $composableBuilder(
+      column: $table.isDeleted, builder: (column) => ColumnOrderings(column));
+
   ColumnOrderings<DateTime> get createdAt => $composableBuilder(
       column: $table.createdAt, builder: (column) => ColumnOrderings(column));
 
@@ -6153,6 +7831,9 @@ class $$MeetingTypesTableAnnotationComposer
 
   GeneratedColumn<bool> get isActive =>
       $composableBuilder(column: $table.isActive, builder: (column) => column);
+
+  GeneratedColumn<bool> get isDeleted =>
+      $composableBuilder(column: $table.isDeleted, builder: (column) => column);
 
   GeneratedColumn<DateTime> get createdAt =>
       $composableBuilder(column: $table.createdAt, builder: (column) => column);
@@ -6235,6 +7916,7 @@ class $$MeetingTypesTableTableManager extends RootTableManager<
             Value<int?> dayOfWeek = const Value.absent(),
             Value<int> displayOrder = const Value.absent(),
             Value<bool> isActive = const Value.absent(),
+            Value<bool> isDeleted = const Value.absent(),
             Value<DateTime> createdAt = const Value.absent(),
             Value<DateTime> updatedAt = const Value.absent(),
           }) =>
@@ -6246,6 +7928,7 @@ class $$MeetingTypesTableTableManager extends RootTableManager<
             dayOfWeek: dayOfWeek,
             displayOrder: displayOrder,
             isActive: isActive,
+            isDeleted: isDeleted,
             createdAt: createdAt,
             updatedAt: updatedAt,
           ),
@@ -6257,6 +7940,7 @@ class $$MeetingTypesTableTableManager extends RootTableManager<
             Value<int?> dayOfWeek = const Value.absent(),
             Value<int> displayOrder = const Value.absent(),
             Value<bool> isActive = const Value.absent(),
+            Value<bool> isDeleted = const Value.absent(),
             required DateTime createdAt,
             required DateTime updatedAt,
           }) =>
@@ -6268,6 +7952,7 @@ class $$MeetingTypesTableTableManager extends RootTableManager<
             dayOfWeek: dayOfWeek,
             displayOrder: displayOrder,
             isActive: isActive,
+            isDeleted: isDeleted,
             createdAt: createdAt,
             updatedAt: updatedAt,
           ),
@@ -6343,9 +8028,13 @@ typedef $$AttendanceRecordsTableCreateCompanionBuilder
   Value<String?> specialEventName,
   Value<int?> offeringAmount,
   Value<int> totalCount,
+  Value<bool> isSummaryOnly,
+  Value<int?> manualAdultCount,
+  Value<int?> manualChildCount,
   Value<String?> cloudDocId,
   Value<DateTime?> lastSyncedAt,
   Value<bool> needsSync,
+  Value<bool> isDeleted,
   required DateTime createdAt,
   required DateTime updatedAt,
   Value<String?> updatedBy,
@@ -6360,9 +8049,13 @@ typedef $$AttendanceRecordsTableUpdateCompanionBuilder
   Value<String?> specialEventName,
   Value<int?> offeringAmount,
   Value<int> totalCount,
+  Value<bool> isSummaryOnly,
+  Value<int?> manualAdultCount,
+  Value<int?> manualChildCount,
   Value<String?> cloudDocId,
   Value<DateTime?> lastSyncedAt,
   Value<bool> needsSync,
+  Value<bool> isDeleted,
   Value<DateTime> createdAt,
   Value<DateTime> updatedAt,
   Value<String?> updatedBy,
@@ -6404,6 +8097,23 @@ final class $$AttendanceRecordsTableReferences extends BaseReferences<
     return ProcessedTableManager(
         manager.$state.copyWith(prefetchedData: cache));
   }
+
+  static MultiTypedResultKey<$AttendanceGuestsTable, List<AttendanceGuest>>
+      _attendanceGuestsRefsTable(_$AppDatabase db) =>
+          MultiTypedResultKey.fromTable(db.attendanceGuests,
+              aliasName: $_aliasNameGenerator(
+                  db.attendanceRecords.id, db.attendanceGuests.attendanceId));
+
+  $$AttendanceGuestsTableProcessedTableManager get attendanceGuestsRefs {
+    final manager = $$AttendanceGuestsTableTableManager(
+            $_db, $_db.attendanceGuests)
+        .filter((f) => f.attendanceId.id.sqlEquals($_itemColumn<int>('id')!));
+
+    final cache =
+        $_typedResult.readTableOrNull(_attendanceGuestsRefsTable($_db));
+    return ProcessedTableManager(
+        manager.$state.copyWith(prefetchedData: cache));
+  }
 }
 
 class $$AttendanceRecordsTableFilterComposer
@@ -6438,6 +8148,17 @@ class $$AttendanceRecordsTableFilterComposer
   ColumnFilters<int> get totalCount => $composableBuilder(
       column: $table.totalCount, builder: (column) => ColumnFilters(column));
 
+  ColumnFilters<bool> get isSummaryOnly => $composableBuilder(
+      column: $table.isSummaryOnly, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get manualAdultCount => $composableBuilder(
+      column: $table.manualAdultCount,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get manualChildCount => $composableBuilder(
+      column: $table.manualChildCount,
+      builder: (column) => ColumnFilters(column));
+
   ColumnFilters<String> get cloudDocId => $composableBuilder(
       column: $table.cloudDocId, builder: (column) => ColumnFilters(column));
 
@@ -6446,6 +8167,9 @@ class $$AttendanceRecordsTableFilterComposer
 
   ColumnFilters<bool> get needsSync => $composableBuilder(
       column: $table.needsSync, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<bool> get isDeleted => $composableBuilder(
+      column: $table.isDeleted, builder: (column) => ColumnFilters(column));
 
   ColumnFilters<DateTime> get createdAt => $composableBuilder(
       column: $table.createdAt, builder: (column) => ColumnFilters(column));
@@ -6496,6 +8220,27 @@ class $$AttendanceRecordsTableFilterComposer
             ));
     return f(composer);
   }
+
+  Expression<bool> attendanceGuestsRefs(
+      Expression<bool> Function($$AttendanceGuestsTableFilterComposer f) f) {
+    final $$AttendanceGuestsTableFilterComposer composer = $composerBuilder(
+        composer: this,
+        getCurrentColumn: (t) => t.id,
+        referencedTable: $db.attendanceGuests,
+        getReferencedColumn: (t) => t.attendanceId,
+        builder: (joinBuilder,
+                {$addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer}) =>
+            $$AttendanceGuestsTableFilterComposer(
+              $db: $db,
+              $table: $db.attendanceGuests,
+              $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+              joinBuilder: joinBuilder,
+              $removeJoinBuilderFromRootComposer:
+                  $removeJoinBuilderFromRootComposer,
+            ));
+    return f(composer);
+  }
 }
 
 class $$AttendanceRecordsTableOrderingComposer
@@ -6530,6 +8275,18 @@ class $$AttendanceRecordsTableOrderingComposer
   ColumnOrderings<int> get totalCount => $composableBuilder(
       column: $table.totalCount, builder: (column) => ColumnOrderings(column));
 
+  ColumnOrderings<bool> get isSummaryOnly => $composableBuilder(
+      column: $table.isSummaryOnly,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get manualAdultCount => $composableBuilder(
+      column: $table.manualAdultCount,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get manualChildCount => $composableBuilder(
+      column: $table.manualChildCount,
+      builder: (column) => ColumnOrderings(column));
+
   ColumnOrderings<String> get cloudDocId => $composableBuilder(
       column: $table.cloudDocId, builder: (column) => ColumnOrderings(column));
 
@@ -6539,6 +8296,9 @@ class $$AttendanceRecordsTableOrderingComposer
 
   ColumnOrderings<bool> get needsSync => $composableBuilder(
       column: $table.needsSync, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<bool> get isDeleted => $composableBuilder(
+      column: $table.isDeleted, builder: (column) => ColumnOrderings(column));
 
   ColumnOrderings<DateTime> get createdAt => $composableBuilder(
       column: $table.createdAt, builder: (column) => ColumnOrderings(column));
@@ -6600,6 +8360,15 @@ class $$AttendanceRecordsTableAnnotationComposer
   GeneratedColumn<int> get totalCount => $composableBuilder(
       column: $table.totalCount, builder: (column) => column);
 
+  GeneratedColumn<bool> get isSummaryOnly => $composableBuilder(
+      column: $table.isSummaryOnly, builder: (column) => column);
+
+  GeneratedColumn<int> get manualAdultCount => $composableBuilder(
+      column: $table.manualAdultCount, builder: (column) => column);
+
+  GeneratedColumn<int> get manualChildCount => $composableBuilder(
+      column: $table.manualChildCount, builder: (column) => column);
+
   GeneratedColumn<String> get cloudDocId => $composableBuilder(
       column: $table.cloudDocId, builder: (column) => column);
 
@@ -6608,6 +8377,9 @@ class $$AttendanceRecordsTableAnnotationComposer
 
   GeneratedColumn<bool> get needsSync =>
       $composableBuilder(column: $table.needsSync, builder: (column) => column);
+
+  GeneratedColumn<bool> get isDeleted =>
+      $composableBuilder(column: $table.isDeleted, builder: (column) => column);
 
   GeneratedColumn<DateTime> get createdAt =>
       $composableBuilder(column: $table.createdAt, builder: (column) => column);
@@ -6659,6 +8431,27 @@ class $$AttendanceRecordsTableAnnotationComposer
                 ));
     return f(composer);
   }
+
+  Expression<T> attendanceGuestsRefs<T extends Object>(
+      Expression<T> Function($$AttendanceGuestsTableAnnotationComposer a) f) {
+    final $$AttendanceGuestsTableAnnotationComposer composer = $composerBuilder(
+        composer: this,
+        getCurrentColumn: (t) => t.id,
+        referencedTable: $db.attendanceGuests,
+        getReferencedColumn: (t) => t.attendanceId,
+        builder: (joinBuilder,
+                {$addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer}) =>
+            $$AttendanceGuestsTableAnnotationComposer(
+              $db: $db,
+              $table: $db.attendanceGuests,
+              $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+              joinBuilder: joinBuilder,
+              $removeJoinBuilderFromRootComposer:
+                  $removeJoinBuilderFromRootComposer,
+            ));
+    return f(composer);
+  }
 }
 
 class $$AttendanceRecordsTableTableManager extends RootTableManager<
@@ -6672,7 +8465,10 @@ class $$AttendanceRecordsTableTableManager extends RootTableManager<
     $$AttendanceRecordsTableUpdateCompanionBuilder,
     (AttendanceRecord, $$AttendanceRecordsTableReferences),
     AttendanceRecord,
-    PrefetchHooks Function({bool meetingTypeId, bool attendanceMembersRefs})> {
+    PrefetchHooks Function(
+        {bool meetingTypeId,
+        bool attendanceMembersRefs,
+        bool attendanceGuestsRefs})> {
   $$AttendanceRecordsTableTableManager(
       _$AppDatabase db, $AttendanceRecordsTable table)
       : super(TableManagerState(
@@ -6694,9 +8490,13 @@ class $$AttendanceRecordsTableTableManager extends RootTableManager<
             Value<String?> specialEventName = const Value.absent(),
             Value<int?> offeringAmount = const Value.absent(),
             Value<int> totalCount = const Value.absent(),
+            Value<bool> isSummaryOnly = const Value.absent(),
+            Value<int?> manualAdultCount = const Value.absent(),
+            Value<int?> manualChildCount = const Value.absent(),
             Value<String?> cloudDocId = const Value.absent(),
             Value<DateTime?> lastSyncedAt = const Value.absent(),
             Value<bool> needsSync = const Value.absent(),
+            Value<bool> isDeleted = const Value.absent(),
             Value<DateTime> createdAt = const Value.absent(),
             Value<DateTime> updatedAt = const Value.absent(),
             Value<String?> updatedBy = const Value.absent(),
@@ -6710,9 +8510,13 @@ class $$AttendanceRecordsTableTableManager extends RootTableManager<
             specialEventName: specialEventName,
             offeringAmount: offeringAmount,
             totalCount: totalCount,
+            isSummaryOnly: isSummaryOnly,
+            manualAdultCount: manualAdultCount,
+            manualChildCount: manualChildCount,
             cloudDocId: cloudDocId,
             lastSyncedAt: lastSyncedAt,
             needsSync: needsSync,
+            isDeleted: isDeleted,
             createdAt: createdAt,
             updatedAt: updatedAt,
             updatedBy: updatedBy,
@@ -6726,9 +8530,13 @@ class $$AttendanceRecordsTableTableManager extends RootTableManager<
             Value<String?> specialEventName = const Value.absent(),
             Value<int?> offeringAmount = const Value.absent(),
             Value<int> totalCount = const Value.absent(),
+            Value<bool> isSummaryOnly = const Value.absent(),
+            Value<int?> manualAdultCount = const Value.absent(),
+            Value<int?> manualChildCount = const Value.absent(),
             Value<String?> cloudDocId = const Value.absent(),
             Value<DateTime?> lastSyncedAt = const Value.absent(),
             Value<bool> needsSync = const Value.absent(),
+            Value<bool> isDeleted = const Value.absent(),
             required DateTime createdAt,
             required DateTime updatedAt,
             Value<String?> updatedBy = const Value.absent(),
@@ -6742,9 +8550,13 @@ class $$AttendanceRecordsTableTableManager extends RootTableManager<
             specialEventName: specialEventName,
             offeringAmount: offeringAmount,
             totalCount: totalCount,
+            isSummaryOnly: isSummaryOnly,
+            manualAdultCount: manualAdultCount,
+            manualChildCount: manualChildCount,
             cloudDocId: cloudDocId,
             lastSyncedAt: lastSyncedAt,
             needsSync: needsSync,
+            isDeleted: isDeleted,
             createdAt: createdAt,
             updatedAt: updatedAt,
             updatedBy: updatedBy,
@@ -6756,11 +8568,14 @@ class $$AttendanceRecordsTableTableManager extends RootTableManager<
                   ))
               .toList(),
           prefetchHooksCallback: (
-              {meetingTypeId = false, attendanceMembersRefs = false}) {
+              {meetingTypeId = false,
+              attendanceMembersRefs = false,
+              attendanceGuestsRefs = false}) {
             return PrefetchHooks(
               db: db,
               explicitlyWatchedTables: [
-                if (attendanceMembersRefs) db.attendanceMembers
+                if (attendanceMembersRefs) db.attendanceMembers,
+                if (attendanceGuestsRefs) db.attendanceGuests
               ],
               addJoins: <
                   T extends TableManagerState<
@@ -6803,6 +8618,19 @@ class $$AttendanceRecordsTableTableManager extends RootTableManager<
                         referencedItemsForCurrentItem:
                             (item, referencedItems) => referencedItems
                                 .where((e) => e.attendanceId == item.id),
+                        typedResults: items),
+                  if (attendanceGuestsRefs)
+                    await $_getPrefetchedData<AttendanceRecord,
+                            $AttendanceRecordsTable, AttendanceGuest>(
+                        currentTable: table,
+                        referencedTable: $$AttendanceRecordsTableReferences
+                            ._attendanceGuestsRefsTable(db),
+                        managerFromTypedResult: (p0) =>
+                            $$AttendanceRecordsTableReferences(db, table, p0)
+                                .attendanceGuestsRefs,
+                        referencedItemsForCurrentItem:
+                            (item, referencedItems) => referencedItems
+                                .where((e) => e.attendanceId == item.id),
                         typedResults: items)
                 ];
               },
@@ -6822,7 +8650,10 @@ typedef $$AttendanceRecordsTableProcessedTableManager = ProcessedTableManager<
     $$AttendanceRecordsTableUpdateCompanionBuilder,
     (AttendanceRecord, $$AttendanceRecordsTableReferences),
     AttendanceRecord,
-    PrefetchHooks Function({bool meetingTypeId, bool attendanceMembersRefs})>;
+    PrefetchHooks Function(
+        {bool meetingTypeId,
+        bool attendanceMembersRefs,
+        bool attendanceGuestsRefs})>;
 typedef $$AttendanceMembersTableCreateCompanionBuilder
     = AttendanceMembersCompanion Function({
   required int attendanceId,
@@ -6830,6 +8661,8 @@ typedef $$AttendanceMembersTableCreateCompanionBuilder
   required DateTime checkedAt,
   Value<AttendanceMethod?> method,
   Value<String?> memo,
+  Value<bool> isDeleted,
+  Value<DateTime?> updatedAt,
   Value<int> rowid,
 });
 typedef $$AttendanceMembersTableUpdateCompanionBuilder
@@ -6839,6 +8672,8 @@ typedef $$AttendanceMembersTableUpdateCompanionBuilder
   Value<DateTime> checkedAt,
   Value<AttendanceMethod?> method,
   Value<String?> memo,
+  Value<bool> isDeleted,
+  Value<DateTime?> updatedAt,
   Value<int> rowid,
 });
 
@@ -6899,6 +8734,12 @@ class $$AttendanceMembersTableFilterComposer
   ColumnFilters<String> get memo => $composableBuilder(
       column: $table.memo, builder: (column) => ColumnFilters(column));
 
+  ColumnFilters<bool> get isDeleted => $composableBuilder(
+      column: $table.isDeleted, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+      column: $table.updatedAt, builder: (column) => ColumnFilters(column));
+
   $$AttendanceRecordsTableFilterComposer get attendanceId {
     final $$AttendanceRecordsTableFilterComposer composer = $composerBuilder(
         composer: this,
@@ -6958,6 +8799,12 @@ class $$AttendanceMembersTableOrderingComposer
   ColumnOrderings<String> get memo => $composableBuilder(
       column: $table.memo, builder: (column) => ColumnOrderings(column));
 
+  ColumnOrderings<bool> get isDeleted => $composableBuilder(
+      column: $table.isDeleted, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+      column: $table.updatedAt, builder: (column) => ColumnOrderings(column));
+
   $$AttendanceRecordsTableOrderingComposer get attendanceId {
     final $$AttendanceRecordsTableOrderingComposer composer = $composerBuilder(
         composer: this,
@@ -7016,6 +8863,12 @@ class $$AttendanceMembersTableAnnotationComposer
 
   GeneratedColumn<String> get memo =>
       $composableBuilder(column: $table.memo, builder: (column) => column);
+
+  GeneratedColumn<bool> get isDeleted =>
+      $composableBuilder(column: $table.isDeleted, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
 
   $$AttendanceRecordsTableAnnotationComposer get attendanceId {
     final $$AttendanceRecordsTableAnnotationComposer composer =
@@ -7089,6 +8942,8 @@ class $$AttendanceMembersTableTableManager extends RootTableManager<
             Value<DateTime> checkedAt = const Value.absent(),
             Value<AttendanceMethod?> method = const Value.absent(),
             Value<String?> memo = const Value.absent(),
+            Value<bool> isDeleted = const Value.absent(),
+            Value<DateTime?> updatedAt = const Value.absent(),
             Value<int> rowid = const Value.absent(),
           }) =>
               AttendanceMembersCompanion(
@@ -7097,6 +8952,8 @@ class $$AttendanceMembersTableTableManager extends RootTableManager<
             checkedAt: checkedAt,
             method: method,
             memo: memo,
+            isDeleted: isDeleted,
+            updatedAt: updatedAt,
             rowid: rowid,
           ),
           createCompanionCallback: ({
@@ -7105,6 +8962,8 @@ class $$AttendanceMembersTableTableManager extends RootTableManager<
             required DateTime checkedAt,
             Value<AttendanceMethod?> method = const Value.absent(),
             Value<String?> memo = const Value.absent(),
+            Value<bool> isDeleted = const Value.absent(),
+            Value<DateTime?> updatedAt = const Value.absent(),
             Value<int> rowid = const Value.absent(),
           }) =>
               AttendanceMembersCompanion.insert(
@@ -7113,6 +8972,8 @@ class $$AttendanceMembersTableTableManager extends RootTableManager<
             checkedAt: checkedAt,
             method: method,
             memo: memo,
+            isDeleted: isDeleted,
+            updatedAt: updatedAt,
             rowid: rowid,
           ),
           withReferenceMapper: (p0) => p0
@@ -7188,6 +9049,8 @@ typedef $$MeetingRegularsTableCreateCompanionBuilder = MeetingRegularsCompanion
   required int meetingTypeId,
   required int memberId,
   required DateTime createdAt,
+  Value<bool> isDeleted,
+  Value<DateTime?> updatedAt,
   Value<int> rowid,
 });
 typedef $$MeetingRegularsTableUpdateCompanionBuilder = MeetingRegularsCompanion
@@ -7195,6 +9058,8 @@ typedef $$MeetingRegularsTableUpdateCompanionBuilder = MeetingRegularsCompanion
   Value<int> meetingTypeId,
   Value<int> memberId,
   Value<DateTime> createdAt,
+  Value<bool> isDeleted,
+  Value<DateTime?> updatedAt,
   Value<int> rowid,
 });
 
@@ -7245,6 +9110,12 @@ class $$MeetingRegularsTableFilterComposer
   });
   ColumnFilters<DateTime> get createdAt => $composableBuilder(
       column: $table.createdAt, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<bool> get isDeleted => $composableBuilder(
+      column: $table.isDeleted, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+      column: $table.updatedAt, builder: (column) => ColumnFilters(column));
 
   $$MeetingTypesTableFilterComposer get meetingTypeId {
     final $$MeetingTypesTableFilterComposer composer = $composerBuilder(
@@ -7299,6 +9170,12 @@ class $$MeetingRegularsTableOrderingComposer
   ColumnOrderings<DateTime> get createdAt => $composableBuilder(
       column: $table.createdAt, builder: (column) => ColumnOrderings(column));
 
+  ColumnOrderings<bool> get isDeleted => $composableBuilder(
+      column: $table.isDeleted, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+      column: $table.updatedAt, builder: (column) => ColumnOrderings(column));
+
   $$MeetingTypesTableOrderingComposer get meetingTypeId {
     final $$MeetingTypesTableOrderingComposer composer = $composerBuilder(
         composer: this,
@@ -7351,6 +9228,12 @@ class $$MeetingRegularsTableAnnotationComposer
   });
   GeneratedColumn<DateTime> get createdAt =>
       $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<bool> get isDeleted =>
+      $composableBuilder(column: $table.isDeleted, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
 
   $$MeetingTypesTableAnnotationComposer get meetingTypeId {
     final $$MeetingTypesTableAnnotationComposer composer = $composerBuilder(
@@ -7420,24 +9303,32 @@ class $$MeetingRegularsTableTableManager extends RootTableManager<
             Value<int> meetingTypeId = const Value.absent(),
             Value<int> memberId = const Value.absent(),
             Value<DateTime> createdAt = const Value.absent(),
+            Value<bool> isDeleted = const Value.absent(),
+            Value<DateTime?> updatedAt = const Value.absent(),
             Value<int> rowid = const Value.absent(),
           }) =>
               MeetingRegularsCompanion(
             meetingTypeId: meetingTypeId,
             memberId: memberId,
             createdAt: createdAt,
+            isDeleted: isDeleted,
+            updatedAt: updatedAt,
             rowid: rowid,
           ),
           createCompanionCallback: ({
             required int meetingTypeId,
             required int memberId,
             required DateTime createdAt,
+            Value<bool> isDeleted = const Value.absent(),
+            Value<DateTime?> updatedAt = const Value.absent(),
             Value<int> rowid = const Value.absent(),
           }) =>
               MeetingRegularsCompanion.insert(
             meetingTypeId: meetingTypeId,
             memberId: memberId,
             createdAt: createdAt,
+            isDeleted: isDeleted,
+            updatedAt: updatedAt,
             rowid: rowid,
           ),
           withReferenceMapper: (p0) => p0
@@ -7515,6 +9406,7 @@ typedef $$MemberMilestonesTableCreateCompanionBuilder
   required String title,
   Value<String?> description,
   required DateTime createdAt,
+  Value<bool> isDeleted,
   required DateTime updatedAt,
 });
 typedef $$MemberMilestonesTableUpdateCompanionBuilder
@@ -7525,6 +9417,7 @@ typedef $$MemberMilestonesTableUpdateCompanionBuilder
   Value<String> title,
   Value<String?> description,
   Value<DateTime> createdAt,
+  Value<bool> isDeleted,
   Value<DateTime> updatedAt,
 });
 
@@ -7572,6 +9465,9 @@ class $$MemberMilestonesTableFilterComposer
 
   ColumnFilters<DateTime> get createdAt => $composableBuilder(
       column: $table.createdAt, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<bool> get isDeleted => $composableBuilder(
+      column: $table.isDeleted, builder: (column) => ColumnFilters(column));
 
   ColumnFilters<DateTime> get updatedAt => $composableBuilder(
       column: $table.updatedAt, builder: (column) => ColumnFilters(column));
@@ -7621,6 +9517,9 @@ class $$MemberMilestonesTableOrderingComposer
   ColumnOrderings<DateTime> get createdAt => $composableBuilder(
       column: $table.createdAt, builder: (column) => ColumnOrderings(column));
 
+  ColumnOrderings<bool> get isDeleted => $composableBuilder(
+      column: $table.isDeleted, builder: (column) => ColumnOrderings(column));
+
   ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
       column: $table.updatedAt, builder: (column) => ColumnOrderings(column));
 
@@ -7668,6 +9567,9 @@ class $$MemberMilestonesTableAnnotationComposer
 
   GeneratedColumn<DateTime> get createdAt =>
       $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<bool> get isDeleted =>
+      $composableBuilder(column: $table.isDeleted, builder: (column) => column);
 
   GeneratedColumn<DateTime> get updatedAt =>
       $composableBuilder(column: $table.updatedAt, builder: (column) => column);
@@ -7723,6 +9625,7 @@ class $$MemberMilestonesTableTableManager extends RootTableManager<
             Value<String> title = const Value.absent(),
             Value<String?> description = const Value.absent(),
             Value<DateTime> createdAt = const Value.absent(),
+            Value<bool> isDeleted = const Value.absent(),
             Value<DateTime> updatedAt = const Value.absent(),
           }) =>
               MemberMilestonesCompanion(
@@ -7732,6 +9635,7 @@ class $$MemberMilestonesTableTableManager extends RootTableManager<
             title: title,
             description: description,
             createdAt: createdAt,
+            isDeleted: isDeleted,
             updatedAt: updatedAt,
           ),
           createCompanionCallback: ({
@@ -7741,6 +9645,7 @@ class $$MemberMilestonesTableTableManager extends RootTableManager<
             required String title,
             Value<String?> description = const Value.absent(),
             required DateTime createdAt,
+            Value<bool> isDeleted = const Value.absent(),
             required DateTime updatedAt,
           }) =>
               MemberMilestonesCompanion.insert(
@@ -7750,6 +9655,7 @@ class $$MemberMilestonesTableTableManager extends RootTableManager<
             title: title,
             description: description,
             createdAt: createdAt,
+            isDeleted: isDeleted,
             updatedAt: updatedAt,
           ),
           withReferenceMapper: (p0) => p0
@@ -7816,6 +9722,7 @@ typedef $$MinistryRolesTableCreateCompanionBuilder = MinistryRolesCompanion
   required DateTime startDate,
   Value<DateTime?> endDate,
   required DateTime createdAt,
+  Value<bool> isDeleted,
   required DateTime updatedAt,
 });
 typedef $$MinistryRolesTableUpdateCompanionBuilder = MinistryRolesCompanion
@@ -7826,6 +9733,7 @@ typedef $$MinistryRolesTableUpdateCompanionBuilder = MinistryRolesCompanion
   Value<DateTime> startDate,
   Value<DateTime?> endDate,
   Value<DateTime> createdAt,
+  Value<bool> isDeleted,
   Value<DateTime> updatedAt,
 });
 
@@ -7873,6 +9781,9 @@ class $$MinistryRolesTableFilterComposer
 
   ColumnFilters<DateTime> get createdAt => $composableBuilder(
       column: $table.createdAt, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<bool> get isDeleted => $composableBuilder(
+      column: $table.isDeleted, builder: (column) => ColumnFilters(column));
 
   ColumnFilters<DateTime> get updatedAt => $composableBuilder(
       column: $table.updatedAt, builder: (column) => ColumnFilters(column));
@@ -7922,6 +9833,9 @@ class $$MinistryRolesTableOrderingComposer
   ColumnOrderings<DateTime> get createdAt => $composableBuilder(
       column: $table.createdAt, builder: (column) => ColumnOrderings(column));
 
+  ColumnOrderings<bool> get isDeleted => $composableBuilder(
+      column: $table.isDeleted, builder: (column) => ColumnOrderings(column));
+
   ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
       column: $table.updatedAt, builder: (column) => ColumnOrderings(column));
 
@@ -7969,6 +9883,9 @@ class $$MinistryRolesTableAnnotationComposer
 
   GeneratedColumn<DateTime> get createdAt =>
       $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<bool> get isDeleted =>
+      $composableBuilder(column: $table.isDeleted, builder: (column) => column);
 
   GeneratedColumn<DateTime> get updatedAt =>
       $composableBuilder(column: $table.updatedAt, builder: (column) => column);
@@ -8023,6 +9940,7 @@ class $$MinistryRolesTableTableManager extends RootTableManager<
             Value<DateTime> startDate = const Value.absent(),
             Value<DateTime?> endDate = const Value.absent(),
             Value<DateTime> createdAt = const Value.absent(),
+            Value<bool> isDeleted = const Value.absent(),
             Value<DateTime> updatedAt = const Value.absent(),
           }) =>
               MinistryRolesCompanion(
@@ -8032,6 +9950,7 @@ class $$MinistryRolesTableTableManager extends RootTableManager<
             startDate: startDate,
             endDate: endDate,
             createdAt: createdAt,
+            isDeleted: isDeleted,
             updatedAt: updatedAt,
           ),
           createCompanionCallback: ({
@@ -8041,6 +9960,7 @@ class $$MinistryRolesTableTableManager extends RootTableManager<
             required DateTime startDate,
             Value<DateTime?> endDate = const Value.absent(),
             required DateTime createdAt,
+            Value<bool> isDeleted = const Value.absent(),
             required DateTime updatedAt,
           }) =>
               MinistryRolesCompanion.insert(
@@ -8050,6 +9970,7 @@ class $$MinistryRolesTableTableManager extends RootTableManager<
             startDate: startDate,
             endDate: endDate,
             createdAt: createdAt,
+            isDeleted: isDeleted,
             updatedAt: updatedAt,
           ),
           withReferenceMapper: (p0) => p0
@@ -8115,6 +10036,7 @@ typedef $$FamilyRelationshipsTableCreateCompanionBuilder
   required int toMemberId,
   required String relationship,
   required DateTime createdAt,
+  Value<bool> isDeleted,
   required DateTime updatedAt,
 });
 typedef $$FamilyRelationshipsTableUpdateCompanionBuilder
@@ -8124,6 +10046,7 @@ typedef $$FamilyRelationshipsTableUpdateCompanionBuilder
   Value<int> toMemberId,
   Value<String> relationship,
   Value<DateTime> createdAt,
+  Value<bool> isDeleted,
   Value<DateTime> updatedAt,
 });
 
@@ -8180,6 +10103,9 @@ class $$FamilyRelationshipsTableFilterComposer
 
   ColumnFilters<DateTime> get createdAt => $composableBuilder(
       column: $table.createdAt, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<bool> get isDeleted => $composableBuilder(
+      column: $table.isDeleted, builder: (column) => ColumnFilters(column));
 
   ColumnFilters<DateTime> get updatedAt => $composableBuilder(
       column: $table.updatedAt, builder: (column) => ColumnFilters(column));
@@ -8244,6 +10170,9 @@ class $$FamilyRelationshipsTableOrderingComposer
   ColumnOrderings<DateTime> get createdAt => $composableBuilder(
       column: $table.createdAt, builder: (column) => ColumnOrderings(column));
 
+  ColumnOrderings<bool> get isDeleted => $composableBuilder(
+      column: $table.isDeleted, builder: (column) => ColumnOrderings(column));
+
   ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
       column: $table.updatedAt, builder: (column) => ColumnOrderings(column));
 
@@ -8305,6 +10234,9 @@ class $$FamilyRelationshipsTableAnnotationComposer
 
   GeneratedColumn<DateTime> get createdAt =>
       $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<bool> get isDeleted =>
+      $composableBuilder(column: $table.isDeleted, builder: (column) => column);
 
   GeneratedColumn<DateTime> get updatedAt =>
       $composableBuilder(column: $table.updatedAt, builder: (column) => column);
@@ -8381,6 +10313,7 @@ class $$FamilyRelationshipsTableTableManager extends RootTableManager<
             Value<int> toMemberId = const Value.absent(),
             Value<String> relationship = const Value.absent(),
             Value<DateTime> createdAt = const Value.absent(),
+            Value<bool> isDeleted = const Value.absent(),
             Value<DateTime> updatedAt = const Value.absent(),
           }) =>
               FamilyRelationshipsCompanion(
@@ -8389,6 +10322,7 @@ class $$FamilyRelationshipsTableTableManager extends RootTableManager<
             toMemberId: toMemberId,
             relationship: relationship,
             createdAt: createdAt,
+            isDeleted: isDeleted,
             updatedAt: updatedAt,
           ),
           createCompanionCallback: ({
@@ -8397,6 +10331,7 @@ class $$FamilyRelationshipsTableTableManager extends RootTableManager<
             required int toMemberId,
             required String relationship,
             required DateTime createdAt,
+            Value<bool> isDeleted = const Value.absent(),
             required DateTime updatedAt,
           }) =>
               FamilyRelationshipsCompanion.insert(
@@ -8405,6 +10340,7 @@ class $$FamilyRelationshipsTableTableManager extends RootTableManager<
             toMemberId: toMemberId,
             relationship: relationship,
             createdAt: createdAt,
+            isDeleted: isDeleted,
             updatedAt: updatedAt,
           ),
           withReferenceMapper: (p0) => p0
@@ -8482,6 +10418,7 @@ typedef $$PastoralLogsTableCreateCompanionBuilder = PastoralLogsCompanion
   required DateTime recordedAt,
   required String content,
   required DateTime createdAt,
+  Value<bool> isDeleted,
   required DateTime updatedAt,
 });
 typedef $$PastoralLogsTableUpdateCompanionBuilder = PastoralLogsCompanion
@@ -8491,6 +10428,7 @@ typedef $$PastoralLogsTableUpdateCompanionBuilder = PastoralLogsCompanion
   Value<DateTime> recordedAt,
   Value<String> content,
   Value<DateTime> createdAt,
+  Value<bool> isDeleted,
   Value<DateTime> updatedAt,
 });
 
@@ -8534,6 +10472,9 @@ class $$PastoralLogsTableFilterComposer
 
   ColumnFilters<DateTime> get createdAt => $composableBuilder(
       column: $table.createdAt, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<bool> get isDeleted => $composableBuilder(
+      column: $table.isDeleted, builder: (column) => ColumnFilters(column));
 
   ColumnFilters<DateTime> get updatedAt => $composableBuilder(
       column: $table.updatedAt, builder: (column) => ColumnFilters(column));
@@ -8580,6 +10521,9 @@ class $$PastoralLogsTableOrderingComposer
   ColumnOrderings<DateTime> get createdAt => $composableBuilder(
       column: $table.createdAt, builder: (column) => ColumnOrderings(column));
 
+  ColumnOrderings<bool> get isDeleted => $composableBuilder(
+      column: $table.isDeleted, builder: (column) => ColumnOrderings(column));
+
   ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
       column: $table.updatedAt, builder: (column) => ColumnOrderings(column));
 
@@ -8624,6 +10568,9 @@ class $$PastoralLogsTableAnnotationComposer
 
   GeneratedColumn<DateTime> get createdAt =>
       $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<bool> get isDeleted =>
+      $composableBuilder(column: $table.isDeleted, builder: (column) => column);
 
   GeneratedColumn<DateTime> get updatedAt =>
       $composableBuilder(column: $table.updatedAt, builder: (column) => column);
@@ -8677,6 +10624,7 @@ class $$PastoralLogsTableTableManager extends RootTableManager<
             Value<DateTime> recordedAt = const Value.absent(),
             Value<String> content = const Value.absent(),
             Value<DateTime> createdAt = const Value.absent(),
+            Value<bool> isDeleted = const Value.absent(),
             Value<DateTime> updatedAt = const Value.absent(),
           }) =>
               PastoralLogsCompanion(
@@ -8685,6 +10633,7 @@ class $$PastoralLogsTableTableManager extends RootTableManager<
             recordedAt: recordedAt,
             content: content,
             createdAt: createdAt,
+            isDeleted: isDeleted,
             updatedAt: updatedAt,
           ),
           createCompanionCallback: ({
@@ -8693,6 +10642,7 @@ class $$PastoralLogsTableTableManager extends RootTableManager<
             required DateTime recordedAt,
             required String content,
             required DateTime createdAt,
+            Value<bool> isDeleted = const Value.absent(),
             required DateTime updatedAt,
           }) =>
               PastoralLogsCompanion.insert(
@@ -8701,6 +10651,7 @@ class $$PastoralLogsTableTableManager extends RootTableManager<
             recordedAt: recordedAt,
             content: content,
             createdAt: createdAt,
+            isDeleted: isDeleted,
             updatedAt: updatedAt,
           ),
           withReferenceMapper: (p0) => p0
@@ -8767,6 +10718,7 @@ typedef $$CustomCategoriesTableCreateCompanionBuilder
   Value<int> displayOrder,
   Value<bool> isActive,
   required DateTime createdAt,
+  Value<bool> isDeleted,
   required DateTime updatedAt,
 });
 typedef $$CustomCategoriesTableUpdateCompanionBuilder
@@ -8777,6 +10729,7 @@ typedef $$CustomCategoriesTableUpdateCompanionBuilder
   Value<int> displayOrder,
   Value<bool> isActive,
   Value<DateTime> createdAt,
+  Value<bool> isDeleted,
   Value<DateTime> updatedAt,
 });
 
@@ -8806,6 +10759,9 @@ class $$CustomCategoriesTableFilterComposer
 
   ColumnFilters<DateTime> get createdAt => $composableBuilder(
       column: $table.createdAt, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<bool> get isDeleted => $composableBuilder(
+      column: $table.isDeleted, builder: (column) => ColumnFilters(column));
 
   ColumnFilters<DateTime> get updatedAt => $composableBuilder(
       column: $table.updatedAt, builder: (column) => ColumnFilters(column));
@@ -8839,6 +10795,9 @@ class $$CustomCategoriesTableOrderingComposer
   ColumnOrderings<DateTime> get createdAt => $composableBuilder(
       column: $table.createdAt, builder: (column) => ColumnOrderings(column));
 
+  ColumnOrderings<bool> get isDeleted => $composableBuilder(
+      column: $table.isDeleted, builder: (column) => ColumnOrderings(column));
+
   ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
       column: $table.updatedAt, builder: (column) => ColumnOrderings(column));
 }
@@ -8869,6 +10828,9 @@ class $$CustomCategoriesTableAnnotationComposer
 
   GeneratedColumn<DateTime> get createdAt =>
       $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<bool> get isDeleted =>
+      $composableBuilder(column: $table.isDeleted, builder: (column) => column);
 
   GeneratedColumn<DateTime> get updatedAt =>
       $composableBuilder(column: $table.updatedAt, builder: (column) => column);
@@ -8907,6 +10869,7 @@ class $$CustomCategoriesTableTableManager extends RootTableManager<
             Value<int> displayOrder = const Value.absent(),
             Value<bool> isActive = const Value.absent(),
             Value<DateTime> createdAt = const Value.absent(),
+            Value<bool> isDeleted = const Value.absent(),
             Value<DateTime> updatedAt = const Value.absent(),
           }) =>
               CustomCategoriesCompanion(
@@ -8916,6 +10879,7 @@ class $$CustomCategoriesTableTableManager extends RootTableManager<
             displayOrder: displayOrder,
             isActive: isActive,
             createdAt: createdAt,
+            isDeleted: isDeleted,
             updatedAt: updatedAt,
           ),
           createCompanionCallback: ({
@@ -8925,6 +10889,7 @@ class $$CustomCategoriesTableTableManager extends RootTableManager<
             Value<int> displayOrder = const Value.absent(),
             Value<bool> isActive = const Value.absent(),
             required DateTime createdAt,
+            Value<bool> isDeleted = const Value.absent(),
             required DateTime updatedAt,
           }) =>
               CustomCategoriesCompanion.insert(
@@ -8934,6 +10899,7 @@ class $$CustomCategoriesTableTableManager extends RootTableManager<
             displayOrder: displayOrder,
             isActive: isActive,
             createdAt: createdAt,
+            isDeleted: isDeleted,
             updatedAt: updatedAt,
           ),
           withReferenceMapper: (p0) => p0
@@ -8966,6 +10932,7 @@ typedef $$CustomMinistryGroupsTableCreateCompanionBuilder
   Value<int> displayOrder,
   Value<bool> isActive,
   required DateTime createdAt,
+  Value<bool> isDeleted,
   required DateTime updatedAt,
 });
 typedef $$CustomMinistryGroupsTableUpdateCompanionBuilder
@@ -8976,6 +10943,7 @@ typedef $$CustomMinistryGroupsTableUpdateCompanionBuilder
   Value<int> displayOrder,
   Value<bool> isActive,
   Value<DateTime> createdAt,
+  Value<bool> isDeleted,
   Value<DateTime> updatedAt,
 });
 
@@ -9005,6 +10973,9 @@ class $$CustomMinistryGroupsTableFilterComposer
 
   ColumnFilters<DateTime> get createdAt => $composableBuilder(
       column: $table.createdAt, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<bool> get isDeleted => $composableBuilder(
+      column: $table.isDeleted, builder: (column) => ColumnFilters(column));
 
   ColumnFilters<DateTime> get updatedAt => $composableBuilder(
       column: $table.updatedAt, builder: (column) => ColumnFilters(column));
@@ -9038,6 +11009,9 @@ class $$CustomMinistryGroupsTableOrderingComposer
   ColumnOrderings<DateTime> get createdAt => $composableBuilder(
       column: $table.createdAt, builder: (column) => ColumnOrderings(column));
 
+  ColumnOrderings<bool> get isDeleted => $composableBuilder(
+      column: $table.isDeleted, builder: (column) => ColumnOrderings(column));
+
   ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
       column: $table.updatedAt, builder: (column) => ColumnOrderings(column));
 }
@@ -9068,6 +11042,9 @@ class $$CustomMinistryGroupsTableAnnotationComposer
 
   GeneratedColumn<DateTime> get createdAt =>
       $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<bool> get isDeleted =>
+      $composableBuilder(column: $table.isDeleted, builder: (column) => column);
 
   GeneratedColumn<DateTime> get updatedAt =>
       $composableBuilder(column: $table.updatedAt, builder: (column) => column);
@@ -9109,6 +11086,7 @@ class $$CustomMinistryGroupsTableTableManager extends RootTableManager<
             Value<int> displayOrder = const Value.absent(),
             Value<bool> isActive = const Value.absent(),
             Value<DateTime> createdAt = const Value.absent(),
+            Value<bool> isDeleted = const Value.absent(),
             Value<DateTime> updatedAt = const Value.absent(),
           }) =>
               CustomMinistryGroupsCompanion(
@@ -9118,6 +11096,7 @@ class $$CustomMinistryGroupsTableTableManager extends RootTableManager<
             displayOrder: displayOrder,
             isActive: isActive,
             createdAt: createdAt,
+            isDeleted: isDeleted,
             updatedAt: updatedAt,
           ),
           createCompanionCallback: ({
@@ -9127,6 +11106,7 @@ class $$CustomMinistryGroupsTableTableManager extends RootTableManager<
             Value<int> displayOrder = const Value.absent(),
             Value<bool> isActive = const Value.absent(),
             required DateTime createdAt,
+            Value<bool> isDeleted = const Value.absent(),
             required DateTime updatedAt,
           }) =>
               CustomMinistryGroupsCompanion.insert(
@@ -9136,6 +11116,7 @@ class $$CustomMinistryGroupsTableTableManager extends RootTableManager<
             displayOrder: displayOrder,
             isActive: isActive,
             createdAt: createdAt,
+            isDeleted: isDeleted,
             updatedAt: updatedAt,
           ),
           withReferenceMapper: (p0) => p0
@@ -9162,6 +11143,548 @@ typedef $$CustomMinistryGroupsTableProcessedTableManager
         ),
         CustomMinistryGroup,
         PrefetchHooks Function()>;
+typedef $$AttendanceGuestsTableCreateCompanionBuilder
+    = AttendanceGuestsCompanion Function({
+  Value<int> id,
+  required int attendanceId,
+  required String guestName,
+  Value<int> adultMaleCount,
+  Value<int> adultFemaleCount,
+  Value<int> childMaleCount,
+  Value<int> childFemaleCount,
+  required DateTime createdAt,
+  Value<bool> isDeleted,
+  required DateTime updatedAt,
+});
+typedef $$AttendanceGuestsTableUpdateCompanionBuilder
+    = AttendanceGuestsCompanion Function({
+  Value<int> id,
+  Value<int> attendanceId,
+  Value<String> guestName,
+  Value<int> adultMaleCount,
+  Value<int> adultFemaleCount,
+  Value<int> childMaleCount,
+  Value<int> childFemaleCount,
+  Value<DateTime> createdAt,
+  Value<bool> isDeleted,
+  Value<DateTime> updatedAt,
+});
+
+final class $$AttendanceGuestsTableReferences extends BaseReferences<
+    _$AppDatabase, $AttendanceGuestsTable, AttendanceGuest> {
+  $$AttendanceGuestsTableReferences(
+      super.$_db, super.$_table, super.$_typedResult);
+
+  static $AttendanceRecordsTable _attendanceIdTable(_$AppDatabase db) =>
+      db.attendanceRecords.createAlias($_aliasNameGenerator(
+          db.attendanceGuests.attendanceId, db.attendanceRecords.id));
+
+  $$AttendanceRecordsTableProcessedTableManager get attendanceId {
+    final $_column = $_itemColumn<int>('attendance_id')!;
+
+    final manager =
+        $$AttendanceRecordsTableTableManager($_db, $_db.attendanceRecords)
+            .filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_attendanceIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+        manager.$state.copyWith(prefetchedData: [item]));
+  }
+}
+
+class $$AttendanceGuestsTableFilterComposer
+    extends Composer<_$AppDatabase, $AttendanceGuestsTable> {
+  $$AttendanceGuestsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get guestName => $composableBuilder(
+      column: $table.guestName, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get adultMaleCount => $composableBuilder(
+      column: $table.adultMaleCount,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get adultFemaleCount => $composableBuilder(
+      column: $table.adultFemaleCount,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get childMaleCount => $composableBuilder(
+      column: $table.childMaleCount,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get childFemaleCount => $composableBuilder(
+      column: $table.childFemaleCount,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+      column: $table.createdAt, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<bool> get isDeleted => $composableBuilder(
+      column: $table.isDeleted, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+      column: $table.updatedAt, builder: (column) => ColumnFilters(column));
+
+  $$AttendanceRecordsTableFilterComposer get attendanceId {
+    final $$AttendanceRecordsTableFilterComposer composer = $composerBuilder(
+        composer: this,
+        getCurrentColumn: (t) => t.attendanceId,
+        referencedTable: $db.attendanceRecords,
+        getReferencedColumn: (t) => t.id,
+        builder: (joinBuilder,
+                {$addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer}) =>
+            $$AttendanceRecordsTableFilterComposer(
+              $db: $db,
+              $table: $db.attendanceRecords,
+              $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+              joinBuilder: joinBuilder,
+              $removeJoinBuilderFromRootComposer:
+                  $removeJoinBuilderFromRootComposer,
+            ));
+    return composer;
+  }
+}
+
+class $$AttendanceGuestsTableOrderingComposer
+    extends Composer<_$AppDatabase, $AttendanceGuestsTable> {
+  $$AttendanceGuestsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get guestName => $composableBuilder(
+      column: $table.guestName, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get adultMaleCount => $composableBuilder(
+      column: $table.adultMaleCount,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get adultFemaleCount => $composableBuilder(
+      column: $table.adultFemaleCount,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get childMaleCount => $composableBuilder(
+      column: $table.childMaleCount,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get childFemaleCount => $composableBuilder(
+      column: $table.childFemaleCount,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+      column: $table.createdAt, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<bool> get isDeleted => $composableBuilder(
+      column: $table.isDeleted, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+      column: $table.updatedAt, builder: (column) => ColumnOrderings(column));
+
+  $$AttendanceRecordsTableOrderingComposer get attendanceId {
+    final $$AttendanceRecordsTableOrderingComposer composer = $composerBuilder(
+        composer: this,
+        getCurrentColumn: (t) => t.attendanceId,
+        referencedTable: $db.attendanceRecords,
+        getReferencedColumn: (t) => t.id,
+        builder: (joinBuilder,
+                {$addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer}) =>
+            $$AttendanceRecordsTableOrderingComposer(
+              $db: $db,
+              $table: $db.attendanceRecords,
+              $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+              joinBuilder: joinBuilder,
+              $removeJoinBuilderFromRootComposer:
+                  $removeJoinBuilderFromRootComposer,
+            ));
+    return composer;
+  }
+}
+
+class $$AttendanceGuestsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $AttendanceGuestsTable> {
+  $$AttendanceGuestsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get guestName =>
+      $composableBuilder(column: $table.guestName, builder: (column) => column);
+
+  GeneratedColumn<int> get adultMaleCount => $composableBuilder(
+      column: $table.adultMaleCount, builder: (column) => column);
+
+  GeneratedColumn<int> get adultFemaleCount => $composableBuilder(
+      column: $table.adultFemaleCount, builder: (column) => column);
+
+  GeneratedColumn<int> get childMaleCount => $composableBuilder(
+      column: $table.childMaleCount, builder: (column) => column);
+
+  GeneratedColumn<int> get childFemaleCount => $composableBuilder(
+      column: $table.childFemaleCount, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<bool> get isDeleted =>
+      $composableBuilder(column: $table.isDeleted, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  $$AttendanceRecordsTableAnnotationComposer get attendanceId {
+    final $$AttendanceRecordsTableAnnotationComposer composer =
+        $composerBuilder(
+            composer: this,
+            getCurrentColumn: (t) => t.attendanceId,
+            referencedTable: $db.attendanceRecords,
+            getReferencedColumn: (t) => t.id,
+            builder: (joinBuilder,
+                    {$addJoinBuilderToRootComposer,
+                    $removeJoinBuilderFromRootComposer}) =>
+                $$AttendanceRecordsTableAnnotationComposer(
+                  $db: $db,
+                  $table: $db.attendanceRecords,
+                  $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                  joinBuilder: joinBuilder,
+                  $removeJoinBuilderFromRootComposer:
+                      $removeJoinBuilderFromRootComposer,
+                ));
+    return composer;
+  }
+}
+
+class $$AttendanceGuestsTableTableManager extends RootTableManager<
+    _$AppDatabase,
+    $AttendanceGuestsTable,
+    AttendanceGuest,
+    $$AttendanceGuestsTableFilterComposer,
+    $$AttendanceGuestsTableOrderingComposer,
+    $$AttendanceGuestsTableAnnotationComposer,
+    $$AttendanceGuestsTableCreateCompanionBuilder,
+    $$AttendanceGuestsTableUpdateCompanionBuilder,
+    (AttendanceGuest, $$AttendanceGuestsTableReferences),
+    AttendanceGuest,
+    PrefetchHooks Function({bool attendanceId})> {
+  $$AttendanceGuestsTableTableManager(
+      _$AppDatabase db, $AttendanceGuestsTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$AttendanceGuestsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$AttendanceGuestsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$AttendanceGuestsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<int> id = const Value.absent(),
+            Value<int> attendanceId = const Value.absent(),
+            Value<String> guestName = const Value.absent(),
+            Value<int> adultMaleCount = const Value.absent(),
+            Value<int> adultFemaleCount = const Value.absent(),
+            Value<int> childMaleCount = const Value.absent(),
+            Value<int> childFemaleCount = const Value.absent(),
+            Value<DateTime> createdAt = const Value.absent(),
+            Value<bool> isDeleted = const Value.absent(),
+            Value<DateTime> updatedAt = const Value.absent(),
+          }) =>
+              AttendanceGuestsCompanion(
+            id: id,
+            attendanceId: attendanceId,
+            guestName: guestName,
+            adultMaleCount: adultMaleCount,
+            adultFemaleCount: adultFemaleCount,
+            childMaleCount: childMaleCount,
+            childFemaleCount: childFemaleCount,
+            createdAt: createdAt,
+            isDeleted: isDeleted,
+            updatedAt: updatedAt,
+          ),
+          createCompanionCallback: ({
+            Value<int> id = const Value.absent(),
+            required int attendanceId,
+            required String guestName,
+            Value<int> adultMaleCount = const Value.absent(),
+            Value<int> adultFemaleCount = const Value.absent(),
+            Value<int> childMaleCount = const Value.absent(),
+            Value<int> childFemaleCount = const Value.absent(),
+            required DateTime createdAt,
+            Value<bool> isDeleted = const Value.absent(),
+            required DateTime updatedAt,
+          }) =>
+              AttendanceGuestsCompanion.insert(
+            id: id,
+            attendanceId: attendanceId,
+            guestName: guestName,
+            adultMaleCount: adultMaleCount,
+            adultFemaleCount: adultFemaleCount,
+            childMaleCount: childMaleCount,
+            childFemaleCount: childFemaleCount,
+            createdAt: createdAt,
+            isDeleted: isDeleted,
+            updatedAt: updatedAt,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (
+                    e.readTable(table),
+                    $$AttendanceGuestsTableReferences(db, table, e)
+                  ))
+              .toList(),
+          prefetchHooksCallback: ({attendanceId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins: <
+                  T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic>>(state) {
+                if (attendanceId) {
+                  state = state.withJoin(
+                    currentTable: table,
+                    currentColumn: table.attendanceId,
+                    referencedTable: $$AttendanceGuestsTableReferences
+                        ._attendanceIdTable(db),
+                    referencedColumn: $$AttendanceGuestsTableReferences
+                        ._attendanceIdTable(db)
+                        .id,
+                  ) as T;
+                }
+
+                return state;
+              },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ));
+}
+
+typedef $$AttendanceGuestsTableProcessedTableManager = ProcessedTableManager<
+    _$AppDatabase,
+    $AttendanceGuestsTable,
+    AttendanceGuest,
+    $$AttendanceGuestsTableFilterComposer,
+    $$AttendanceGuestsTableOrderingComposer,
+    $$AttendanceGuestsTableAnnotationComposer,
+    $$AttendanceGuestsTableCreateCompanionBuilder,
+    $$AttendanceGuestsTableUpdateCompanionBuilder,
+    (AttendanceGuest, $$AttendanceGuestsTableReferences),
+    AttendanceGuest,
+    PrefetchHooks Function({bool attendanceId})>;
+typedef $$SystemSettingsTableCreateCompanionBuilder = SystemSettingsCompanion
+    Function({
+  Value<int> id,
+  Value<String> churchName,
+  Value<bool> isSetupCompleted,
+  Value<bool> isDeleted,
+  required DateTime createdAt,
+  required DateTime updatedAt,
+});
+typedef $$SystemSettingsTableUpdateCompanionBuilder = SystemSettingsCompanion
+    Function({
+  Value<int> id,
+  Value<String> churchName,
+  Value<bool> isSetupCompleted,
+  Value<bool> isDeleted,
+  Value<DateTime> createdAt,
+  Value<DateTime> updatedAt,
+});
+
+class $$SystemSettingsTableFilterComposer
+    extends Composer<_$AppDatabase, $SystemSettingsTable> {
+  $$SystemSettingsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get churchName => $composableBuilder(
+      column: $table.churchName, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<bool> get isSetupCompleted => $composableBuilder(
+      column: $table.isSetupCompleted,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<bool> get isDeleted => $composableBuilder(
+      column: $table.isDeleted, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+      column: $table.createdAt, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+      column: $table.updatedAt, builder: (column) => ColumnFilters(column));
+}
+
+class $$SystemSettingsTableOrderingComposer
+    extends Composer<_$AppDatabase, $SystemSettingsTable> {
+  $$SystemSettingsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get churchName => $composableBuilder(
+      column: $table.churchName, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<bool> get isSetupCompleted => $composableBuilder(
+      column: $table.isSetupCompleted,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<bool> get isDeleted => $composableBuilder(
+      column: $table.isDeleted, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+      column: $table.createdAt, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+      column: $table.updatedAt, builder: (column) => ColumnOrderings(column));
+}
+
+class $$SystemSettingsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $SystemSettingsTable> {
+  $$SystemSettingsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get churchName => $composableBuilder(
+      column: $table.churchName, builder: (column) => column);
+
+  GeneratedColumn<bool> get isSetupCompleted => $composableBuilder(
+      column: $table.isSetupCompleted, builder: (column) => column);
+
+  GeneratedColumn<bool> get isDeleted =>
+      $composableBuilder(column: $table.isDeleted, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+}
+
+class $$SystemSettingsTableTableManager extends RootTableManager<
+    _$AppDatabase,
+    $SystemSettingsTable,
+    SystemSetting,
+    $$SystemSettingsTableFilterComposer,
+    $$SystemSettingsTableOrderingComposer,
+    $$SystemSettingsTableAnnotationComposer,
+    $$SystemSettingsTableCreateCompanionBuilder,
+    $$SystemSettingsTableUpdateCompanionBuilder,
+    (
+      SystemSetting,
+      BaseReferences<_$AppDatabase, $SystemSettingsTable, SystemSetting>
+    ),
+    SystemSetting,
+    PrefetchHooks Function()> {
+  $$SystemSettingsTableTableManager(
+      _$AppDatabase db, $SystemSettingsTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$SystemSettingsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$SystemSettingsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$SystemSettingsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<int> id = const Value.absent(),
+            Value<String> churchName = const Value.absent(),
+            Value<bool> isSetupCompleted = const Value.absent(),
+            Value<bool> isDeleted = const Value.absent(),
+            Value<DateTime> createdAt = const Value.absent(),
+            Value<DateTime> updatedAt = const Value.absent(),
+          }) =>
+              SystemSettingsCompanion(
+            id: id,
+            churchName: churchName,
+            isSetupCompleted: isSetupCompleted,
+            isDeleted: isDeleted,
+            createdAt: createdAt,
+            updatedAt: updatedAt,
+          ),
+          createCompanionCallback: ({
+            Value<int> id = const Value.absent(),
+            Value<String> churchName = const Value.absent(),
+            Value<bool> isSetupCompleted = const Value.absent(),
+            Value<bool> isDeleted = const Value.absent(),
+            required DateTime createdAt,
+            required DateTime updatedAt,
+          }) =>
+              SystemSettingsCompanion.insert(
+            id: id,
+            churchName: churchName,
+            isSetupCompleted: isSetupCompleted,
+            isDeleted: isDeleted,
+            createdAt: createdAt,
+            updatedAt: updatedAt,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ));
+}
+
+typedef $$SystemSettingsTableProcessedTableManager = ProcessedTableManager<
+    _$AppDatabase,
+    $SystemSettingsTable,
+    SystemSetting,
+    $$SystemSettingsTableFilterComposer,
+    $$SystemSettingsTableOrderingComposer,
+    $$SystemSettingsTableAnnotationComposer,
+    $$SystemSettingsTableCreateCompanionBuilder,
+    $$SystemSettingsTableUpdateCompanionBuilder,
+    (
+      SystemSetting,
+      BaseReferences<_$AppDatabase, $SystemSettingsTable, SystemSetting>
+    ),
+    SystemSetting,
+    PrefetchHooks Function()>;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -9188,4 +11711,8 @@ class $AppDatabaseManager {
       $$CustomCategoriesTableTableManager(_db, _db.customCategories);
   $$CustomMinistryGroupsTableTableManager get customMinistryGroups =>
       $$CustomMinistryGroupsTableTableManager(_db, _db.customMinistryGroups);
+  $$AttendanceGuestsTableTableManager get attendanceGuests =>
+      $$AttendanceGuestsTableTableManager(_db, _db.attendanceGuests);
+  $$SystemSettingsTableTableManager get systemSettings =>
+      $$SystemSettingsTableTableManager(_db, _db.systemSettings);
 }

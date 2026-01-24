@@ -24,6 +24,7 @@ class StatsScreen extends ConsumerStatefulWidget {
 class _StatsScreenState extends ConsumerState<StatsScreen> {
   int _selectedYear = DateTime.now().year;
   int _selectedMonth = DateTime.now().month;
+  bool _isMatrixView = false; // Default to list view
 
   @override
   Widget build(BuildContext context) {
@@ -49,13 +50,17 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
             _buildMonthlyReportSection(context, ref),
             const SizedBox(height: 32),
             
+            // 【新機能】出席推移トレンド
+            _buildAttendanceTrendSection(context, ref),
+            const SizedBox(height: 32),
+            
             _buildSummarySection(ref),
             const SizedBox(height: 32),
 
-            _buildBreakdownSection(context, ref),
-            const SizedBox(height: 32),
-            
             _buildAverageAttendanceSection(context, ref),
+            const SizedBox(height: 32),
+
+            _buildBreakdownSection(context, ref),
           ],
         ),
       ),
@@ -121,11 +126,15 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
                   data: (counts) {
                     if (counts.isEmpty) return const Text('データなし');
                     return Column(
-                      children: MemberCategory.values.map((category) {
-                        final count = counts[category] ?? 0;
-                        if (count == 0) return const SizedBox.shrink();
-                        return _buildRow(category.label, count);
-                      }).toList(),
+                      children: [
+                        ...MemberCategory.values.map((category) {
+                          final count = counts[category] ?? 0;
+                          if (count == 0) return const SizedBox.shrink();
+                          return _buildRow(category.label, count);
+                        }),
+                        if (counts[null] != null)
+                          _buildRow('未設定', counts[null]!),
+                      ],
                     );
                   },
                   loading: () => const Center(child: CircularProgressIndicator()),
@@ -141,11 +150,15 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
                   data: (counts) {
                     if (counts.isEmpty) return const Text('データなし');
                     return Column(
-                      children: MinistryGroup.values.map((group) {
-                        final count = counts[group] ?? 0;
-                        if (count == 0) return const SizedBox.shrink();
-                        return _buildRow(group.label, count, color: group.color);
-                      }).toList(),
+                      children: [
+                        ...MinistryGroup.values.map((group) {
+                          final count = counts[group] ?? 0;
+                          if (count == 0) return const SizedBox.shrink();
+                          return _buildRow(group.label, count, color: group.color);
+                        }),
+                        if (counts[null] != null)
+                          _buildRow('未設定', counts[null]!),
+                      ],
                     );
                   },
                   loading: () => const Center(child: CircularProgressIndicator()),
@@ -161,11 +174,42 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
                   data: (counts) {
                     if (counts.isEmpty) return const Text('データなし');
                     return Column(
-                      children: Gender.values.map((gender) {
-                        final count = counts[gender] ?? 0;
-                        if (count == 0) return const SizedBox.shrink();
-                        return _buildRow(gender.label, count);
-                      }).toList(),
+                      children: [
+                        ...Gender.values.map((gender) {
+                          final count = counts[gender] ?? 0;
+                          if (count == 0) return const SizedBox.shrink();
+                          return _buildRow(gender.label, count);
+                        }),
+                        if (counts[null] != null)
+                          _buildRow('未設定', counts[null]!),
+                      ],
+                    );
+                  },
+                  loading: () => const Center(child: CircularProgressIndicator()),
+                  error: (_, __) => const Text('エラー'),
+                ),
+              ),
+            ),
+            const SizedBox(width: 16),
+            Expanded(
+              child: _BreakdownCard(
+                title: '別帳簿内訳',
+                content: ref.watch(separateListMemberCountsByCategoryProvider).when(
+                  data: (counts) {
+                    if (counts.isEmpty) return const Text('データなし');
+                    final total = counts.values.fold(0, (a, b) => a + b);
+                    if (total == 0) return const Text('データなし');
+                    
+                    return Column(
+                      children: [
+                        ...MemberCategory.values.map((category) {
+                          final count = counts[category] ?? 0;
+                          if (count == 0) return const SizedBox.shrink();
+                          return _buildRow(category.label, count);
+                        }),
+                        if (counts[null] != null)
+                          _buildRow('未設定', counts[null]!),
+                      ],
                     );
                   },
                   loading: () => const Center(child: CircularProgressIndicator()),
@@ -216,8 +260,38 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
             ),
             const SizedBox(height: 16),
             
-            // 月選択 UI (ボタン列)
-            _buildMonthSelector(),
+            // View Toggle & Month Selector
+            Row(
+              children: [
+                Container(
+                  decoration: BoxDecoration(
+                    color: Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha: 0.3),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: Theme.of(context).dividerColor),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      _ViewToggleIcon(
+                        icon: PhosphorIconsRegular.listBullets,
+                        isSelected: !_isMatrixView,
+                        onTap: () => setState(() => _isMatrixView = false),
+                        tooltip: 'リスト表示',
+                      ),
+                      Container(width: 1, height: 24, color: Theme.of(context).dividerColor),
+                      _ViewToggleIcon(
+                        icon: PhosphorIconsRegular.table,
+                        isSelected: _isMatrixView,
+                        onTap: () => setState(() => _isMatrixView = true),
+                        tooltip: '表形式',
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 16),
+                Expanded(child: _buildMonthSelector()),
+              ],
+            ),
             const SizedBox(height: 16),
             
             Container(
@@ -227,7 +301,9 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
                 borderRadius: BorderRadius.circular(16),
                 border: Border.all(color: Theme.of(context).dividerColor),
               ),
-              child: reportDataAsync.when(
+              child: _isMatrixView
+                  ? _buildMatrixTable(ref)
+                  : reportDataAsync.when(
                 data: (weeks) {
                   if (weeks.isEmpty) {
                     return const Padding(
@@ -238,13 +314,13 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
 
                   return Table(
                     columnWidths: const {
-                      0: FixedColumnWidth(60), // 週
-                      1: FlexColumnWidth(2),   // 集会名
-                      2: FixedColumnWidth(60), // 日付
-                      3: FixedColumnWidth(40), // 大人
-                      4: FixedColumnWidth(40), // 子供
-                      5: FixedColumnWidth(50), // 合計
-                      6: FixedColumnWidth(70), // 献金
+                      0: FixedColumnWidth(75), // 週
+                      1: FlexColumnWidth(2.5), // 集会名
+                      2: FixedColumnWidth(65), // 日付
+                      3: FixedColumnWidth(55), // 大人
+                      4: FixedColumnWidth(55), // 子供
+                      5: FixedColumnWidth(65), // 合計
+                      6: FixedColumnWidth(85), // 献金
                       7: FlexColumnWidth(3),   // 備考
                     },
                     border: TableBorder(
@@ -256,7 +332,7 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
                       // ヘッダー行
                       TableRow(
                         decoration: BoxDecoration(
-                          color: Theme.of(context).colorScheme.surfaceContainerHighest.withOpacity(0.5),
+                          color: Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
                           borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
                         ),
                         children: const [
@@ -315,12 +391,12 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
                                 ),
                               ),
                             ),
-                            _DataCell(item.adultCount.toString(), align: TextAlign.center),
-                            _DataCell(item.childCount.toString(), align: TextAlign.center),
-                            _DataCell(item.totalCount.toString(), align: TextAlign.center, isBold: true),
+                            _DataCell(item.adultCount.toString(), align: TextAlign.right),
+                            _DataCell(item.childCount.toString(), align: TextAlign.right),
+                            _DataCell(item.totalCount.toString(), align: TextAlign.right, isBold: true),
                             _DataCell(
                               item.offeringAmount != null ? NumberFormat('#,###').format(item.offeringAmount) : '-',
-                              align: TextAlign.center,
+                              align: TextAlign.right,
                               fontSize: 12,
                             ),
                             _DataCell(item.note ?? '', fontSize: 12, color: Colors.grey),
@@ -334,12 +410,137 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
                 error: (e, _) => Padding(padding: const EdgeInsets.all(24), child: Center(child: Text('エラーが発生しました: $e'))),
               ),
             ),
+            
+            // 特別集会セクション
+            _buildSpecialEventsTable(ref),
           ],
         ),
       ),
     );
   }
+
+  Widget _buildMatrixTable(WidgetRef ref) {
+    final matrixDataAsync = ref.watch(monthlyMatrixReportProvider((year: _selectedYear, month: _selectedMonth)));
+
+    return matrixDataAsync.when(
+      data: (data) {
+        if (data.isEmpty) {
+          return const Padding(
+            padding: EdgeInsets.all(24),
+            child: Center(child: Text('データがありません')),
+          );
+        }
+
+        return SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minWidth: 600),
+            child: DataTable(
+              headingRowColor: MaterialStateProperty.all(
+                Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
+              ),
+              columns: const [
+                DataColumn(label: Text('集会名', style: TextStyle(fontWeight: FontWeight.bold))),
+                DataColumn(label: Text('1週', style: TextStyle(fontWeight: FontWeight.bold)), numeric: true),
+                DataColumn(label: Text('2週', style: TextStyle(fontWeight: FontWeight.bold)), numeric: true),
+                DataColumn(label: Text('3週', style: TextStyle(fontWeight: FontWeight.bold)), numeric: true),
+                DataColumn(label: Text('4週', style: TextStyle(fontWeight: FontWeight.bold)), numeric: true),
+                DataColumn(label: Text('5週', style: TextStyle(fontWeight: FontWeight.bold)), numeric: true),
+                DataColumn(label: Text('平均', style: TextStyle(fontWeight: FontWeight.bold)), numeric: true),
+              ],
+              rows: data.map((item) {
+                return DataRow(
+                  cells: [
+                    DataCell(Text(item.meetingName, style: const TextStyle(fontWeight: FontWeight.bold))),
+                    ...List.generate(5, (index) {
+                      final weekNum = index + 1;
+                      final count = item.weeklyCounts[weekNum];
+                      return DataCell(
+                        Text(count != null ? '$count' : '-', style: TextStyle(color: count == null ? Colors.grey : null)),
+                      );
+                    }),
+                    DataCell(Text(item.average.toStringAsFixed(1), style: const TextStyle(fontWeight: FontWeight.bold))),
+                  ],
+                );
+              }).toList(),
+            ),
+          ),
+        );
+      },
+      loading: () => const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator())),
+      error: (e, _) => Padding(padding: const EdgeInsets.all(24), child: Center(child: Text('エラー: $e'))),
+    );
+  }
   
+  Widget _buildSpecialEventsTable(WidgetRef ref) {
+    final specialEventsAsync = ref.watch(monthlySpecialEventsReportProvider((year: _selectedYear, month: _selectedMonth)));
+    
+    return specialEventsAsync.when(
+      data: (events) {
+        if (events.isEmpty) return const SizedBox.shrink();
+        
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const SizedBox(height: 32),
+            Padding(
+              padding: const EdgeInsets.only(left: 4),
+              child: Text(
+                '特別集会',
+                style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                      fontWeight: FontWeight.bold,
+                    ),
+              ),
+            ),
+            const SizedBox(height: 12),
+            Container(
+              width: double.infinity,
+              decoration: BoxDecoration(
+                color: Theme.of(context).cardColor,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: Theme.of(context).dividerColor),
+              ),
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minWidth: 600),
+                  child: DataTable(
+                    headingRowColor: MaterialStateProperty.all(
+                      Theme.of(context).colorScheme.primaryContainer.withValues(alpha: 0.3),
+                    ),
+                    columns: const [
+                      DataColumn(label: Text('日付', style: TextStyle(fontWeight: FontWeight.bold))),
+                      DataColumn(label: Text('行事内容', style: TextStyle(fontWeight: FontWeight.bold))),
+                      DataColumn(label: Text('大人', style: TextStyle(fontWeight: FontWeight.bold)), numeric: true),
+                      DataColumn(label: Text('子供', style: TextStyle(fontWeight: FontWeight.bold)), numeric: true),
+                      DataColumn(label: Text('合計', style: TextStyle(fontWeight: FontWeight.bold)), numeric: true),
+                    ],
+                    rows: events.map((event) {
+                      // "特別集会：" というプレフィックスがあれば除去して表示
+                      final cleanName = event.meetingName.replaceFirst('特別集会：', '');
+                      
+                      return DataRow(
+                        cells: [
+                          DataCell(Text('${event.date.month}月${event.date.day}日')),
+                          DataCell(Text(cleanName, style: const TextStyle(fontWeight: FontWeight.bold))),
+                          DataCell(Text('${event.adultCount}')),
+                          DataCell(Text('${event.childCount}')),
+                          DataCell(Text('${event.totalCount}', style: const TextStyle(fontWeight: FontWeight.bold))),
+                        ],
+                      );
+                    }).toList(),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+      loading: () => const SizedBox.shrink(), // メインテーブルと同時に読み込まれるため、ローディングは非表示
+      error: (_, __) => const SizedBox.shrink(),
+    );
+  }
+
   Widget _buildMonthSelector() {
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
@@ -373,6 +574,164 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
           ),
         ],
       ),
+    );
+  }
+
+  Widget _buildAttendanceTrendSection(BuildContext context, WidgetRef ref) {
+    final trendAsync = ref.watch(attendanceTrendProvider((year: _selectedYear, month: _selectedMonth)));
+    final meetingTypesAsync = ref.watch(activeMeetingTypesProvider);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          '出力推移トレンド',
+          style: Theme.of(context).textTheme.titleLarge?.copyWith(
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        const SizedBox(height: 16),
+        Container(
+          height: 300,
+          padding: const EdgeInsets.fromLTRB(16, 32, 32, 16),
+          decoration: BoxDecoration(
+            color: Theme.of(context).cardColor,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: Theme.of(context).dividerColor),
+          ),
+          child: trendAsync.when(
+            data: (trend) {
+              if (trend.isEmpty) {
+                return const Center(child: Text('表示するデータがありません'));
+              }
+
+              return meetingTypesAsync.when(
+                data: (types) {
+                  final lineBars = types.map((type) {
+                    final spots = trend.asMap().entries.map((entry) {
+                      final val = entry.value.attendanceByMeetingType[type.id] ?? 0.0;
+                      return FlSpot(entry.key.toDouble(), val);
+                    }).where((spot) => spot.y > 0 || _selectedMonth == 0).toList();
+
+                    if (spots.isEmpty) return null;
+
+                    return LineChartBarData(
+                      spots: spots,
+                      isCurved: true,
+                      color: Color(int.parse((type.color ?? '#9E9E9E').replaceAll('#', '0xFF'))),
+                      barWidth: 3,
+                      isStrokeCapRound: true,
+                      dotData: const FlDotData(show: true),
+                      belowBarData: BarAreaData(
+                        show: true,
+                        color: Color(int.parse((type.color ?? '#9E9E9E').replaceAll('#', '0xFF'))).withValues(alpha: 0.1),
+                      ),
+                    );
+                  }).whereType<LineChartBarData>().toList();
+
+                  if (lineBars.isEmpty) {
+                    return const Center(child: Text('この期間の出席データはありません'));
+                  }
+
+                  return LineChart(
+                    LineChartData(
+                      lineBarsData: lineBars,
+                      titlesData: FlTitlesData(
+                        bottomTitles: AxisTitles(
+                          sideTitles: SideTitles(
+                            showTitles: true,
+                            interval: 1, // インデックスごとに1つだけラベルを表示
+                            getTitlesWidget: (val, meta) {
+                              final index = val.toInt();
+                              if (index >= 0 && index < trend.length) {
+                                // 第1週, 第2週 ... などのラベル
+                                final label = trend[index].label;
+                                return Padding(
+                                  padding: const EdgeInsets.only(top: 8),
+                                  child: Text(
+                                    label,
+                                    style: const TextStyle(fontSize: 10),
+                                  ),
+                                );
+                              }
+                              return const SizedBox();
+                            },
+                            reservedSize: 28,
+                          ),
+                        ),
+                        leftTitles: AxisTitles(
+                          sideTitles: SideTitles(
+                            showTitles: true,
+                            reservedSize: 35,
+                            getTitlesWidget: (val, meta) => Text(
+                              val.toInt().toString(),
+                              style: const TextStyle(fontSize: 10),
+                            ),
+                          ),
+                        ),
+                        topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+                        rightTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+                      ),
+                      gridData: FlGridData(
+                        show: true,
+                        drawVerticalLine: false,
+                        horizontalInterval: 10,
+                        getDrawingHorizontalLine: (value) => FlLine(
+                          color: Theme.of(context).dividerColor,
+                          strokeWidth: 0.5,
+                        ),
+                      ),
+                      borderData: FlBorderData(show: false),
+                      lineTouchData: LineTouchData(
+                        touchTooltipData: LineTouchTooltipData(
+                          getTooltipItems: (touchedSpots) {
+                            return touchedSpots.map((spot) {
+                              final type = types[spot.barIndex];
+                              return LineTooltipItem(
+                                '${type.name}: ${spot.y.toInt()}名',
+                                const TextStyle(color: Colors.white, fontSize: 12),
+                              );
+                            }).toList();
+                          },
+                        ),
+                      ),
+                    ),
+                  );
+                },
+                loading: () => const Center(child: CircularProgressIndicator()),
+                error: (e, _) => Center(child: Text('エラー: $e')),
+              );
+            },
+            loading: () => const Center(child: CircularProgressIndicator()),
+            error: (e, _) => Center(child: Text('エラー: $e')),
+          ),
+        ),
+        // 凡例
+        const SizedBox(height: 12),
+        meetingTypesAsync.when(
+          data: (types) => Wrap(
+            spacing: 16,
+            runSpacing: 8,
+            children: types.map((type) => Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 12,
+                  height: 12,
+                  decoration: BoxDecoration(
+                    color: Color(int.parse((type.color ?? '#9E9E9E').replaceAll('#', '0xFF'))),
+                    shape: BoxShape.circle,
+                  ),
+                ),
+                const SizedBox(width: 4),
+                Text(type.name, style: const TextStyle(fontSize: 12)),
+              ],
+            )).toList(),
+          ),
+          loading: () => const SizedBox.shrink(),
+          error: (_, __) => const SizedBox.shrink(),
+        ),
+      ],
     );
   }
 
@@ -664,13 +1023,14 @@ class _BreakdownCard extends StatelessWidget {
 
 class _HeaderCell extends StatelessWidget {
   final String label;
+  final TextAlign align;
 
-  const _HeaderCell(this.label);
+  const _HeaderCell(this.label, {this.align = TextAlign.center});
 
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
+      padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
       child: Text(
         label,
         style: TextStyle(
@@ -678,7 +1038,7 @@ class _HeaderCell extends StatelessWidget {
           color: Theme.of(context).colorScheme.onSurfaceVariant,
           fontSize: 12,
         ),
-        textAlign: TextAlign.center,
+        textAlign: align,
       ),
     );
   }
@@ -702,7 +1062,7 @@ class _DataCell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
+      padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
       child: Text(
         text,
         style: TextStyle(
@@ -711,6 +1071,39 @@ class _DataCell extends StatelessWidget {
           color: color,
         ),
         textAlign: align,
+      ),
+    );
+  }
+}
+
+class _ViewToggleIcon extends StatelessWidget {
+  final IconData icon;
+  final bool isSelected;
+  final VoidCallback onTap;
+  final String tooltip;
+
+  const _ViewToggleIcon({
+    super.key,
+    required this.icon,
+    required this.isSelected,
+    required this.onTap,
+    required this.tooltip,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final color = isSelected ? theme.colorScheme.primary : theme.disabledColor;
+    
+    return Tooltip(
+      message: tooltip,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(4),
+        child: Padding(
+          padding: const EdgeInsets.all(8.0),
+          child: Icon(icon, color: color, size: 20),
+        ),
       ),
     );
   }

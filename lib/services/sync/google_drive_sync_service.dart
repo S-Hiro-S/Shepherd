@@ -1,5 +1,9 @@
 import 'dart:convert';
 import 'dart:io';
+import 'package:drift/drift.dart';
+import 'package:drift/native.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:path/path.dart' as p;
 
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:googleapis/drive/v3.dart' as drive;
@@ -9,6 +13,7 @@ import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../database/app_database.dart';
 import '../../models/lock_info.dart';
 import '../../models/lock_mode.dart';
 import '../../models/sync_result.dart';
@@ -61,10 +66,14 @@ class GoogleDriveSyncService implements SyncService {
   /// ローカルDBファイルのパス
   final String localDbPath;
 
+  /// ローカルDBインスタンス（マージ用）
+  final AppDatabase localDb;
+
   GoogleDriveSyncService({
     required this.deviceId,
     required this.deviceName,
     required this.localDbPath,
+    required this.localDb,
   }) {
     // モバイルプラットフォームのみGoogleSignInを初期化
     if (!Platform.isWindows && !Platform.isMacOS && !Platform.isLinux) {
@@ -257,6 +266,9 @@ class GoogleDriveSyncService implements SyncService {
     
     if (fileList.files != null && fileList.files!.isNotEmpty) {
       _folderId = fileList.files!.first.id;
+      if (_folderId == null) {
+        throw Exception('Google Drive上のフォルダIDの取得に失敗しました。');
+      }
       return _folderId!;
     }
     
@@ -267,6 +279,9 @@ class GoogleDriveSyncService implements SyncService {
     
     final createdFolder = await _driveApi!.files.create(folder);
     _folderId = createdFolder.id;
+    if (_folderId == null) {
+      throw Exception('Google Drive上のフォルダ作成に失敗しました（IDが返されませんでした）。');
+    }
     return _folderId!;
   }
 
@@ -309,17 +324,21 @@ class GoogleDriveSyncService implements SyncService {
       _currentStatus = SyncStatus.syncing;
       
       final folderId = await _getOrCreateFolder();
+      print('[Sync] フォルダID取得中もしくは取得完了: $folderId');
       
       // リモートのDBファイルを検索
       final query = "name = '$_dbFileName' and '$folderId' in parents and trashed = false";
+      print('[Sync] リモートDB検索クエリ: $query');
       final fileList = await _driveApi!.files.list(
         q: query, 
         spaces: 'drive',
         $fields: 'files(id, name, modifiedTime)',
       );
+      print('[Sync] リモートファイル検索結果数: ${fileList.files?.length ?? 0}');
       
       final localFile = File(localDbPath);
       final localExists = await localFile.exists();
+      print('[Sync] ローカルファイル存在確認: $localExists');
       
       if (fileList.files == null || fileList.files!.isEmpty) {
         // リモートにファイルがない場合
@@ -338,6 +357,7 @@ class GoogleDriveSyncService implements SyncService {
       // リモートにファイルがある
       final remoteFile = fileList.files!.first;
       final remoteModified = remoteFile.modifiedTime;
+      print('[Sync] リモートファイル発見: ID=${remoteFile.id}, 更新日時=$remoteModified');
       
       if (!localExists) {
         // ローカルにファイルがない場合、ダウンロード
@@ -346,40 +366,43 @@ class GoogleDriveSyncService implements SyncService {
         return SyncResult.success(message: 'データベースをダウンロードしました');
       }
       
-      // 両方にファイルがある場合、タイムスタンプ比較
-      final localModified = await localFile.lastModified();
-      final localSize = await localFile.length();
+      // 両方にファイルがある場合、マージ処理を行う
       
-      // ローカルが初期状態（約100KB以下）かつリモートの方が新しい場合は、
-      // 競合とせず自動的にダウンロードする
-      final bool isLocalFresh = localSize < 100 * 1024;
-
-      if (remoteModified != null && remoteModified.isAfter(localModified.add(_syncBuffer))) {
-        if (isLocalFresh) {
-          print('[GoogleDriveSyncService] Local DB is fresh ($localSize bytes). Auto-downloading remote version.');
-          await _downloadDb(remoteFile.id!, remoteModified);
-          _currentStatus = SyncStatus.synced;
-          return SyncResult.success(message: '最新データを取得しました');
+      // 1. 一時ファイルとしてダウンロード
+      final tempDir = await getTemporaryDirectory();
+      final tempPath = p.join(tempDir.path, 'remote_sync_merge_${DateTime.now().millisecondsSinceEpoch}.sqlite');
+      print('[Sync] 一時ファイルへダウンロード開始: $tempPath');
+      await downloadTo(tempPath);
+      
+      // 2. 一時ファイルからデータベースを開く
+      print('[Sync] リモートDBインスタンス作成');
+      final remoteDb = AppDatabase(NativeDatabase(File(tempPath)));
+      
+      try {
+        // 3. マージ実行
+        print('[Sync] マージ処理開始');
+        await localDb.mergeRemoteDatabase(remoteDb);
+        print('[Sync] マージ処理完了');
+      } finally {
+        print('[Sync] リモートDBクローズ、一時ファイル削除');
+        await remoteDb.close();
+        final tempFile = File(tempPath);
+        if (await tempFile.exists()) {
+          await tempFile.delete();
         }
-
-        // リモートの方が新しい（かつローカルにデータがある）
-        _currentStatus = SyncStatus.conflict;
-        return SyncResult.conflict(
-          message: 'リモートに新しいデータがあります',
-          localModifiedAt: localModified,
-          remoteModifiedAt: remoteModified,
-        );
-      } else if (localModified.isAfter((remoteModified ?? DateTime(1970)).add(_syncBuffer))) {
-        // ローカルの方が新しい
-        await _uploadDb(folderId);
-        _currentStatus = SyncStatus.synced;
-        return SyncResult.success(message: 'データベースをアップロードしました');
       }
       
-      _currentStatus = SyncStatus.synced;
-      return SyncResult.success(message: '既に最新の状態です');
+      // 4. マージ完了後のローカルDBをアップロード
+      print('[Sync] マージ結果をアップロード開始');
+      await _uploadDb(folderId);
+      print('[Sync] アップロード完了');
       
-    } catch (e) {
+      _currentStatus = SyncStatus.synced;
+      return SyncResult.success(message: 'データを統合して同期しました');
+      
+    } catch (e, stackTrace) {
+      print('[Sync] エラー発生: $e');
+      print(stackTrace);
       _currentStatus = SyncStatus.error;
       return SyncResult.error('同期エラー: $e');
     }

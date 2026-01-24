@@ -11,7 +11,9 @@ final memberDetailRepositoryProvider = Provider<MemberDetailRepository>((ref) {
   final db = ref.watch(databaseProvider);
 
   switch (mode) {
+    case AppMode.unconfigured:
     case AppMode.standaloneLocal:
+    case AppMode.googleDriveSync:
       return LocalMemberDetailRepository(db);
     case AppMode.cloudSync:
       return LocalMemberDetailRepository(db);

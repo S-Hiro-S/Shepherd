@@ -6,11 +6,20 @@ abstract class AttendanceRepository {
   Future<AttendanceRecord?> getAttendanceRecord(DateTime date, int meetingTypeId, {String? specialEventName});
   Stream<AttendanceRecord?> watchAttendanceRecord(DateTime date, int meetingTypeId);
   Stream<List<AttendanceRecord>> watchAttendanceRecordsForMonth(DateTime month);
-  Future<void> upsertAttendanceRecord(
+  Future<int> upsertAttendanceRecord(
     DateTime date, 
     int meetingTypeId, 
     Map<int, AttendanceMethod> attendanceMap, 
-    {String? memo, String? specialEventName, int? offeringAmount, bool updateAttendanceMembers = true}
+    {
+      String? memo, 
+      String? specialEventName, 
+      int? offeringAmount, 
+      bool updateAttendanceMembers = true,
+      bool isSummaryOnly = false,
+      int? manualTotalCount,
+      int? manualAdultCount,
+      int? manualChildCount,
+    }
   );
   Future<Map<int, AttendanceMethod>> getAttendanceDetails(int attendanceId);
   Stream<List<int>> watchAttendanceMemberIds(int attendanceId);
@@ -20,6 +29,12 @@ abstract class AttendanceRepository {
   Stream<List<int>> watchMeetingRegulars(int meetingTypeId);
   Future<void> toggleMeetingRegular(int meetingTypeId, int memberId);
   Future<List<MonthlyReportItem>> getMonthlyReportData(int year, int month);
+  
+  // ゲスト関連
+  Stream<List<AttendanceGuest>> watchAttendanceGuests(int attendanceId);
+  Future<List<AttendanceGuest>> getAttendanceGuests(int attendanceId);
+  Future<int> upsertAttendanceGuest(AttendanceGuestsCompanion guest);
+  Future<void> deleteAttendanceGuest(int id);
 }
 
 class LocalAttendanceRepository implements AttendanceRepository {
@@ -39,12 +54,35 @@ class LocalAttendanceRepository implements AttendanceRepository {
       _db.watchAttendanceRecordsForMonth(month);
 
   @override
-  Future<void> upsertAttendanceRecord(
+  Future<int> upsertAttendanceRecord(
     DateTime date, 
     int meetingTypeId, 
     Map<int, AttendanceMethod> attendanceMap, 
-    {String? memo, String? specialEventName, int? offeringAmount, bool updateAttendanceMembers = true}
-  ) => _db.upsertAttendanceRecord(date, meetingTypeId, attendanceMap, memo: memo, specialEventName: specialEventName, offeringAmount: offeringAmount, updateAttendanceMembers: updateAttendanceMembers);
+    {
+      String? memo, 
+      String? specialEventName, 
+      int? offeringAmount, 
+      bool updateAttendanceMembers = true,
+      bool isSummaryOnly = false,
+      int? manualTotalCount,
+      int? manualAdultCount,
+      int? manualChildCount,
+    }
+  ) {
+    return _db.upsertAttendanceRecord(
+        date, 
+        meetingTypeId, 
+        attendanceMap, 
+        memo: memo, 
+        specialEventName: specialEventName, 
+        offeringAmount: offeringAmount, 
+        updateAttendanceMembers: updateAttendanceMembers,
+        isSummaryOnly: isSummaryOnly,
+        manualTotalCount: manualTotalCount,
+        manualAdultCount: manualAdultCount,
+        manualChildCount: manualChildCount,
+      );
+  }
 
   @override
   Future<Map<int, AttendanceMethod>> getAttendanceDetails(int attendanceId) =>
@@ -77,4 +115,20 @@ class LocalAttendanceRepository implements AttendanceRepository {
   @override
   Future<List<MonthlyReportItem>> getMonthlyReportData(int year, int month) =>
       _db.getMonthlyReportData(year, month);
+
+  @override
+  Stream<List<AttendanceGuest>> watchAttendanceGuests(int attendanceId) =>
+      _db.watchAttendanceGuests(attendanceId);
+
+  @override
+  Future<List<AttendanceGuest>> getAttendanceGuests(int attendanceId) =>
+      _db.getAttendanceGuests(attendanceId);
+
+  @override
+  Future<int> upsertAttendanceGuest(AttendanceGuestsCompanion guest) =>
+      _db.upsertAttendanceGuest(guest);
+
+  @override
+  Future<void> deleteAttendanceGuest(int id) =>
+      _db.deleteAttendanceGuest(id);
 }

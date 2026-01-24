@@ -42,6 +42,13 @@ dependencies:
   shared_preferences: ^2.5.4
   http: ^1.6.0
   jwt_decoder: ^2.0.1
+  
+  # Google Drive同期
+  google_sign_in: ^6.2.1
+  googleapis: ^13.2.0
+  googleapis_auth: ^1.6.0
+  extension_google_sign_in_as_googleapis_auth: ^2.0.12
+  crypto: ^3.0.7
 
 dev_dependencies:
   flutter_test:
@@ -58,6 +65,9 @@ flutter:
     - assets/avatars/
 
 flutter_launcher_icons:
+  android: true
+  ios: true
+  image_path: "app_icon.png"
   windows:
     generate: true
     image_path: "app_icon.png"

@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import '../../../../providers/member_provider.dart';
 import '../../../../providers/meeting_type_provider.dart';
 import '../../../../providers/attendance_provider.dart';
+import 'package:drift/drift.dart' show Value;
 import '../../../../theme/app_colors.dart';
 import '../../../../database/app_database.dart';
 import '../../../../models/attendance_method.dart';
@@ -34,6 +35,7 @@ class _CheckinScreenState extends ConsumerState<CheckinScreen> {
   late Timer _clockTimer;
   String _currentTime = '';
   final TextEditingController _offeringAmountController = TextEditingController();
+  final TextEditingController _memoController = TextEditingController();
 
   static const List<String> _kanaFilters = [
     '★', '全部', 'あ', 'か', 'さ', 'た', 'な', 'は', 'ま', 'や', 'ら', 'わ'
@@ -94,6 +96,8 @@ class _CheckinScreenState extends ConsumerState<CheckinScreen> {
   @override
   void dispose() {
     _clockTimer.cancel();
+    _offeringAmountController.dispose();
+    _memoController.dispose();
     super.dispose();
   }
 
@@ -106,14 +110,21 @@ class _CheckinScreenState extends ConsumerState<CheckinScreen> {
     // 献金額の初期値をコントローラーにセット（ロード完了時）
     ref.listen(offeringAmountProvider, (previous, next) {
       if (next != null) {
-        if (_offeringAmountController.text.isEmpty || _offeringAmountController.text != next.toString()) {
-          _offeringAmountController.text = next.toString();
+        final nextStr = next.toString();
+        if (_offeringAmountController.text != nextStr) {
+          _offeringAmountController.text = nextStr;
         }
       } else {
-        // nullになったらクリア（ただし編集中に消えると困るか？ loadExistingAttendanceでnullがセットされるのは初期化時のみ）
-        if (previous != null) { 
-           _offeringAmountController.clear();
+        if (_offeringAmountController.text.isNotEmpty) {
+          _offeringAmountController.clear();
         }
+      }
+    });
+
+    // メモの初期値をコントローラーにセット（ロード完了時）
+    ref.listen(attendanceMemoProvider, (previous, next) {
+      if (_memoController.text != next) {
+        _memoController.text = next;
       }
     });
 
@@ -159,183 +170,311 @@ class _CheckinScreenState extends ConsumerState<CheckinScreen> {
               ],
             ),
           ),
+          IconButton(
+            onPressed: _showQuickEntryDialog,
+            icon: const Icon(Icons.flash_on),
+            tooltip: '簡易入力',
+          ),
         ],
       ),
       body: Column(
         children: [
-          // フィルター（スター + 五十音）
-          Container(
-            padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
-            decoration: BoxDecoration(
-              color: Theme.of(context).appBarTheme.backgroundColor?.withOpacity(0.3) ?? Colors.transparent,
-              border: Border(
-                bottom: BorderSide(color: Theme.of(context).dividerColor, width: 0.5),
-              ),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // 五十音フィルター
-                SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: Row(
-                    children: _kanaFilters.map((kana) {
-                      final isSelected = _selectedKana == kana;
-                      final isStar = kana == '★';
-                      return Padding(
-                        padding: const EdgeInsets.only(right: 6),
-                        child: ChoiceChip(
-                          label: Text(
-                            kana,
-                            style: TextStyle(
-                              fontSize: 13,
-                              color: isSelected ? Colors.white : (isStar ? Colors.orange : null),
+          // リアルタイム集計パネル
+          _buildLiveCountPanel(),
+          
+          Expanded(
+            child: SingleChildScrollView(
+              child: Column(
+                children: [
+                  // 簡易入力モードのバナー
+                  Consumer(
+                    builder: (context, ref, child) {
+                      final isSummaryOnly = ref.watch(isSummaryOnlyProvider);
+                      if (!isSummaryOnly) return const SizedBox.shrink();
+                      return Container(
+                        width: double.infinity,
+                        color: Colors.orange.withValues(alpha: 0.1),
+                        padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 16),
+                        child: Row(
+                          children: [
+                            const Icon(Icons.info_outline, color: Colors.orange, size: 20),
+                            const SizedBox(width: 8),
+                            const Expanded(
+                              child: Text(
+                                '簡易入力モード（人数固定）: メンバーをタップしても合計人数は変化しません',
+                                style: TextStyle(color: Colors.orange, fontSize: 13, fontWeight: FontWeight.bold),
+                              ),
                             ),
-                          ),
-                          selected: isSelected,
-                          selectedColor: isStar ? Colors.orange : AppColors.primary,
-                          onSelected: (_) => setState(() => _selectedKana = kana),
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                          materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            TextButton(
+                              onPressed: () async {
+                                try {
+                                  ref.read(isSummaryOnlyProvider.notifier).state = false;
+                                  // 手動カウントもリセット
+                                  ref.read(manualAdultCountProvider.notifier).state = 0;
+                                  ref.read(manualChildCountProvider.notifier).state = 0;
+                                  
+                                  await ref.read(attendanceNotifierProvider.notifier).saveAttendance(
+                                    isSummaryOnly: false,
+                                  );
+                                  
+                                  if (context.mounted) {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      const SnackBar(content: Text('通常入力モードに切り替えました。メンバー操作で人数が更新されます。')),
+                                    );
+                                  }
+                                } catch (e) {
+                                  if (context.mounted) {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      SnackBar(content: Text('解除エラー: $e')),
+                                    );
+                                  }
+                                }
+                              },
+                              child: const Text('解除'),
+                            ),
+                          ],
                         ),
                       );
-                    }).toList(),
+                    },
                   ),
-                ),
-                const SizedBox(height: 8),
-                // カテゴリ・グループフィルター
-                Row(
-                  children: [
-                    // メンバー種別
-                    Expanded(
-                      child: DropdownButtonFormField<MemberCategory?>(
-                        value: _selectedCategory,
-                        decoration: const InputDecoration(
-                          labelText: 'メンバー種別',
-                          isDense: true,
-                          contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                        ),
-                        items: [
-                          const DropdownMenuItem(value: null, child: Text('全て')),
-                          ...MemberCategory.values.map((c) => DropdownMenuItem(
-                            value: c,
-                            child: Text(c.label),
-                          )),
-                        ],
-                        onChanged: (v) => setState(() => _selectedCategory = v),
+                  
+                  // フィルター（スター + 五十音）
+                  Container(
+                    padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
+                    decoration: BoxDecoration(
+                      color: Theme.of(context).appBarTheme.backgroundColor?.withOpacity(0.3) ?? Colors.transparent,
+                      border: Border(
+                        bottom: BorderSide(color: Theme.of(context).dividerColor, width: 0.5),
                       ),
                     ),
-                    const SizedBox(width: 12),
-                    // 区分
-                    Expanded(
-                      child: DropdownButtonFormField<MinistryGroup?>(
-                        value: _selectedGroup,
-                        decoration: const InputDecoration(
-                          labelText: '区分',
-                          isDense: true,
-                          contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                        ),
-                        items: [
-                          const DropdownMenuItem(value: null, child: Text('全て')),
-                          ...MinistryGroup.values.map((g) => DropdownMenuItem(
-                            value: g,
-                            child: Text(g.label),
-                          )),
-                        ],
-                        onChanged: (v) => setState(() => _selectedGroup = v),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-          
-          // メンバーグリッド
-          Expanded(
-            child: membersAsync.when(
-              data: (members) {
-                final regularsAsync = ref.watch(meetingRegularsProvider);
-                final regulars = regularsAsync.value ?? [];
-                final filtered = _filterMembers(members, regulars);
-                
-                if (filtered.isEmpty) {
-                  return Center(
                     child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Icon(
-                          _selectedKana == '★' ? Icons.star_border : Icons.person_off,
-                          size: 48,
-                          color: AppColors.textTertiary,
+                        // 五十音フィルター
+                        SingleChildScrollView(
+                          scrollDirection: Axis.horizontal,
+                          child: Row(
+                            children: _kanaFilters.map((kana) {
+                              final isSelected = _selectedKana == kana;
+                              final isStar = kana == '★';
+                              return Padding(
+                                padding: const EdgeInsets.only(right: 6),
+                                child: ChoiceChip(
+                                  label: Text(
+                                    kana,
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      color: isSelected ? Colors.white : (isStar ? Colors.orange : null),
+                                    ),
+                                  ),
+                                  selected: isSelected,
+                                  selectedColor: isStar ? Colors.orange : AppColors.primary,
+                                  onSelected: (_) => setState(() => _selectedKana = kana),
+                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                  materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                ),
+                              );
+                            }).toList(),
+                          ),
                         ),
                         const SizedBox(height: 8),
-                        Text(
-                          _selectedKana == '★' ? 'スター登録されたメンバーがいません' : '該当するメンバーがいません',
-                          style: TextStyle(color: AppColors.textSecondary),
+                        // カテゴリ・グループフィルター
+                        Row(
+                          children: [
+                            // メンバー種別
+                            Expanded(
+                              child: DropdownButtonFormField<MemberCategory?>(
+                                value: _selectedCategory,
+                                decoration: const InputDecoration(
+                                  labelText: 'メンバー種別',
+                                  isDense: true,
+                                  contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                                ),
+                                items: [
+                                  const DropdownMenuItem(value: null, child: Text('全て')),
+                                  ...MemberCategory.values.map((c) => DropdownMenuItem(
+                                    value: c,
+                                    child: Text(c.label),
+                                  )),
+                                ],
+                                onChanged: (v) => setState(() => _selectedCategory = v),
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            // 区分
+                            Expanded(
+                              child: DropdownButtonFormField<MinistryGroup?>(
+                                value: _selectedGroup,
+                                decoration: const InputDecoration(
+                                  labelText: '区分',
+                                  isDense: true,
+                                  contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                                ),
+                                items: [
+                                  const DropdownMenuItem(value: null, child: Text('全て')),
+                                  ...MinistryGroup.values.map((g) => DropdownMenuItem(
+                                    value: g,
+                                    child: Text(g.label),
+                                  )),
+                                ],
+                                onChanged: (v) => setState(() => _selectedGroup = v),
+                              ),
+                            ),
+                          ],
                         ),
-                        if (_selectedKana == '★')
-                          TextButton(
-                            onPressed: () => setState(() => _selectedKana = '全部'),
-                            child: const Text('全部を表示'),
-                          ),
                       ],
                     ),
-                  );
-                }
-                
-                return LayoutBuilder(
-                  builder: (context, constraints) {
-                    final crossAxisCount = constraints.maxWidth > 800 ? 4 : 3;
-                    
-                    return GridView.builder(
-                      padding: const EdgeInsets.all(12),
-                      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                        crossAxisCount: crossAxisCount,
-                        childAspectRatio: 2.5,
-                        crossAxisSpacing: 8,
-                        mainAxisSpacing: 8,
-                      ),
-                      itemCount: filtered.length,
-                      itemBuilder: (context, index) {
-                        final member = filtered[index];
-                        final method = attendanceMap[member.id];
-                        final isAttended = method != null;
-                        final isRegular = regulars.contains(member.id);
+                  ),
+                  
+                  // メンバーグリッド
+                  Consumer(
+                    builder: (context, ref, _) {
+                      final membersAsync = ref.watch(allMembersProvider);
+                      final attendanceMap = ref.watch(selectedAttendanceMapProvider);
+                      final regularsAsync = ref.watch(meetingRegularsProvider);
+                      
+                      return membersAsync.when(
+                        data: (members) {
+                          final regulars = regularsAsync.value ?? [];
+                          final filtered = _filterMembers(members, regulars);
+                          
+                          if (filtered.isEmpty) {
+                            return Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 40),
+                              child: Center(
+                                child: Column(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    Icon(
+                                      _selectedKana == '★' ? Icons.star_border : Icons.person_off,
+                                      size: 48,
+                                      color: AppColors.textTertiary,
+                                    ),
+                                    const SizedBox(height: 8),
+                                    Text(
+                                      _selectedKana == '★' ? 'スター登録されたメンバーがいません' : '該当するメンバーがいません',
+                                      style: TextStyle(color: AppColors.textSecondary),
+                                    ),
+                                    if (_selectedKana == '★')
+                                      TextButton(
+                                        onPressed: () => setState(() => _selectedKana = '全部'),
+                                        child: const Text('全部を表示'),
+                                      ),
+                                  ],
+                                ),
+                              ),
+                            );
+                          }
+                          
+                          return LayoutBuilder(
+                            builder: (context, constraints) {
+                              final crossAxisCount = constraints.maxWidth > 800 ? 5 : 4;
+                              return GridView.builder(
+                                shrinkWrap: true,
+                                physics: const NeverScrollableScrollPhysics(),
+                                padding: const EdgeInsets.all(12),
+                                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                                  crossAxisCount: crossAxisCount,
+                                  childAspectRatio: 2.2,
+                                  crossAxisSpacing: 8,
+                                  mainAxisSpacing: 8,
+                                ),
+                                itemCount: filtered.length,
+                                itemBuilder: (context, index) {
+                                  final member = filtered[index];
+                                  final method = attendanceMap[member.id];
+                                  final isAttended = method != null;
+                                  final isRegular = regulars.contains(member.id);
 
-                        return _MemberButton(
-                          member: member,
-                          isAttended: isAttended,
-                          isRegular: isRegular,
-                          method: method,
-                          onTap: () => _toggleAttendance(member.id, method),
-                          onLongPress: () => _showOptionsMenu(member.id, method, isRegular),
-                        );
-                      },
-                    );
-                  },
-                );
-              },
-              loading: () => const Center(child: CircularProgressIndicator()),
-              error: (e, _) => Center(child: Text('エラー: $e')),
-            ),
-          ),
+                                  return _MemberButton(
+                                    member: member,
+                                    isAttended: isAttended,
+                                    isRegular: isRegular,
+                                    method: method,
+                                    onTap: () => _toggleAttendance(member.id, method),
+                                    onLongPress: () => _showOptionsMenu(member.id, method, isRegular),
+                                  );
+                                },
+                              );
+                            },
+                          );
+                        },
+                        loading: () => const Center(child: CircularProgressIndicator()),
+                        error: (e, _) => Center(child: Text('エラー: $e')),
+                      );
+                    },
+                  ),
 
-          // ゲスト追加ボタン
-          Container(
-            padding: const EdgeInsets.all(12),
-            color: Theme.of(context).cardColor,
-            child: SizedBox(
-              width: double.infinity,
-              child: ElevatedButton.icon(
-                onPressed: _addGuest,
-                icon: const Icon(Icons.person_add),
-                label: const Text('ゲスト'),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.orange,
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(vertical: 12),
-                ),
+                  // ゲストセクション
+                  Consumer(
+                    builder: (context, ref, _) {
+                      final recordAsync = ref.watch(currentAttendanceRecordProvider);
+                      return recordAsync.when(
+                        data: (record) {
+                          if (record == null) return const SizedBox.shrink();
+                          
+                          final guestsAsync = ref.watch(attendanceGuestsProvider(record.id));
+                          return guestsAsync.when(
+                            data: (guests) {
+                              return Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  if (guests.isNotEmpty) ...[
+                                    const Padding(
+                                      padding: EdgeInsets.fromLTRB(16, 16, 16, 8),
+                                      child: Text('ゲスト・新来者', style: TextStyle(fontWeight: FontWeight.bold)),
+                                    ),
+                                    Padding(
+                                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                                      child: Wrap(
+                                        spacing: 8,
+                                        children: guests.map((g) {
+                                          final total = g.adultMaleCount + g.adultFemaleCount + g.childMaleCount + g.childFemaleCount;
+                                          return InputChip(
+                                            avatar: const Icon(Icons.person, size: 16),
+                                            label: Text('${g.guestName} ($total)'),
+                                            onPressed: () => _editGuest(g),
+                                            onDeleted: () => _deleteGuest(g.id),
+                                            deleteIconColor: Colors.orange,
+                                            backgroundColor: Colors.orange.withValues(alpha: 0.1),
+                                            side: const BorderSide(color: Colors.orange),
+                                          );
+                                        }).toList(),
+                                      ),
+                                    ),
+                                  ],
+                                  Padding(
+                                    padding: const EdgeInsets.all(12),
+                                    child: SizedBox(
+                                      width: double.infinity,
+                                      child: ElevatedButton.icon(
+                                        onPressed: _addGuest,
+                                        icon: const Icon(Icons.person_add),
+                                        label: const Text('ゲストを追加'),
+                                        style: ElevatedButton.styleFrom(
+                                          backgroundColor: Colors.orange,
+                                          foregroundColor: Colors.white,
+                                          padding: const EdgeInsets.symmetric(vertical: 12),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              );
+                            },
+                            loading: () => const SizedBox.shrink(),
+                            error: (_, __) => const SizedBox.shrink(),
+                          );
+                        },
+                        loading: () => const SizedBox.shrink(),
+                        error: (_, __) => const SizedBox.shrink(),
+                      );
+                    },
+                  ),
+                  
+                  // 下部余白（FABと重まないように）
+                  const SizedBox(height: 100),
+                ],
               ),
             ),
           ),
@@ -347,7 +486,16 @@ class _CheckinScreenState extends ConsumerState<CheckinScreen> {
         label: const Text('保存'),
       ),
       bottomNavigationBar: Container(
-        color: Theme.of(context).cardColor,
+        decoration: BoxDecoration(
+          color: Theme.of(context).cardColor,
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.1),
+              blurRadius: 10,
+              offset: const Offset(0, -2),
+            ),
+          ],
+        ),
         child: SafeArea(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -359,6 +507,96 @@ class _CheckinScreenState extends ConsumerState<CheckinScreen> {
           ),
         ),
       ),
+    );
+  }
+
+  Widget _buildLiveCountPanel() {
+    return Consumer(
+      builder: (context, ref, _) {
+        final isSummaryOnly = ref.watch(isSummaryOnlyProvider);
+        
+        int adult = 0;
+        int child = 0;
+
+        if (isSummaryOnly) {
+          adult = ref.watch(manualAdultCountProvider);
+          child = ref.watch(manualChildCountProvider);
+        } else {
+          // 選択メンバーの集計
+          final attendanceMap = ref.watch(selectedAttendanceMapProvider);
+          final membersAsync = ref.watch(allMembersProvider);
+          
+          membersAsync.whenData((members) {
+            final memberMap = {for (var m in members) m.id: m};
+            for (final entry in attendanceMap.entries) {
+              final member = memberMap[entry.key];
+              if (member?.ministryGroup == MinistryGroup.kodomo) {
+                child++;
+              } else {
+                adult++;
+              }
+            }
+          });
+
+          // ゲストの集計
+          final recordAsync = ref.watch(currentAttendanceRecordProvider);
+          recordAsync.whenData((record) {
+            if (record != null) {
+              final guestsAsync = ref.watch(attendanceGuestsProvider(record.id));
+              guestsAsync.whenData((guests) {
+                for (final g in guests) {
+                  adult += (g.adultMaleCount + g.adultFemaleCount);
+                  child += (g.childMaleCount + g.childFemaleCount);
+                }
+              });
+            }
+          });
+        }
+
+        final total = adult + child;
+
+        return Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
+          decoration: BoxDecoration(
+            color: AppColors.primary.withValues(alpha: 0.05),
+            border: Border(bottom: BorderSide(color: AppColors.primary.withValues(alpha: 0.2))),
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceAround,
+            children: [
+              _buildCountItem('大人', adult, Colors.blue),
+              _buildCountItem('子供', child, Colors.green),
+              _buildCountItem('合計', total, AppColors.primary, isBold: true),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildCountItem(String label, int count, Color color, {bool isBold = false}) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          label,
+          style: TextStyle(
+            fontSize: 12,
+            color: Colors.grey.shade600,
+            fontWeight: isBold ? FontWeight.bold : FontWeight.normal,
+          ),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          '$count',
+          style: TextStyle(
+            fontSize: 20,
+            fontWeight: FontWeight.bold,
+            color: color,
+          ),
+        ),
+      ],
     );
   }
 
@@ -401,6 +639,7 @@ class _CheckinScreenState extends ConsumerState<CheckinScreen> {
   Future<void> _toggleAttendance(int memberId, AttendanceMethod? currentMethod) async {
     final notifier = ref.read(attendanceNotifierProvider.notifier);
     final mapNotifier = ref.read(selectedAttendanceMapProvider.notifier);
+    final isSummaryOnly = ref.read(isSummaryOnlyProvider);
     
     if (currentMethod != null) {
       // 出席解除
@@ -411,7 +650,28 @@ class _CheckinScreenState extends ConsumerState<CheckinScreen> {
     }
     
     // 即時保存
-    await notifier.saveAttendance();
+    try {
+      await notifier.saveAttendance(
+        date: ref.read(selectedDateProvider),
+        meetingTypeId: ref.read(selectedMeetingTypeIdProvider)!,
+        attendanceMap: ref.read(selectedAttendanceMapProvider),
+      );
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('保存エラー: $e')),
+        );
+      }
+    }
+
+    if (isSummaryOnly && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('簡易入力モードのため、合計人数は変更されません。'),
+          duration: Duration(seconds: 1),
+        ),
+      );
+    }
   }
 
   void _showOptionsMenu(int memberId, AttendanceMethod? currentMethod, bool isRegular) {
@@ -444,7 +704,11 @@ class _CheckinScreenState extends ConsumerState<CheckinScreen> {
                 trailing: isSelected ? const Icon(Icons.check, color: AppColors.success) : null,
                 onTap: () {
                   ref.read(selectedAttendanceMapProvider.notifier).setAttendance(memberId, method);
-                  ref.read(attendanceNotifierProvider.notifier).saveAttendance();
+                  ref.read(attendanceNotifierProvider.notifier).saveAttendance(
+                    date: ref.read(selectedDateProvider),
+                    meetingTypeId: ref.read(selectedMeetingTypeIdProvider)!,
+                    attendanceMap: ref.read(selectedAttendanceMapProvider),
+                  );
                   Navigator.pop(context);
                 },
               );
@@ -456,10 +720,10 @@ class _CheckinScreenState extends ConsumerState<CheckinScreen> {
   }
 
   void _addGuest() {
-    // ゲスト追加機能（将来実装）
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('ゲスト追加機能は今後実装予定です')),
-    );
+    final record = ref.read(currentAttendanceRecordProvider).value;
+    if (record != null) {
+      _showGuestDialog(attendanceId: record.id);
+    }
   }
 
   Widget _buildMemoSection() {
@@ -476,7 +740,7 @@ class _CheckinScreenState extends ConsumerState<CheckinScreen> {
           const Text('メモ', style: TextStyle(fontWeight: FontWeight.bold)),
           const SizedBox(height: 8),
           TextFormField(
-            initialValue: memo,
+            controller: _memoController,
             decoration: const InputDecoration(
               hintText: '特記事項があれば入力してください',
               border: OutlineInputBorder(),
@@ -516,6 +780,113 @@ class _CheckinScreenState extends ConsumerState<CheckinScreen> {
     );
   }
 
+  void _editGuest(AttendanceGuest guest) {
+    _showGuestDialog(attendanceId: guest.attendanceId, guest: guest);
+  }
+
+  Future<void> _deleteGuest(int guestId) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('ゲストの削除'),
+        content: const Text('このゲスト情報を削除しますか？'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('キャンセル')),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('削除', style: TextStyle(color: Colors.red)),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed == true) {
+      await ref.read(attendanceNotifierProvider.notifier).deleteGuest(guestId);
+    }
+  }
+
+  Future<void> _showGuestDialog({required int attendanceId, AttendanceGuest? guest}) async {
+    final nameController = TextEditingController(text: guest?.guestName ?? '');
+    int adultMale = guest?.adultMaleCount ?? 0;
+    int adultFemale = guest?.adultFemaleCount ?? 0;
+    int childMale = guest?.childMaleCount ?? 0;
+    int childFemale = guest?.childFemaleCount ?? 0;
+
+    await showDialog(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setState) => AlertDialog(
+          title: Text(guest == null ? 'ゲストの追加' : 'ゲストの編集'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  controller: nameController,
+                  decoration: const InputDecoration(
+                    labelText: '名前・ラベル',
+                    hintText: '例：佐藤さん、〇〇さん友人',
+                  ),
+                  autofocus: guest == null,
+                ),
+                const SizedBox(height: 24),
+                _buildGuestCounter('大人 男性', adultMale, (val) => setState(() => adultMale = val)),
+                _buildGuestCounter('大人 女性', adultFemale, (val) => setState(() => adultFemale = val)),
+                _buildGuestCounter('子供 男性', childMale, (val) => setState(() => childMale = val)),
+                _buildGuestCounter('子供 女性', childFemale, (val) => setState(() => childFemale = val)),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(context), child: const Text('キャンセル')),
+            ElevatedButton(
+              onPressed: () async {
+                if (nameController.text.isEmpty) return;
+                
+                final companion = AttendanceGuestsCompanion(
+                  id: guest != null ? Value(guest.id) : const Value.absent(),
+                  attendanceId: Value(attendanceId),
+                  guestName: Value(nameController.text),
+                  adultMaleCount: Value(adultMale),
+                  adultFemaleCount: Value(adultFemale),
+                  childMaleCount: Value(childMale),
+                  childFemaleCount: Value(childFemale),
+                );
+
+                await ref.read(attendanceNotifierProvider.notifier).upsertGuest(companion);
+                if (context.mounted) Navigator.pop(context);
+              },
+              child: const Text('保存'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildGuestCounter(String label, int value, ValueChanged<int> onChanged) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        children: [
+          Expanded(child: Text(label)),
+          IconButton(
+            onPressed: value > 0 ? () => onChanged(value - 1) : null,
+            icon: const Icon(Icons.remove_circle_outline),
+          ),
+          SizedBox(
+            width: 30,
+            child: Text(value.toString(), textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.bold)),
+          ),
+          IconButton(
+            onPressed: () => onChanged(value + 1),
+            icon: const Icon(Icons.add_circle_outline),
+          ),
+        ],
+      ),
+    );
+  }
+
   Future<void> _saveAttendance() async {
     // 献金額をプロバイダーにセット
     final amountText = _offeringAmountController.text;
@@ -527,7 +898,14 @@ class _CheckinScreenState extends ConsumerState<CheckinScreen> {
     }
 
     try {
-      await ref.read(attendanceNotifierProvider.notifier).saveAttendance();
+      await ref.read(attendanceNotifierProvider.notifier).saveAttendance(
+        date: ref.read(selectedDateProvider),
+        meetingTypeId: ref.read(selectedMeetingTypeIdProvider)!,
+        attendanceMap: ref.read(selectedAttendanceMapProvider),
+        memo: ref.read(attendanceMemoProvider),
+        specialEventName: ref.read(specialEventNameProvider),
+        offeringAmount: ref.read(offeringAmountProvider),
+      );
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('保存しました')),
@@ -541,6 +919,168 @@ class _CheckinScreenState extends ConsumerState<CheckinScreen> {
         );
       }
     }
+  }
+
+  void _showQuickEntryDialog() {
+    // 簡易入力モードへ切り替える際、現在選択されているメンバーから初期値を計算してセット
+    if (!ref.read(isSummaryOnlyProvider)) {
+      final membersAsync = ref.read(allMembersProvider);
+      final attendanceMap = ref.read(selectedAttendanceMapProvider);
+      
+      membersAsync.whenData((members) {
+        final memberMap = {for (var m in members) m.id: m};
+        int adult = 0;
+        int child = 0;
+        
+        for (final entry in attendanceMap.entries) {
+          final member = memberMap[entry.key];
+          if (member?.ministryGroup == MinistryGroup.kodomo) {
+            child++;
+          } else {
+            adult++;
+          }
+        }
+        
+        // ゲスト分も反映（もしあれば）
+        // ※現時点ではゲスト追加ロジックが別なので、もしあればここでも集計
+        
+        ref.read(manualAdultCountProvider.notifier).state = adult;
+        ref.read(manualChildCountProvider.notifier).state = child;
+      });
+    }
+
+    showDialog(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setDialogState) {
+          final adultCount = ref.watch(manualAdultCountProvider);
+          final childCount = ref.watch(manualChildCountProvider);
+          final total = adultCount + childCount;
+
+          return AlertDialog(
+            title: const Text('簡易入力モード'),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Text('メンバーを特定せず、人数と献金額のみを記録します。入力後はメンバーをタップしても人数は変わりません。', 
+                    style: TextStyle(fontSize: 12, color: Colors.grey)),
+                  const SizedBox(height: 16),
+                  _buildManualCounter('大人', adultCount, (v) {
+                    ref.read(manualAdultCountProvider.notifier).state = v;
+                    setDialogState(() {});
+                  }),
+                  const SizedBox(height: 12),
+                  _buildManualCounter('子供', childCount, (v) {
+                    ref.read(manualChildCountProvider.notifier).state = v;
+                    setDialogState(() {});
+                  }),
+                  const Divider(height: 32),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Text('合計人数', style: TextStyle(fontWeight: FontWeight.bold)),
+                      Text('$total 名', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.primary)),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  TextField(
+                    controller: _offeringAmountController,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(
+                      labelText: '献金額（任意）',
+                      prefixText: '¥ ',
+                      border: OutlineInputBorder(),
+                    ),
+                    onChanged: (value) {
+                      ref.read(offeringAmountProvider.notifier).state = int.tryParse(value);
+                    },
+                  ),
+                ],
+              ),
+            ),
+            actions: [
+              if (ref.read(isSummaryOnlyProvider))
+                TextButton(
+                  onPressed: () async {
+                    try {
+                      ref.read(isSummaryOnlyProvider.notifier).state = false;
+                      // 手動カウントもリセット
+                      ref.read(manualAdultCountProvider.notifier).state = 0;
+                      ref.read(manualChildCountProvider.notifier).state = 0;
+                      
+                      await ref.read(attendanceNotifierProvider.notifier).saveAttendance(
+                        isSummaryOnly: false,
+                      );
+                      
+                      if (context.mounted) {
+                        Navigator.pop(context);
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(content: Text('簡易入力を解除しました。通常モードに戻ります。')),
+                        );
+                      }
+                    } catch (e) {
+                      if (context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(content: Text('解除エラー: $e')),
+                        );
+                      }
+                    }
+                  },
+                  child: const Text('解除して通常へ', style: TextStyle(color: Colors.red)),
+                ),
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('キャンセル'),
+              ),
+              ElevatedButton(
+                onPressed: () async {
+                  try {
+                    ref.read(isSummaryOnlyProvider.notifier).state = true;
+                    await ref.read(attendanceNotifierProvider.notifier).saveAttendance(
+                      isSummaryOnly: true,
+                    );
+                    if (context.mounted) {
+                      Navigator.pop(context);
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text('簡易入力モードで記録しました。人数は固定されます。')),
+                      );
+                    }
+                  } catch (e) {
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text('保存エラー: $e')),
+                      );
+                    }
+                  }
+                },
+                child: const Text('記録する'),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildManualCounter(String label, int value, Function(int) onChanged) {
+    return Row(
+      children: [
+        Expanded(child: Text(label)),
+        IconButton(
+          onPressed: value > 0 ? () => onChanged(value - 1) : null,
+          icon: const Icon(Icons.remove_circle_outline),
+        ),
+        SizedBox(
+          width: 40,
+          child: Text('$value', textAlign: TextAlign.center, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+        ),
+        IconButton(
+          onPressed: () => onChanged(value + 1),
+          icon: const Icon(Icons.add_circle_outline),
+        ),
+      ],
+    );
   }
 }
 

@@ -11,7 +11,9 @@ final masterRepositoryProvider = Provider<MasterRepository>((ref) {
   final db = ref.watch(databaseProvider);
 
   switch (mode) {
+    case AppMode.unconfigured:
     case AppMode.standaloneLocal:
+    case AppMode.googleDriveSync:
       return LocalMasterRepository(db);
     case AppMode.cloudSync:
       return LocalMasterRepository(db);

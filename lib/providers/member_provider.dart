@@ -8,12 +8,9 @@ import '../models/gender.dart';
 import '../models/app_mode.dart';
 import 'app_mode_provider.dart';
 
-/// データベースプロバイダー
-final databaseProvider = Provider<AppDatabase>((ref) {
-  final db = AppDatabase();
-  ref.onDispose(() => db.close());
-  return db;
-});
+import 'database_provider.dart';
+
+export 'database_provider.dart'; // 他のファイルへの影響を最小限にするためエクスポート
 
 /// リポジトリプロバイダー
 /// 現在のモードに応じて最適なリポジトリの実装を返します。
@@ -22,7 +19,9 @@ final memberRepositoryProvider = Provider<MemberRepository>((ref) {
   final db = ref.watch(databaseProvider);
   
   switch (mode) {
+    case AppMode.unconfigured:
     case AppMode.standaloneLocal:
+    case AppMode.googleDriveSync:
       return LocalMemberRepository(db);
     case AppMode.cloudSync:
       return LocalMemberRepository(db);
@@ -79,6 +78,7 @@ class MemberNotifier extends StateNotifier<AsyncValue<void>> {
     String? notes,
     Gender? gender,
     DateTime? joinedAt,
+    bool isInSeparateList = false,
   }) async {
     state = const AsyncValue.loading();
     try {
@@ -100,6 +100,7 @@ class MemberNotifier extends StateNotifier<AsyncValue<void>> {
           ministryGroup: Value(ministryGroup),
           favoriteHymn: Value(favoriteHymn),
           deathDate: Value(deathDate),
+          isInSeparateList: Value(isInSeparateList),
           notes: Value(notes),
           gender: Value(gender),
           joinedAt: Value(joinedAt),

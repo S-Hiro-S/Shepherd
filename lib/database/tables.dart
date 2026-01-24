@@ -57,6 +57,9 @@ class Members extends Table {
   /// 召天日（任意）
   DateTimeColumn get deathDate => dateTime().nullable()();
 
+  /// 別帳簿（あまり来ない人など）
+  BoolColumn get isInSeparateList => boolean().withDefault(const Constant(false))();
+
   /// 性別（任意）
   IntColumn get gender => intEnum<Gender>().nullable()();
 
@@ -65,6 +68,9 @@ class Members extends Table {
 
   /// アクティブ状態
   BoolColumn get isActive => boolean().withDefault(const Constant(true))();
+
+  /// 削除フラグ（同期用）
+  BoolColumn get isDeleted => boolean().withDefault(const Constant(false))();
 
   /// 作成日時
   DateTimeColumn get createdAt => dateTime()();
@@ -95,6 +101,9 @@ class MeetingTypes extends Table {
 
   /// アクティブ状態
   BoolColumn get isActive => boolean().withDefault(const Constant(true))();
+
+  /// 削除フラグ（同期用）
+  BoolColumn get isDeleted => boolean().withDefault(const Constant(false))();
 
   /// 作成日時
   DateTimeColumn get createdAt => dateTime()();
@@ -130,10 +139,22 @@ class AttendanceRecords extends Table {
   /// 出席人数（計算値）
   IntColumn get totalCount => integer().withDefault(const Constant(0))();
 
+  /// 簡易入力モード（人数のみ直接入力、メンバー操作で変更しない）
+  BoolColumn get isSummaryOnly => boolean().withDefault(const Constant(false))();
+
+  /// 手動入力時の大人人数
+  IntColumn get manualAdultCount => integer().nullable()();
+
+  /// 手動入力時の子供人数
+  IntColumn get manualChildCount => integer().nullable()();
+
   /// 同期管理用（将来用）
   TextColumn get cloudDocId => text().nullable()();
   DateTimeColumn get lastSyncedAt => dateTime().nullable()();
   BoolColumn get needsSync => boolean().withDefault(const Constant(false))();
+
+  /// 削除フラグ（同期用）
+  BoolColumn get isDeleted => boolean().withDefault(const Constant(false))();
 
   /// 作成日時
   DateTimeColumn get createdAt => dateTime()();
@@ -163,6 +184,12 @@ class AttendanceMembers extends Table {
   /// 個別メモ（任意）
   TextColumn get memo => text().nullable()();
 
+  /// 削除フラグ（同期用）
+  BoolColumn get isDeleted => boolean().withDefault(const Constant(false))();
+
+  /// 更新日時
+  DateTimeColumn get updatedAt => dateTime().nullable()();
+
   @override
   Set<Column> get primaryKey => {attendanceId, memberId};
 }
@@ -178,6 +205,12 @@ class MeetingRegulars extends Table {
   /// 作成日時
   DateTimeColumn get createdAt => dateTime()();
 
+  /// 削除フラグ（同期用）
+  BoolColumn get isDeleted => boolean().withDefault(const Constant(false))();
+
+  /// 更新日時
+  DateTimeColumn get updatedAt => dateTime().nullable()();
+
   @override
   Set<Column> get primaryKey => {meetingTypeId, memberId};
 }
@@ -191,6 +224,10 @@ class MemberMilestones extends Table {
   TextColumn get description => text().nullable()();
   
   DateTimeColumn get createdAt => dateTime()();
+  
+  /// 削除フラグ（同期用）
+  BoolColumn get isDeleted => boolean().withDefault(const Constant(false))();
+
   DateTimeColumn get updatedAt => dateTime()();
 }
 
@@ -203,6 +240,10 @@ class MinistryRoles extends Table {
   DateTimeColumn get endDate => dateTime().nullable()();
   
   DateTimeColumn get createdAt => dateTime()();
+  
+  /// 削除フラグ（同期用）
+  BoolColumn get isDeleted => boolean().withDefault(const Constant(false))();
+
   DateTimeColumn get updatedAt => dateTime()();
 }
 
@@ -214,6 +255,10 @@ class FamilyRelationships extends Table {
   TextColumn get relationship => text().withLength(min: 1, max: 50)(); // e.g. "Spouse", "Parent"
   
   DateTimeColumn get createdAt => dateTime()();
+  
+  /// 削除フラグ（同期用）
+  BoolColumn get isDeleted => boolean().withDefault(const Constant(false))();
+
   DateTimeColumn get updatedAt => dateTime()();
 }
 
@@ -225,6 +270,10 @@ class PastoralLogs extends Table {
   TextColumn get content => text()();
   
   DateTimeColumn get createdAt => dateTime()();
+  
+  /// 削除フラグ（同期用）
+  BoolColumn get isDeleted => boolean().withDefault(const Constant(false))();
+
   DateTimeColumn get updatedAt => dateTime()();
 }
 
@@ -236,6 +285,10 @@ class CustomCategories extends Table {
   IntColumn get displayOrder => integer().withDefault(const Constant(0))();
   BoolColumn get isActive => boolean().withDefault(const Constant(true))();
   DateTimeColumn get createdAt => dateTime()();
+  
+  /// 削除フラグ（同期用）
+  BoolColumn get isDeleted => boolean().withDefault(const Constant(false))();
+
   DateTimeColumn get updatedAt => dateTime()();
 }
 
@@ -246,6 +299,57 @@ class CustomMinistryGroups extends Table {
   TextColumn get color => text().nullable()();
   IntColumn get displayOrder => integer().withDefault(const Constant(0))();
   BoolColumn get isActive => boolean().withDefault(const Constant(true))();
+  DateTimeColumn get createdAt => dateTime()();
+  
+  /// 削除フラグ（同期用）
+  BoolColumn get isDeleted => boolean().withDefault(const Constant(false))();
+
+  DateTimeColumn get updatedAt => dateTime()();
+}
+
+/// ゲスト（新来者・非対面）登録テーブル
+class AttendanceGuests extends Table {
+  /// ID
+  IntColumn get id => integer().autoIncrement()();
+
+  /// 出席記録ID
+  IntColumn get attendanceId =>
+      integer().references(AttendanceRecords, #id)();
+
+  /// ゲスト名（メモ・備忘録用）
+  TextColumn get guestName => text().withLength(min: 1, max: 100)();
+
+  /// 大人男性数
+  IntColumn get adultMaleCount => integer().withDefault(const Constant(0))();
+
+  /// 大人女性数
+  IntColumn get adultFemaleCount => integer().withDefault(const Constant(0))();
+
+  /// 子供男性数
+  IntColumn get childMaleCount => integer().withDefault(const Constant(0))();
+
+  /// 子供女性数
+  IntColumn get childFemaleCount => integer().withDefault(const Constant(0))();
+
+  /// 作成日時
+  DateTimeColumn get createdAt => dateTime()();
+
+  /// 削除フラグ（同期用）
+  BoolColumn get isDeleted => boolean().withDefault(const Constant(false))();
+
+  /// 更新日時
+  DateTimeColumn get updatedAt => dateTime()();
+}
+
+/// システム設定テーブル
+class SystemSettings extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get churchName => text().withDefault(const Constant('Shepherd'))();
+  BoolColumn get isSetupCompleted => boolean().withDefault(const Constant(false))();
+
+  /// 削除フラグ（同期用）
+  BoolColumn get isDeleted => boolean().withDefault(const Constant(false))();
+
   DateTimeColumn get createdAt => dateTime()();
   DateTimeColumn get updatedAt => dateTime()();
 }

@@ -12,7 +12,9 @@ final authRepositoryProvider = Provider<AuthRepository>((ref) {
   final prefs = ref.watch(sharedPreferencesProvider);
 
   switch (mode) {
+    case AppMode.unconfigured:
     case AppMode.standaloneLocal:
+    case AppMode.googleDriveSync:
       return LocalAuthRepository(prefs);
     case AppMode.cloudSync:
       // 後で実際のWordPress URLに差し替え

@@ -29,18 +29,12 @@ class _WelcomeSyncScreenState extends ConsumerState<WelcomeSyncScreen> {
     setState(() => _isLoading = true);
     try {
       // 1. まずモードを設定
-      // Note: ref leads to disposal if redirect happens, so we capture necessary objects if needed.
-      // But setMode usually won't redirect AWAY from WelcomeSyncScreen if not authenticated yet.
       await ref.read(appModeProvider.notifier).setMode(AppMode.googleDriveSync);
       
       if (!mounted) return;
 
       // 2. ログイン実行
-      // SyncNotifier.signIn already calls autoSync() internally.
       await ref.read(syncNotifierProvider.notifier).signIn();
-      
-      // After signIn, RouterNotifier will likely trigger a redirect because isAuthenticated is now true.
-      // This widget will be unmounted.
       
       if (mounted) {
         final syncState = ref.read(syncNotifierProvider);
@@ -51,11 +45,45 @@ class _WelcomeSyncScreenState extends ConsumerState<WelcomeSyncScreen> {
         }
       }
     } catch (e) {
+      final errorMsg = e.toString();
+      // 他の端末でロックされている場合（サービス側で"他の端末"という文字列を含めている）
+      if (errorMsg.contains('他の端末') && mounted) {
+        final result = await showDialog<bool>(
+          context: context,
+          barrierDismissible: false,
+          builder: (context) => AlertDialog(
+            title: const Text('編集ロックの衝突'),
+            content: Text('$e\n\n強制的にロックを解除して同期を続行しますか？\n（他の端末で未保存のデータがある場合、失われる可能性があります）'),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context, false),
+                child: const Text('キャンセル'),
+              ),
+              ElevatedButton(
+                onPressed: () => Navigator.pop(context, true),
+                style: ElevatedButton.styleFrom(backgroundColor: Colors.red, foregroundColor: Colors.white),
+                child: const Text('強制解除して同期'),
+              ),
+            ],
+          ),
+        );
+
+        if (result == true && mounted) {
+          // 強制解除を実行
+          final success = await ref.read(syncNotifierProvider.notifier).forceReleaseLock();
+          if (success && mounted) {
+            // 再試行
+            await _handleGoogleDriveSignIn();
+            return;
+          }
+        }
+      }
+
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('エラーが発生しました: $e')),
         );
-        // 失敗した場合は未設定に戻す
+        // 失敗した場合は未設定に戻す（ロック衝突でキャンセルした場合も含む）
         await ref.read(appModeProvider.notifier).setMode(AppMode.unconfigured);
       }
     } finally {

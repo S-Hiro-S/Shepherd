@@ -76,6 +76,7 @@ class _MembersScreenState extends ConsumerState<MembersScreen> {
           notes: result['notes'] as String?,
           gender: result['gender'] as Gender?,
           photoUrl: result['photoUrl'] as String?,
+          isInSeparateList: result['isInSeparateList'] as bool? ?? false,
         );
         
         // 写真ファイルがあれば保存してメンバーを更新
@@ -135,6 +136,7 @@ class _MembersScreenState extends ConsumerState<MembersScreen> {
           deathDate: Value(result['deathDate'] as DateTime?),
           notes: Value(result['notes'] as String?),
           gender: Value(result['gender'] as Gender?),
+          isInSeparateList: result['isInSeparateList'] as bool? ?? false,
           updatedAt: DateTime.now(),
         );
 
@@ -503,6 +505,22 @@ class _MembersScreenState extends ConsumerState<MembersScreen> {
                           member: member,
                           onTap: () => context.push('/members/${member.id}'),
                           onEdit: () => _showEditMemberDialog(member),
+                          onToggleSeparateList: () async {
+                            await ref.read(memberNotifierProvider.notifier).updateMember(
+                              member.copyWith(isInSeparateList: !member.isInSeparateList)
+                            );
+                            if (context.mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(member.isInSeparateList 
+                                    ? '${member.name}さんを通常リストに戻しました' 
+                                    : '${member.name}さんを別帳簿に移動しました'
+                                  ),
+                                  duration: const Duration(seconds: 2),
+                                ),
+                              );
+                            }
+                          },
                         );
                       },
                     );

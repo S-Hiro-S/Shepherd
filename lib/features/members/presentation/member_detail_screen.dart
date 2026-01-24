@@ -8,11 +8,11 @@ import '../../../../database/app_database.dart';
 import '../../../../providers/member_provider.dart';
 import '../../../../providers/member_detail_provider.dart';
 import '../../../../theme/app_colors.dart';
-import '../../../../models/auth_user.dart';
 import '../../../../models/member_category.dart';
 import '../../../../models/ministry_group.dart';
 import '../../../../models/gender.dart';
-import '../../../../features/auth/providers/auth_provider.dart';
+import '../../../../providers/auth_provider.dart';
+import '../../../../models/app_role.dart';
 import '../../../../widgets/custom_date_picker_field.dart';
 import 'widgets/member_edit_dialog.dart';
 import '../../../../widgets/member_avatar.dart';
@@ -33,8 +33,8 @@ class MemberDetailScreen extends ConsumerWidget {
       return const Scaffold(body: Center(child: Text('Invalid Details')));
     }
 
-    final userRole = ref.watch(userRoleProvider);
-    final isAdmin = userRole == UserRole.admin;
+    final appRole = ref.watch(authProvider);
+    final isAdmin = appRole.isAdmin;
     final allMembersAsync = ref.watch(allMembersProvider);
 
     return allMembersAsync.when(
@@ -47,7 +47,9 @@ class MemberDetailScreen extends ConsumerWidget {
           );
         }
 
-        final tabCount = isAdmin ? 4 : 3;
+        // 管理者: 4タブ (プロフ, 家族, 奉仕, ノート)
+        // その他: 3タブ (プロフ, 家族, 奉仕)
+        final tabCount = appRole.canViewSecretNotes ? 4 : 3;
 
         return DefaultTabController(
           length: tabCount,
@@ -55,18 +57,41 @@ class MemberDetailScreen extends ConsumerWidget {
             appBar: AppBar(
               title: Text(member.name),
               actions: [
-                if (isAdmin)
+                if (appRole.canEditAttendance && appRole.isAdmin) ...[
                   IconButton(
                     icon: const Icon(Icons.edit),
+                    tooltip: '基本情報を編集',
                     onPressed: () => _editMember(context, ref, member),
                   ),
+                  PopupMenuButton<String>(
+                    tooltip: 'メニュー',
+                    onSelected: (value) {
+                      if (value == 'delete') {
+                        _confirmDeleteMember(context, ref, member);
+                      }
+                    },
+                    itemBuilder: (context) => [
+                      const PopupMenuItem(
+                        value: 'delete',
+                        child: Row(
+                          children: [
+                            Icon(Icons.delete_outline, color: Colors.red, size: 20),
+                            SizedBox(width: 8),
+                            Text('このメンバーを削除', style: TextStyle(color: Colors.red)),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
               ],
               bottom: TabBar(
+                isScrollable: true,
                 tabs: [
                   const Tab(text: 'プロフィール', icon: Icon(Icons.person)),
                   const Tab(text: '家族', icon: Icon(Icons.family_restroom)),
                   const Tab(text: '奉仕履歴', icon: Icon(Icons.handshake)),
-                  if (isAdmin) const Tab(text: '牧会ノート', icon: Icon(Icons.note)),
+                  if (appRole.canViewSecretNotes) const Tab(text: '牧会ノート', icon: Icon(Icons.note)),
                 ],
               ),
             ),
@@ -75,7 +100,7 @@ class MemberDetailScreen extends ConsumerWidget {
                 _ProfileTab(member: member),
                 _FamilyTab(memberId: member.id),
                 _MinistryTab(memberId: member.id),
-                if (isAdmin) _PastoralLogTab(memberId: member.id),
+                if (appRole.canViewSecretNotes) _PastoralLogTab(memberId: member.id),
               ],
             ),
           ),
@@ -127,6 +152,44 @@ class MemberDetailScreen extends ConsumerWidget {
         if (context.mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(content: Text('エラー: $e')),
+          );
+        }
+      }
+    }
+  }
+
+  Future<void> _confirmDeleteMember(BuildContext context, WidgetRef ref, Member member) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('メンバーの削除'),
+        content: Text('「${member.name}」さんを削除してよろしいですか？\n\n※この操作によりメンバー一覧には表示されなくなりますが、過去の出席履歴などのデータは保持されます（論理削除）。'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('キャンセル'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('削除する', style: TextStyle(color: Colors.red)),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed == true && context.mounted) {
+      try {
+        await ref.read(memberNotifierProvider.notifier).deactivateMember(member.id);
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('メンバーを削除しました')),
+          );
+          context.pop(); // メンバー一覧に戻る
+        }
+      } catch (e) {
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('削除に失敗しました: $e')),
           );
         }
       }

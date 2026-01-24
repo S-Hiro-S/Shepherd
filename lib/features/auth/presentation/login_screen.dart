@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../../theme/app_colors.dart';
 import '../providers/auth_provider.dart';
+import '../../../providers/settings_provider.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
@@ -89,20 +90,26 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                             color: Colors.white,
                           ),
                           const SizedBox(height: 24),
-                          Text(
-                            'Shepherd',
-                            style: GoogleFonts.outfit(
-                              fontSize: 64,
-                              fontWeight: FontWeight.bold,
-                              color: Colors.white,
-                            ),
+                          Consumer(
+                            builder: (context, ref, child) {
+                              final churchName = ref.watch(churchNameProvider);
+                              return Text(
+                                churchName,
+                                style: GoogleFonts.outfit(
+                                  fontSize: 64,
+                                  fontWeight: FontWeight.bold,
+                                  color: Colors.white,
+                                ),
+                                textAlign: TextAlign.center,
+                              );
+                            },
                           ),
                           const SizedBox(height: 16),
                           Text(
                             '教会出席管理・メンバー管理システム',
                             style: GoogleFonts.notoSansJp(
                               fontSize: 20,
-                              color: Colors.white.withOpacity(0.8),
+                              color: Colors.white.withValues(alpha: 0.8),
                               letterSpacing: 2,
                             ),
                           ),

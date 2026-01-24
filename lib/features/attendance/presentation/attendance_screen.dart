@@ -1,18 +1,30 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'dart:async';
 import 'package:intl/intl.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:drift/drift.dart' show Value;
 import 'widgets/attendance_member_card.dart';
-import '../../../../widgets/custom_date_picker_field.dart';
 import '../../../../providers/member_provider.dart';
 import '../../../../providers/meeting_type_provider.dart';
 import '../../../../providers/attendance_provider.dart';
-import '../../../../theme/app_colors.dart';
 import '../../../../database/app_database.dart';
 import '../../../../models/member_category.dart';
+import '../../../../models/ministry_group.dart';
+import '../../../../providers/settings_provider.dart';
+import '../../../../providers/sync_provider.dart';
+import '../../../../models/sync_status.dart';
+import '../../../../models/attendance_method.dart';
+import '../../../../theme/app_colors.dart';
 
 class AttendanceScreen extends ConsumerStatefulWidget {
-  const AttendanceScreen({super.key});
+  final int? initialMeetingTypeId;
+  final DateTime? initialDate;
+
+  const AttendanceScreen({
+    super.key, 
+    this.initialMeetingTypeId, 
+    this.initialDate,
+  });
 
   @override
   ConsumerState<AttendanceScreen> createState() => _AttendanceScreenState();
@@ -21,23 +33,216 @@ class AttendanceScreen extends ConsumerStatefulWidget {
 class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
   final TextEditingController _searchController = TextEditingController();
   final TextEditingController _memoController = TextEditingController();
+  final TextEditingController _amountController = TextEditingController();
+  late DateTime _currentTime;
+  Timer? _timer;
+  String _selectedFilter = '☆'; // Default to '☆'
+  MemberCategory? _selectedCategory;
+  MinistryGroup? _selectedGroup;
+
+  static const List<String> _kanaFilters = [
+    '全部', '☆', 'あ', 'か', 'さ', 'た', 'な', 'は', 'ま', 'や', 'ら', 'わ', '別帳簿'
+  ];
+
+  static const Map<String, List<String>> _kanaRanges = {
+    'あ': ['あ', 'い', 'う', 'え', 'お'],
+    'か': ['か', 'き', 'く', 'け', 'こ', 'が', 'ぎ', 'ぐ', 'げ', 'ご'],
+    'さ': ['さ', 'し', 'す', 'せ', 'そ', 'ざ', 'じ', 'ず', 'ぜ', 'ぞ'],
+    'た': ['た', 'ち', 'つ', 'て', 'と', 'だ', 'ぢ', 'づ', 'で', 'ど'],
+    'な': ['な', 'に', 'ぬ', 'ね', 'の'],
+    'は': ['は', 'ひ', 'ふ', 'へ', 'ほ', 'ば', 'び', 'ぶ', 'べ', 'ぼ', 'ぱ', 'ぴ', 'ぷ', 'ぺ', 'ぽ'],
+    'ま': ['ま', 'み', 'む', 'め', 'も'],
+    'や': ['や', 'ゆ', 'よ'],
+    'ら': ['ら', 'り', 'る', 'れ', 'ろ'],
+    'わ': ['わ', 'を', 'ん'],
+  };
 
   @override
   void initState() {
     super.initState();
-    // 初期データのロード
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-       // 日付はProviderの初期値(現在)を使用
-       // 集会種別は後でロードされるか、ユーザーが選択
+    _currentTime = DateTime.now();
+    _selectedFilter = '☆'; 
+    _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (mounted) {
+        setState(() {
+          _currentTime = DateTime.now();
+        });
+      }
     });
+
+    // Initialize from arguments if provided
+    if (widget.initialMeetingTypeId != null && widget.initialDate != null) {
+      Future.microtask(() {
+        ref.read(selectedDateProvider.notifier).state = widget.initialDate!;
+        ref.read(selectedMeetingTypeIdProvider.notifier).state = widget.initialMeetingTypeId;
+        _loadInitialData();
+      });
+    } else {
+      // Load initial data based on existing provider state (e.g. from Selection Screen)
+      Future.microtask(() => _loadInitialData());
+    }
   }
 
-  
-  
+  Future<void> _loadInitialData() async {
+    final meetingTypeId = ref.read(selectedMeetingTypeIdProvider);
+    if (meetingTypeId != null) {
+      await ref.read(attendanceNotifierProvider.notifier).loadExistingAttendance();
+      if (mounted) {
+        _memoController.text = ref.read(attendanceMemoProvider);
+        final amount = ref.read(offeringAmountProvider) ?? 0;
+        _updateAmountDisplay(amount);
+      }
+    }
+  }
+
   void _onMeetingTypeChanged(int? value) async {
     ref.read(selectedMeetingTypeIdProvider.notifier).state = value;
     await ref.read(attendanceNotifierProvider.notifier).loadExistingAttendance();
-    _memoController.text = ref.read(attendanceMemoProvider);
+    if (mounted) {
+      _memoController.text = ref.read(attendanceMemoProvider);
+      
+      // Update amount controller
+      final amount = ref.read(offeringAmountProvider) ?? 0;
+      _updateAmountDisplay(amount);
+    }
+  }
+
+  Timer? _debounceTimer;
+
+  void _updateAmountDisplay(int amount) {
+    if (amount == 0) {
+      if (_amountController.text.isNotEmpty && _amountController.text != '0') {
+         // If user typed "0", leave it. If it was "100" and became 0, clear it?
+         // Simpler: If amount is 0, text should be empty to show hint.
+         // But if user is typing "0", let them? 
+         // If came from external (DB), 0 means empty.
+         _amountController.text = '';
+      }
+      return;
+    }
+    
+    final formatter = NumberFormat('#,###');
+    final formatted = formatter.format(amount);
+    
+    if (_amountController.text != formatted) {
+      _amountController.value = TextEditingValue(
+        text: formatted,
+        selection: TextSelection.collapsed(offset: formatted.length),
+      );
+    }
+  }
+
+  void _showAddGuestDialog() {
+    final recordAsync = ref.read(currentAttendanceRecordProvider);
+    int adultCount = ref.read(manualAdultCountProvider);
+    int childCount = ref.read(manualChildCountProvider);
+
+    showDialog(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setState) => AlertDialog(
+          title: const Text('ゲスト・人数カウント'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text('出席者数を調整してください', style: TextStyle(color: Colors.grey)),
+              const SizedBox(height: 24),
+              // Adult Counter
+              _buildCounterRow(context, '大人', adultCount, (val) => setState(() => adultCount = val)),
+              const Divider(height: 32),
+              // Child Counter
+              _buildCounterRow(context, '子供', childCount, (val) => setState(() => childCount = val)),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('キャンセル'),
+            ),
+            ElevatedButton(
+              onPressed: () async {
+                // Update providers
+                ref.read(manualAdultCountProvider.notifier).state = adultCount;
+                ref.read(manualChildCountProvider.notifier).state = childCount;
+                ref.read(isSummaryOnlyProvider.notifier).state = true;
+                
+                // Save
+                await ref.read(attendanceNotifierProvider.notifier).saveAttendance(
+                  isSummaryOnly: true,
+                  manualAdultCount: adultCount,
+                  manualChildCount: childCount,
+                  updateAttendanceMembers: false,
+                );
+                
+                if (context.mounted) Navigator.pop(context);
+              },
+              child: const Text('保存'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCounterRow(BuildContext context, String label, int value, Function(int) onChanged) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Text(label, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+        const Spacer(),
+        IconButton(
+          icon: const Icon(Icons.remove_circle_outline, size: 32, color: Colors.grey),
+          onPressed: () {
+            if (value > 0) onChanged(value - 1);
+          },
+        ),
+        GestureDetector(
+          onTap: () async {
+            // Show simple number input dialog
+            final controller = TextEditingController(text: value.toString());
+            final newValue = await showDialog<int>(
+              context: context,
+              builder: (context) => AlertDialog(
+                title: Text('$labelの人数'),
+                content: TextField(
+                  controller: controller,
+                  keyboardType: TextInputType.number,
+                  autofocus: true,
+                  decoration: const InputDecoration(suffixText: '名'),
+                  onSubmitted: (v) => Navigator.pop(context, int.tryParse(v) ?? value),
+                ),
+                actions: [
+                  TextButton(onPressed: () => Navigator.pop(context), child: const Text('キャンセル')),
+                  TextButton(
+                    onPressed: () => Navigator.pop(context, int.tryParse(controller.text) ?? value),
+                    child: const Text('OK'),
+                  ),
+                ],
+              ),
+            );
+            if (newValue != null) {
+              onChanged(newValue);
+            }
+          },
+          child: Container(
+            width: 60,
+            alignment: Alignment.center,
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            decoration: BoxDecoration(
+              border: Border.all(color: Colors.grey.withValues(alpha: 0.3)),
+              borderRadius: BorderRadius.circular(4),
+            ),
+            child: Text('$value', textAlign: TextAlign.center, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+          ),
+        ),
+        IconButton(
+          icon: const Icon(Icons.add_circle_outline, size: 32, color: Colors.green),
+          onPressed: () {
+            onChanged(value + 1);
+          },
+        ),
+      ],
+    );
   }
 
   void _showMemoDialog() {
@@ -69,312 +274,466 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final selectedDate = ref.watch(selectedDateProvider);
     final selectedMeetingTypeId = ref.watch(selectedMeetingTypeIdProvider);
-    
     final meetingTypesAsync = ref.watch(activeMeetingTypesProvider);
     final membersAsync = ref.watch(allMembersProvider);
+    final canEdit = ref.watch(canEditProvider);
+    final syncStatus = ref.watch(syncNotifierProvider).status;
+    final isConflict = syncStatus == SyncStatus.conflict;
+    final isReadOnly = !canEdit || isConflict;
+
+    // Listen to changes from elsewhere (e.g. loaded from DB)
+    ref.listen<int?>(offeringAmountProvider, (prev, next) {
+      if (next != null) {
+        _updateAmountDisplay(next);
+      }
+    });
+
+    // Get selected meeting name
+    final selectedMeetingName = meetingTypesAsync.when(
+      data: (types) {
+        final type = types.where((t) => t.id == selectedMeetingTypeId).firstOrNull;
+        return type?.name ?? '未選択';
+      },
+      loading: () => '読み込み中...',
+      error: (_, __) => 'エラー',
+    );
 
     return Scaffold(
+      backgroundColor: const Color(0xFFF2F2F2),
       body: Column(
         children: [
           // Header Area
           Container(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-            color: AppColors.surface,
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+            decoration: const BoxDecoration(
+              color: Colors.white,
+              border: Border(bottom: BorderSide(color: Color(0xFFE0E0E0))),
+            ),
             child: Column(
               children: [
-                // Date + Meeting Type (top row)
+                // Row 1: Church/Meeting Name (Left) and DateTime (Right)
                 Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // Date Selector
-                    Expanded(
-                      flex: 2,
-                      child: CustomDatePickerField(
-                        labelText: '',
-                        initialDate: selectedDate,
-                        onDateChanged: (date) async {
-                          if (date != null && date != selectedDate) {
-                            ref.read(selectedDateProvider.notifier).state = date;
-                            await ref.read(attendanceNotifierProvider.notifier).loadExistingAttendance();
-                            _memoController.text = ref.read(attendanceMemoProvider);
-                          }
-                        },
-                      ),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Consumer(
+                          builder: (context, ref, _) {
+                            final churchName = ref.watch(churchNameProvider);
+                            return Text(churchName, style: const TextStyle(fontSize: 12, color: Colors.grey));
+                          },
+                        ),
+                        // 集会名は固定表示（選択不可）
+                        Text(selectedMeetingName, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: Colors.black)),
+                      ],
                     ),
-                    const SizedBox(width: 12),
-                    // Meeting Type Selector
-                    Expanded(
-                      flex: 3,
-                      child: meetingTypesAsync.when(
-                        data: (types) {
-                          final currentDay = selectedDate.weekday;
-                          
-                          final sortedTypes = List<MeetingType>.from(types);
-                          sortedTypes.sort((a, b) {
-                            final aMatches = a.dayOfWeek == currentDay;
-                            final bMatches = b.dayOfWeek == currentDay;
-                            if (aMatches && !bMatches) return -1;
-                            if (!aMatches && bMatches) return 1;
-                            
-                            final aUnassigned = a.dayOfWeek == null;
-                            final bUnassigned = b.dayOfWeek == null;
-                            if (aUnassigned && !bUnassigned) return -1;
-                            if (!aUnassigned && bUnassigned) return 1;
-                            
-                            return a.displayOrder.compareTo(b.displayOrder);
-                          });
-
-                          final exactMatches = types.where((t) => t.dayOfWeek == currentDay).toList();
-                          
-                          WidgetsBinding.instance.addPostFrameCallback((_) {
-                            if (selectedMeetingTypeId == null && exactMatches.isNotEmpty) {
-                              _onMeetingTypeChanged(exactMatches.first.id);
-                            } else if (selectedMeetingTypeId == null && sortedTypes.isNotEmpty) {
-                              _onMeetingTypeChanged(sortedTypes.first.id);
-                            }
-                          });
-                          
-                          return DropdownButtonFormField<int>(
-                            value: selectedMeetingTypeId,
-                            decoration: const InputDecoration(
-                              contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                              border: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(8))),
-                              isDense: true,
-                            ),
-                            hint: const Text('集会を選択', style: TextStyle(fontSize: 13)),
-                            style: const TextStyle(fontSize: 13, color: AppColors.textPrimary),
-                            items: sortedTypes.map((type) {
-                              final isMatch = type.dayOfWeek == currentDay;
-                              return DropdownMenuItem<int>(
-                                value: type.id,
-                                child: Text(
-                                  type.name + (isMatch ? ' (本日)' : ''),
-                                  style: TextStyle(
-                                    fontWeight: isMatch ? FontWeight.bold : FontWeight.normal,
-                                    color: isMatch ? AppColors.primary : null,
-                                    fontSize: 13,
-                                  ),
-                                ),
-                              );
-                            }).toList(),
-                            onChanged: _onMeetingTypeChanged,
-                          );
-                        },
-                        loading: () => const SizedBox(height: 40, child: Center(child: CircularProgressIndicator(strokeWidth: 2))),
-                        error: (_, __) => const Text('エラー'),
+                    GestureDetector(
+                      onTap: _showMemoDialog,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          Text(
+                            DateFormat('yyyy年M月d日(E)', 'ja').format(_currentTime),
+                            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: Colors.black),
+                          ),
+                          Text(
+                            DateFormat('HH:mm:ss').format(_currentTime),
+                            style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Colors.black, fontFamily: 'monospace'),
+                          ),
+                        ],
                       ),
                     ),
                   ],
                 ),
+                const SizedBox(height: 12),
+                
+                // Row 2: Filters (Unified Row)
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: [
+                      // Kana Filters
+                      ..._kanaFilters.map((filter) {
+                        final isSelected = _selectedFilter == filter;
+                        return Padding(
+                          padding: const EdgeInsets.only(right: 6),
+                          child: ChoiceChip(
+                            label: filter == '☆' 
+                              ? Text('☆のみ', style: TextStyle(color: isSelected ? Colors.white : isSelected == false ? Colors.amber : Colors.black, fontWeight: FontWeight.bold, fontSize: 13)) 
+                              : Text(filter, style: TextStyle(color: isSelected ? Colors.white : Colors.black, fontSize: 13)),
+                            selected: isSelected,
+                            onSelected: (v) => setState(() => _selectedFilter = filter),
+                            selectedColor: const Color(0xFF4A6741), // Deep green like image
+                            backgroundColor: Colors.white,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(4),
+                              side: BorderSide(color: Colors.grey.shade300),
+                            ),
+                            showCheckmark: false,
+                          ),
+                        );
+                      }).toList(),
+                    ],
+                  ),
+                ),
                 const SizedBox(height: 8),
-                // Filter + Search (second row)
+
+                // Row 3: Search & Advanced Filters
                 Row(
                   children: [
-                    // Category Filter
+                    // Name Search
+                    Expanded(
+                      flex: 2,
+                      child: Container(
+                        height: 38,
+                        decoration: BoxDecoration(
+                          color: Colors.grey.withValues(alpha: 0.08),
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: TextField(
+                          controller: _searchController,
+                          decoration: const InputDecoration(
+                            hintText: '名前で検索...',
+                            prefixIcon: Icon(Icons.search, size: 18, color: Colors.grey),
+                            border: InputBorder.none,
+                            contentPadding: EdgeInsets.symmetric(vertical: 9),
+                          ),
+                          onChanged: (_) => setState(() {}),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    
+                    // Member Category Filter
                     Expanded(
                       flex: 1,
-                      child: Consumer(
-                        builder: (context, ref, child) {
-                          final selectedCategory = ref.watch(selectedCategoryProvider);
-                          return DropdownButtonFormField<MemberCategory?>(
-                            value: selectedCategory,
-                            decoration: InputDecoration(
-                              contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                              border: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(8))),
-                              isDense: true,
-                              prefixIcon: Icon(PhosphorIconsRegular.funnel, size: 18),
-                            ),
-                            style: const TextStyle(fontSize: 13, color: AppColors.textPrimary),
+                       child: Container(
+                        height: 38,
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: Colors.grey.shade300),
+                        ),
+                        child: DropdownButtonHideUnderline(
+                          child: DropdownButton<MemberCategory?>(
+                            value: _selectedCategory,
+                            isExpanded: true,
+                            hint: const Text('会員種別でフィルタリング', style: TextStyle(fontSize: 12)),
                             items: [
-                              const DropdownMenuItem<MemberCategory?>(value: null, child: Text('全て', style: TextStyle(fontSize: 13))),
-                              ...MemberCategory.values.map((category) {
-                                return DropdownMenuItem<MemberCategory?>(
-                                  value: category,
-                                  child: Text(category.label, style: const TextStyle(fontSize: 13)),
-                                );
-                              }),
+                              const DropdownMenuItem(value: null, child: Text('会員種別でフィルタリング', style: TextStyle(fontSize: 12))),
+                              ...MemberCategory.values.map((c) => DropdownMenuItem(value: c, child: Text(c.label, style: const TextStyle(fontSize: 12)))),
                             ],
-                            onChanged: (value) {
-                              ref.read(selectedCategoryProvider.notifier).state = value;
+                            onChanged: (v) => setState(() => _selectedCategory = v),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+
+                    // Ministry Group Filter
+                    Expanded(
+                      flex: 1,
+                      child: Container(
+                        height: 38,
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: Colors.grey.shade300),
+                        ),
+                        child: DropdownButtonHideUnderline(
+                          child: DropdownButton<MinistryGroup?>(
+                            value: _selectedGroup,
+                            isExpanded: true,
+                            hint: const Text('区分でフィルタリング', style: TextStyle(fontSize: 12)),
+                            items: [
+                              const DropdownMenuItem(value: null, child: Text('区分でフィルタリング', style: TextStyle(fontSize: 12))),
+                              ...MinistryGroup.values.map((g) => DropdownMenuItem(value: g, child: Text(g.label, style: const TextStyle(fontSize: 12)))),
+                            ],
+                            onChanged: (v) => setState(() => _selectedGroup = v),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          
+          // Member List
+          Expanded(
+            child: selectedMeetingTypeId == null
+                ? const Center(child: Text('集会を選択してください'))
+                : membersAsync.when(
+                    data: (members) {
+                      final regulars = ref.watch(meetingRegularsProvider).value ?? [];
+                      final attendanceMap = ref.watch(selectedAttendanceMapProvider);
+                      
+                      // Filter logic
+                      var filtered = members.where((m) {
+                        // 1. Deceased members are ALWAYS hidden in attendance
+                        if (m.deathDate != null) return false;
+
+                        // 2. Separate List Logic
+                        if (_selectedFilter == '別帳簿') {
+                          // Only show separate list members
+                          if (!m.isInSeparateList) return false;
+                        } else {
+                          // Hide separate list members in normal views (All, Star, Kana)
+                          if (m.isInSeparateList) return false;
+                        }
+
+                        // Search filter
+                        final search = m.name.contains(_searchController.text) || (m.furigana?.contains(_searchController.text) ?? false);
+                        if (!search) return false;
+
+                        // Selection filter
+                        if (_selectedFilter == '☆' && !regulars.contains(m.id)) return false;
+
+                        // Type filters
+                        if (_selectedCategory != null && m.category != _selectedCategory) return false;
+                        if (_selectedGroup != null && m.ministryGroup != _selectedGroup) return false;
+                        
+                        // Kana filter
+                        if (_selectedFilter != '全部' && _selectedFilter != '☆' && _selectedFilter != '別帳簿') {
+                          final range = _kanaRanges[_selectedFilter] ?? [];
+                          final furigana = m.furigana ?? '';
+                          if (furigana.isEmpty) return false;
+                          if (!range.any((char) => furigana.startsWith(char))) return false;
+                        }
+
+                        return true;
+                      }).toList();
+
+                      // Sort: Always Alphabetical (Furigana)
+                      filtered.sort((a, b) => (a.furigana ?? a.name).compareTo(b.furigana ?? b.name));
+
+                      return LayoutBuilder(
+                        builder: (context, constraints) {
+                          // 幅に応じて列数を調整
+                          final crossAxisCount = (constraints.maxWidth / 200).floor().clamp(2, 8);
+                          return GridView.builder(
+                            padding: const EdgeInsets.all(12),
+                            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                              crossAxisCount: crossAxisCount,
+                              childAspectRatio: 2.2,
+                              crossAxisSpacing: 8,
+                              mainAxisSpacing: 8,
+                            ),
+                            itemCount: filtered.length,
+                            itemBuilder: (context, index) {
+                              final m = filtered[index];
+                                return AttendanceMemberCard(
+                                  member: m,
+                                  currentMethod: attendanceMap[m.id],
+                                  isRegular: regulars.contains(m.id),
+                                onMethodChanged: isReadOnly ? (_) {} : (method) {
+                                  if (method == null) {
+                                    ref.read(selectedAttendanceMapProvider.notifier).remove(m.id);
+                                  } else {
+                                    ref.read(selectedAttendanceMapProvider.notifier).setAttendance(m.id, method);
+                                  }
+                                  // Auto Save
+                                  ref.read(attendanceNotifierProvider.notifier).saveAttendance();
+                                },
+                                onToggleRegular: isReadOnly ? () {} : () {
+                                  ref.read(attendanceNotifierProvider.notifier).toggleRegular(m.id);
+                                  // Auto Save
+                                  ref.read(attendanceNotifierProvider.notifier).saveAttendance();
+                                },
+                                );
                             },
                           );
                         },
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    // Search Bar
-                    Expanded(
-                      flex: 2,
-                      child: TextField(
-                        controller: _searchController,
-                        decoration: InputDecoration(
-                          hintText: '検索...',
-                          hintStyle: const TextStyle(fontSize: 13),
-                          prefixIcon: Icon(PhosphorIconsRegular.magnifyingGlass, size: 18),
-                          filled: true,
-                          fillColor: AppColors.background,
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(8),
-                            borderSide: BorderSide.none,
-                          ),
-                          contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                          isDense: true,
-                        ),
-                        style: const TextStyle(fontSize: 13),
-                        onChanged: (value) => setState(() {}),
-                      ),
-                    ),
-                    // Memo toggle button
-                    const SizedBox(width: 8),
-                    IconButton(
-                      icon: Icon(
-                        _memoController.text.isNotEmpty ? PhosphorIconsFill.note : PhosphorIconsRegular.note,
-                        color: _memoController.text.isNotEmpty ? AppColors.primary : AppColors.textTertiary,
-                        size: 20,
-                      ),
-                      tooltip: '集会メモ',
-                      onPressed: () => _showMemoDialog(),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-          
-          const Divider(height: 1),
-
-          // Member List
-          Expanded(
-            child: membersAsync.when(
-              data: (members) {
-                final selectedCategory = ref.watch(selectedCategoryProvider);
-                final regularsAsync = ref.watch(meetingRegularsProvider);
-                final regulars = regularsAsync.value ?? [];
-                
-                // Sorting & Filtering
-                final filteredMembers = members.where((m) {
-                  final matchesSearch = m.name.contains(_searchController.text) || 
-                         (m.furigana?.contains(_searchController.text) ?? false);
-                  final matchesCategory = selectedCategory == null || m.category == selectedCategory;
-                  return matchesSearch && matchesCategory;
-                }).toList();
-                
-                // Sort: Regulars first, then Kana
-                filteredMembers.sort((a, b) {
-                  final isARegular = regulars.contains(a.id);
-                  final isBRegular = regulars.contains(b.id);
-                  
-                  if (isARegular && !isBRegular) return -1;
-                  if (!isARegular && isBRegular) return 1;
-                  
-                  // Same regular status, sort by Kana
-                  return (a.furigana ?? a.name).compareTo(b.furigana ?? b.name);
-                });
-
-                final attendanceMap = ref.watch(selectedAttendanceMapProvider);
-
-                return LayoutBuilder(
-                  builder: (context, constraints) {
-                    final crossAxisCount = constraints.maxWidth > 800 ? 3 : 2; // 2列以上保証
-                    return GridView.builder(
-                      padding: const EdgeInsets.all(12),
-                      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                        crossAxisCount: crossAxisCount,
-                        childAspectRatio: 1.8,
-                        crossAxisSpacing: 8,
-                        mainAxisSpacing: 8,
-                      ),
-                      itemCount: filteredMembers.length,
-                      itemBuilder: (context, index) {
-                        final member = filteredMembers[index];
-                        final currentMethod = attendanceMap[member.id];
-                        final isRegular = regulars.contains(member.id);
-
-                        return AttendanceMemberCard(
-                          member: member,
-                          currentMethod: currentMethod,
-                          isRegular: isRegular,
-                          onMethodChanged: (method) {
-                             if (method == null) {
-                               ref.read(selectedAttendanceMapProvider.notifier).remove(member.id);
-                             } else {
-                               ref.read(selectedAttendanceMapProvider.notifier).setAttendance(member.id, method);
-                             }
-                          },
-                          onToggleRegular: () {
-                            ref.read(attendanceNotifierProvider.notifier).toggleRegular(member.id);
-                          },
-                        );
-                      },
-                    );
-                  },
-                );
-              },
-              loading: () => const Center(child: CircularProgressIndicator()),
-              error: (e, _) => Center(child: Text('エラー: $e')),
-            ),
-          ),
-          
-          // Bottom Action Bar
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: const BoxDecoration(
-              color: AppColors.surface,
-              boxShadow: [
-                BoxShadow(
-                  color: AppColors.shadow,
-                  offset: Offset(0, -2),
-                  blurRadius: 4,
-                ),
-              ],
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: ElevatedButton.icon(
-                    onPressed: () async {
-                      if (selectedMeetingTypeId == null) return;
-                      try {
-                        await ref.read(attendanceNotifierProvider.notifier).saveAttendance();
-
-                        if (context.mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text('保存しました'),
-                              backgroundColor: AppColors.success,
-                            ),
-                          );
-                        }
-                      } catch (e) {
-                         if (context.mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: Text('エラー: $e'),
-                              backgroundColor: AppColors.error,
-                            ),
-                          );
-                        }
-                      }
+                      );
                     },
-                    icon: const Icon(PhosphorIconsBold.floppyDisk),
-                    label: const Text('保存する'),
-                    style: ElevatedButton.styleFrom(
-                      minimumSize: const Size(double.infinity, 48),
+                    loading: () => const Center(child: CircularProgressIndicator()),
+                    error: (e, _) => Center(child: Text('Error: $e')),
+                  ),
+          ),
+          if (selectedMeetingTypeId != null)
+            Container(
+              padding: EdgeInsets.fromLTRB(16, 12, 16, 12 + MediaQuery.of(context).padding.bottom),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.05),
+                    offset: const Offset(0, -2),
+                    blurRadius: 8,
+                  ),
+                ],
+              ),
+              child: Row(
+                children: [
+                  // Amount Field
+                  Container(
+                    width: 240,
+                    height: 48,
+                    decoration: BoxDecoration(
+                      color: Colors.grey.withValues(alpha: 0.05),
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: Colors.grey.withValues(alpha: 0.3)),
+                    ),
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    child: Row(
+                      children: [
+                        const Text('献金額 ', style: TextStyle(fontSize: 12, color: Colors.grey)),
+                        Expanded(
+                          child: Consumer(
+                            builder: (context, ref, child) {
+                              return TextField(
+                                controller: _amountController,
+                                decoration: const InputDecoration(
+                                  hintText: '0',
+                                  hintStyle: TextStyle(fontSize: 14, color: Colors.grey),
+                                  border: InputBorder.none,
+                                  isDense: true,
+                                  suffixText: '円',
+                                ),
+                                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFF4A6741)),
+                                keyboardType: TextInputType.number,
+                                enabled: !isReadOnly,
+                                onChanged: isReadOnly ? null : (v) {
+                                  // Parse digits only
+                                  final clean = v.replaceAll(RegExp(r'[^0-9]'), '');
+                                  final val = int.tryParse(clean) ?? 0;
+                                  
+                                  // Update provider immediately for local state
+                                  ref.read(offeringAmountProvider.notifier).state = val;
+                                  
+                                  // Debounce heavy save operation
+                                  if (_debounceTimer?.isActive ?? false) _debounceTimer!.cancel();
+                                  _debounceTimer = Timer(const Duration(milliseconds: 1000), () {
+                                     ref.read(attendanceNotifierProvider.notifier).saveAttendance();
+                                  });
+                                },
+                              );
+                            },
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                ),
-              ],
+                  const Spacer(),
+                  // Guest Button (Centered / Main Action)
+                  ElevatedButton.icon(
+                    onPressed: isReadOnly ? null : _showAddGuestDialog,
+                    icon: const Icon(Icons.person_add),
+                    label: const Text('ゲスト追加', style: TextStyle(fontWeight: FontWeight.bold)),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: isReadOnly ? Colors.grey : Colors.orange,
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                      elevation: 0,
+                    ),
+                  ),
+                  const Spacer(),
+                  // Stats Row
+                  _buildStatsRow(),
+                ],
+              ),
             ),
-          ),
         ],
       ),
     );
   }
+
   @override
   void dispose() {
+    _timer?.cancel();
     _searchController.dispose();
     _memoController.dispose();
+    _amountController.dispose();
     super.dispose();
+  }
+
+  Widget _buildStatsRow() {
+    return Consumer(
+      builder: (context, ref, _) {
+        final isSummaryOnly = ref.watch(isSummaryOnlyProvider);
+        int adult = 0;
+        int child = 0;
+
+        if (isSummaryOnly) {
+          adult = ref.watch(manualAdultCountProvider);
+          child = ref.watch(manualChildCountProvider);
+        } else {
+          // 1. Count selected members
+          final attendanceMap = ref.watch(selectedAttendanceMapProvider);
+          final membersAsync = ref.watch(allMembersProvider);
+          
+          membersAsync.whenData((members) {
+            final memberMap = {for (var m in members) m.id: m};
+            for (final entry in attendanceMap.entries) {
+              final member = memberMap[entry.key];
+              if (member != null) {
+                if (member.ministryGroup == MinistryGroup.kodomo) {
+                  child++;
+                } else {
+                  adult++;
+                }
+              }
+            }
+          });
+
+          // 2. Add Guests from DB record if available
+          final recordAsync = ref.watch(currentAttendanceRecordProvider);
+          recordAsync.whenData((record) {
+            if (record != null) {
+              final guestsAsync = ref.watch(attendanceGuestsProvider(record.id));
+              guestsAsync.whenData((guests) {
+                for (final g in guests) {
+                  adult += (g.adultMaleCount + g.adultFemaleCount);
+                  child += (g.childMaleCount + g.childFemaleCount);
+                }
+              });
+            }
+          });
+        }
+
+        final total = adult + child;
+
+        return Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _buildStatItem('大人', adult),
+            const SizedBox(width: 16),
+            _buildStatItem('子供', child),
+            const SizedBox(width: 16),
+            _buildStatItem('合計', total, isBold: true),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _buildStatItem(String label, int count, {bool isBold = false}) {
+    return Row(
+      children: [
+        Text(
+          '$label: ',
+          style: TextStyle(
+            fontSize: 12, 
+            color: Colors.grey.shade600,
+            fontWeight: isBold ? FontWeight.bold : FontWeight.normal,
+          ),
+        ),
+        Text(
+          '$count名',
+          style: TextStyle(
+            fontSize: 16, 
+            fontWeight: FontWeight.bold,
+            color: isBold ? AppColors.primary : Colors.black87,
+          ),
+        ),
+      ],
+    );
   }
 }

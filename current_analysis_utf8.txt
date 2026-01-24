@@ -1,0 +1,8 @@
+﻿Analyzing app_database.dart...
+
+warning - app_database.dart:1079:21 - Unnecessary cast. Try removing the cast. - unnecessary_cast
+warning - app_database.dart:1080:21 - Unnecessary cast. Try removing the cast. - unnecessary_cast
+warning - app_database.dart:1084:21 - Unnecessary cast. Try removing the cast. - unnecessary_cast
+warning - app_database.dart:1085:21 - Unnecessary cast. Try removing the cast. - unnecessary_cast
+
+4 issues found.

@@ -1,4 +1,6 @@
 class MonthlyReportItem {
+  final bool isSpecialEvent;
+  final int meetingTypeId;
   final DateTime date;
   final String meetingName;
   final int adultCount;
@@ -8,6 +10,8 @@ class MonthlyReportItem {
   final String? note;
 
   MonthlyReportItem({
+    required this.isSpecialEvent,
+    required this.meetingTypeId,
     required this.date,
     required this.meetingName,
     required this.adultCount,

@@ -41,6 +41,7 @@ class _MemberEditDialogState extends State<MemberEditDialog> {
   DateTime? _joinedAt;
   File? _selectedPhotoFile;
   bool _isPickingPhoto = false;
+  bool _isInSeparateList = false;
 
   @override
   void initState() {
@@ -67,6 +68,8 @@ class _MemberEditDialogState extends State<MemberEditDialog> {
     _ministryGroup = widget.member?.ministryGroup;
     _gender = widget.member?.gender;
     _joinedAt = widget.member?.joinedAt;
+    
+    _isInSeparateList = widget.member?.isInSeparateList ?? false;
   }
 
   @override
@@ -520,6 +523,17 @@ class _MemberEditDialogState extends State<MemberEditDialog> {
                   ),
                   maxLines: 3,
                 ),
+
+                const SizedBox(height: 16),
+
+                // Separate List Toggle
+                SwitchListTile(
+                  title: const Text('別帳簿に移動'),
+                  subtitle: const Text('出席管理の通常リストに表示されなくなります'),
+                  value: _isInSeparateList,
+                  onChanged: (val) => setState(() => _isInSeparateList = val),
+                  secondary: const Icon(Icons.low_priority),
+                ),
               ],
             ),
           ),
@@ -566,6 +580,7 @@ class _MemberEditDialogState extends State<MemberEditDialog> {
                     : null,
                 'gender': _gender,
                 'joinedAt': _joinedAt,
+                'isInSeparateList': _isInSeparateList,
               });
             }
           },

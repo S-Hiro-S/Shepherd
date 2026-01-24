@@ -6,7 +6,8 @@ import '../repositories/attendance_repository.dart';
 import '../models/app_mode.dart';
 import 'app_mode_provider.dart';
 import 'member_provider.dart';
-import 'meeting_type_provider.dart';
+import '../providers/stats_provider.dart';
+import '../providers/sync_provider.dart';
 
 /// リポジトリプロバイダー
 final attendanceRepositoryProvider = Provider<AttendanceRepository>((ref) {
@@ -14,7 +15,9 @@ final attendanceRepositoryProvider = Provider<AttendanceRepository>((ref) {
   final db = ref.watch(databaseProvider);
 
   switch (mode) {
+    case AppMode.unconfigured:
     case AppMode.standaloneLocal:
+    case AppMode.googleDriveSync:
       return LocalAttendanceRepository(db);
     case AppMode.cloudSync:
       return LocalAttendanceRepository(db);
@@ -30,20 +33,29 @@ final selectedDateProvider = StateProvider<DateTime>((ref) {
 final selectedMeetingTypeIdProvider = StateProvider<int?>((ref) => null);
 
 /// 選択中のメンバー種別 (nullの場合は全種別)
-final selectedCategoryProvider = StateProvider<MemberCategory?>((ref) => null);
+final selectedCategoryProvider = StateProvider.autoDispose<MemberCategory?>((ref) => null);
 
 /// 集会メモ
-final attendanceMemoProvider = StateProvider<String>((ref) => '');
+final attendanceMemoProvider = StateProvider.autoDispose<String>((ref) => '');
 
 /// 特別集会名（特別集会の場合のみ使用）
-final specialEventNameProvider = StateProvider<String?>((ref) => null);
+final specialEventNameProvider = StateProvider.autoDispose<String?>((ref) => null);
 
 /// 献金額
-final offeringAmountProvider = StateProvider<int?>((ref) => null);
+final offeringAmountProvider = StateProvider.autoDispose<int?>((ref) => null);
+
+/// 簡易入力モードフラグ
+final isSummaryOnlyProvider = StateProvider.autoDispose<bool>((ref) => false);
+
+/// 手動入力の大人人数
+final manualAdultCountProvider = StateProvider.autoDispose<int>((ref) => 0);
+
+/// 手動入力の子供人数
+final manualChildCountProvider = StateProvider.autoDispose<int>((ref) => 0);
 
 /// 選択中のメンバーIDと出席方法のマップ
 final selectedAttendanceMapProvider =
-    StateNotifierProvider<SelectedAttendanceNotifier, Map<int, AttendanceMethod>>((ref) {
+    StateNotifierProvider.autoDispose<SelectedAttendanceNotifier, Map<int, AttendanceMethod>>((ref) {
   return SelectedAttendanceNotifier();
 });
 
@@ -64,7 +76,6 @@ class SelectedAttendanceNotifier extends StateNotifier<Map<int, AttendanceMethod
   }
   
   /// トグル（デフォルトは会堂、既に選択済みなら削除）
-  // UI側で制御するため、これはあくまで簡易的なトグル
   void toggle(int memberId) {
     if (state.containsKey(memberId)) {
       remove(memberId);
@@ -101,56 +112,13 @@ final currentAttendanceRecordProvider =
   final date = ref.watch(selectedDateProvider);
   final meetingTypeId = ref.watch(selectedMeetingTypeIdProvider);
 
-  if (meetingTypeId == null) {
-    return Stream.value(null);
-  }
+  if (meetingTypeId == null) return Stream.value(null);
 
-  return repository.watchAttendanceRecord(date, meetingTypeId);
+  final dateOnly = DateTime(date.year, date.month, date.day);
+  return repository.watchAttendanceRecord(dateOnly, meetingTypeId);
 });
 
-/// 出席記録の出席メンバーIDリスト
-final attendanceMemberIdsProvider = StreamProvider<List<int>>((ref) {
-  final repository = ref.watch(attendanceRepositoryProvider);
-  final attendanceRecord = ref.watch(currentAttendanceRecordProvider).value;
-
-  if (attendanceRecord == null) {
-    return Stream.value([]);
-  }
-
-  return repository.watchAttendanceMemberIds(attendanceRecord.id);
-});
-
-/// 選択中の集会の常連メンバーIDリスト
-final meetingRegularsProvider = StreamProvider<List<int>>((ref) {
-  final repository = ref.watch(attendanceRepositoryProvider);
-  final meetingTypeId = ref.watch(selectedMeetingTypeIdProvider);
-  final specialEventName = ref.watch(specialEventNameProvider);
-
-  if (meetingTypeId == null) {
-    return Stream.value([]);
-  }
-
-  // 特別集会の場合は「主日礼拝」のレギュラーを使用
-  if (specialEventName != null && specialEventName.isNotEmpty) {
-    final meetingTypesAsync = ref.watch(activeMeetingTypesProvider);
-    return meetingTypesAsync.when(
-      data: (types) {
-        // 主日礼拝を検索（名前に「礼拝」を含む最初の集会）
-        final shuujitsuService = types.firstWhere(
-          (t) => t.name.contains('主日') || t.name.contains('礼拝'),
-          orElse: () => types.first,
-        );
-        return repository.watchMeetingRegulars(shuujitsuService.id);
-      },
-      loading: () => Stream.value([]),
-      error: (_, __) => Stream.value([]),
-    );
-  }
-
-  return repository.watchMeetingRegulars(meetingTypeId);
-});
-
-/// 出席記録操作用Notifier
+/// 出席記録操作Notifier
 class AttendanceNotifier extends StateNotifier<AsyncValue<void>> {
   final AttendanceRepository _repository;
   final Ref _ref;
@@ -158,59 +126,65 @@ class AttendanceNotifier extends StateNotifier<AsyncValue<void>> {
   AttendanceNotifier(this._repository, this._ref) : super(const AsyncValue.data(null));
 
   /// 出席記録を保存
-  Future<void> saveAttendance() async {
-    state = const AsyncValue.loading();
-    try {
-      final date = _ref.read(selectedDateProvider);
-      final meetingTypeId = _ref.read(selectedMeetingTypeIdProvider);
-      final attendanceMap = _ref.read(selectedAttendanceMapProvider);
-
-      if (meetingTypeId == null) {
-        throw Exception('集会種別が選択されていません');
-      }
-
-      final memo = _ref.read(attendanceMemoProvider);
-      final specialEventName = _ref.read(specialEventNameProvider);
-      final offeringAmount = _ref.read(offeringAmountProvider);
-
-      await _repository.upsertAttendanceRecord(
-        date, 
-        meetingTypeId, 
-        attendanceMap, 
-        memo: memo.isNotEmpty ? memo : null,
-        specialEventName: specialEventName,
-        offeringAmount: offeringAmount,
-      );
-      
-      state = const AsyncValue.data(null);
-    } catch (e, st) {
-      state = AsyncValue.error(e, st);
-      rethrow;
-    }
-  }
-
-  /// 指定された内容で出席記録を保存（プロバイダーの状態に依存せず、引数で指定）
-  Future<void> upsertAttendanceRecord(
-    DateTime date,
-    int meetingTypeId,
-    Map<int, AttendanceMethod> attendanceMap, {
+  Future<void> saveAttendance({
+    DateTime? date,
+    int? meetingTypeId,
+    Map<int, AttendanceMethod>? attendanceMap,
     String? memo,
     String? specialEventName,
     int? offeringAmount,
     bool updateAttendanceMembers = true,
+    bool? isSummaryOnly,
+    int? manualTotalCount,
+    int? manualAdultCount,
+    int? manualChildCount,
   }) async {
     state = const AsyncValue.loading();
     try {
-      await _repository.upsertAttendanceRecord(
-        date,
-        meetingTypeId,
-        attendanceMap,
-        memo: memo,
-        specialEventName: specialEventName,
-        offeringAmount: offeringAmount,
+      final DateTime effectiveDate = date ?? _ref.read(selectedDateProvider);
+      final int? effectiveMeetingTypeId = meetingTypeId ?? _ref.read(selectedMeetingTypeIdProvider);
+      final Map<int, AttendanceMethod> effectiveAttendanceMap = attendanceMap ?? _ref.read(selectedAttendanceMapProvider);
+      final String effectiveMemo = memo ?? _ref.read(attendanceMemoProvider);
+      final String? effectiveSpecialEventName = specialEventName ?? _ref.read(specialEventNameProvider);
+      final int? effectiveOfferingAmount = offeringAmount ?? _ref.read(offeringAmountProvider);
+      final bool effectiveIsSummaryOnly = isSummaryOnly ?? _ref.read(isSummaryOnlyProvider);
+      final int effectiveManualAdultCount = manualAdultCount ?? _ref.read(manualAdultCountProvider);
+      final int effectiveManualChildCount = manualChildCount ?? _ref.read(manualChildCountProvider);
+      final int effectiveManualTotalCount = manualTotalCount ?? (effectiveManualAdultCount + effectiveManualChildCount);
+
+      if (effectiveMeetingTypeId == null) {
+        throw Exception('集会種別が選択されていません');
+      }
+
+      final recordId = await _repository.upsertAttendanceRecord(
+        effectiveDate,
+        effectiveMeetingTypeId,
+        effectiveAttendanceMap,
+        memo: effectiveMemo,
+        specialEventName: effectiveSpecialEventName,
+        offeringAmount: effectiveOfferingAmount,
         updateAttendanceMembers: updateAttendanceMembers,
+        isSummaryOnly: effectiveIsSummaryOnly,
+        manualTotalCount: effectiveIsSummaryOnly ? effectiveManualTotalCount : null,
+        manualAdultCount: effectiveIsSummaryOnly ? effectiveManualAdultCount : null,
+        manualChildCount: effectiveIsSummaryOnly ? effectiveManualChildCount : null,
       );
+
+      _ref.invalidate(attendanceRecordsForMonthProvider(effectiveDate));
+      _ref.invalidate(thisWeekAttendanceRecordsProvider);
+      _ref.invalidate(currentAttendanceRecordProvider);
+      _ref.invalidate(monthlyReportProvider);
+      _ref.invalidate(attendanceTrendProvider); // Added this based on similar invalidations
+      _ref.invalidate(thisWeekTotalAttendanceProvider); // Keep this as it's a direct stat
+      _ref.invalidate(recentAttendanceRecordsProvider); // Keep this as it's a direct stat
+      if (recordId > 0) {
+        _ref.invalidate(attendeesForRecordProvider(recordId));
+        _ref.invalidate(attendanceGuestsProvider(recordId));
+      }
       state = const AsyncValue.data(null);
+
+      // 同期を実行 (非同期で投げておく)
+      _ref.read(syncNotifierProvider.notifier).sync();
     } catch (e, st) {
       state = AsyncValue.error(e, st);
       rethrow;
@@ -233,15 +207,28 @@ class AttendanceNotifier extends StateNotifier<AsyncValue<void>> {
       final attendanceMap = await _repository.getAttendanceDetails(record.id);
       _ref.read(selectedAttendanceMapProvider.notifier).setAll(attendanceMap);
       _ref.read(attendanceMemoProvider.notifier).state = record.memo ?? '';
-      // DBに保存されている特別集会名でプロバイダーを更新（念のため）
       if (record.specialEventName != null) {
         _ref.read(specialEventNameProvider.notifier).state = record.specialEventName;
       }
       _ref.read(offeringAmountProvider.notifier).state = record.offeringAmount;
+      _ref.read(isSummaryOnlyProvider.notifier).state = record.isSummaryOnly;
+      
+      if (record.isSummaryOnly) {
+        // 簡易入力モードの場合、手動入力された人数をプロバイダにセット
+        _ref.read(manualAdultCountProvider.notifier).state = record.manualAdultCount ?? record.totalCount; // 既存データ救済
+        _ref.read(manualChildCountProvider.notifier).state = record.manualChildCount ?? 0;
+      } else {
+        _ref.read(manualAdultCountProvider.notifier).state = 0;
+        _ref.read(manualChildCountProvider.notifier).state = 0;
+      }
     } else {
       _ref.read(selectedAttendanceMapProvider.notifier).clear();
       _ref.read(attendanceMemoProvider.notifier).state = '';
+      _ref.read(specialEventNameProvider.notifier).state = null;
       _ref.read(offeringAmountProvider.notifier).state = null;
+      _ref.read(isSummaryOnlyProvider.notifier).state = false;
+      _ref.read(manualAdultCountProvider.notifier).state = 0;
+      _ref.read(manualChildCountProvider.notifier).state = 0;
     }
   }
 
@@ -250,11 +237,38 @@ class AttendanceNotifier extends StateNotifier<AsyncValue<void>> {
     try {
       final meetingTypeId = _ref.read(selectedMeetingTypeIdProvider);
       if (meetingTypeId == null) return;
-      
       await _repository.toggleMeetingRegular(meetingTypeId, memberId);
+      _ref.invalidate(meetingRegularsProvider); // 再取得を促す
+      // 同期を実行
+      _ref.read(syncNotifierProvider.notifier).sync();
     } catch (e) {
       rethrow;
     }
+  }
+
+  // --- ゲスト（新来者）関連 ---
+
+  Future<int> upsertGuest(AttendanceGuestsCompanion guest) async {
+    final id = await _repository.upsertAttendanceGuest(guest);
+    _ref.invalidate(thisWeekTotalAttendanceProvider);
+    // 月次レポートなども影響を受けるため invalidate
+    _ref.invalidate(monthlyReportProvider);
+    _ref.invalidate(attendanceTrendProvider);
+    
+    // 同期を実行
+    _ref.read(syncNotifierProvider.notifier).sync();
+    
+    return id;
+  }
+
+  Future<void> deleteGuest(int guestId) async {
+    await _repository.deleteAttendanceGuest(guestId);
+    _ref.invalidate(thisWeekTotalAttendanceProvider);
+    _ref.invalidate(monthlyReportProvider);
+    _ref.invalidate(attendanceTrendProvider);
+
+    // 同期を実行
+    _ref.read(syncNotifierProvider.notifier).sync();
   }
 }
 
@@ -263,6 +277,15 @@ final attendanceNotifierProvider =
     StateNotifierProvider<AttendanceNotifier, AsyncValue<void>>((ref) {
   final repository = ref.watch(attendanceRepositoryProvider);
   return AttendanceNotifier(repository, ref);
+});
+
+/// 常連メンバーIDリストのProvider
+final meetingRegularsProvider = StreamProvider<List<int>>((ref) {
+  final repository = ref.watch(attendanceRepositoryProvider);
+  final meetingTypeId = ref.watch(selectedMeetingTypeIdProvider);
+  
+  if (meetingTypeId == null) return Stream.value([]);
+  return repository.watchMeetingRegulars(meetingTypeId);
 });
 
 /// 最近の出席記録
@@ -301,4 +324,10 @@ final attendanceRecordsForMonthProvider = StreamProvider.family<List<AttendanceR
 final attendeesForRecordProvider = FutureProvider.family<List<AttendanceMember>, int>((ref, attendanceId) async {
   final db = ref.watch(databaseProvider);
   return db.getAttendanceMembersForRecord(attendanceId);
+});
+
+/// 特定の出席記録に紐づくゲスト一覧
+final attendanceGuestsProvider = StreamProvider.family<List<AttendanceGuest>, int>((ref, attendanceId) {
+  final repository = ref.watch(attendanceRepositoryProvider);
+  return repository.watchAttendanceGuests(attendanceId);
 });
