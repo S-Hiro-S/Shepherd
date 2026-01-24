@@ -1,0 +1,194 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:google_fonts/google_fonts.dart';
+import '../../../theme/app_colors.dart';
+import '../../../providers/app_mode_provider.dart';
+import '../../../providers/sync_provider.dart';
+import '../../../models/app_mode.dart';
+
+class WelcomeSyncScreen extends ConsumerStatefulWidget {
+  const WelcomeSyncScreen({super.key});
+
+  @override
+  ConsumerState<WelcomeSyncScreen> createState() => _WelcomeSyncScreenState();
+}
+
+class _WelcomeSyncScreenState extends ConsumerState<WelcomeSyncScreen> {
+  bool _isLoading = false;
+
+  Future<void> _handleModeSelection(AppMode mode) async {
+    if (mode == AppMode.googleDriveSync) {
+      await _handleGoogleDriveSignIn();
+    } else {
+      await ref.read(appModeProvider.notifier).setMode(mode);
+      // Router will redirect to initial-setup
+    }
+  }
+
+  Future<void> _handleGoogleDriveSignIn() async {
+    setState(() => _isLoading = true);
+    try {
+      // 1. まずモードを設定
+      // Note: ref leads to disposal if redirect happens, so we capture necessary objects if needed.
+      // But setMode usually won't redirect AWAY from WelcomeSyncScreen if not authenticated yet.
+      await ref.read(appModeProvider.notifier).setMode(AppMode.googleDriveSync);
+      
+      if (!mounted) return;
+
+      // 2. ログイン実行
+      // SyncNotifier.signIn already calls autoSync() internally.
+      await ref.read(syncNotifierProvider.notifier).signIn();
+      
+      // After signIn, RouterNotifier will likely trigger a redirect because isAuthenticated is now true.
+      // This widget will be unmounted.
+      
+      if (mounted) {
+        final syncState = ref.read(syncNotifierProvider);
+        if (syncState.isAuthenticated) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Googleアカウントに接続し、データを同期しました')),
+          );
+        }
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('エラーが発生しました: $e')),
+        );
+        // 失敗した場合は未設定に戻す
+        await ref.read(appModeProvider.notifier).setMode(AppMode.unconfigured);
+      }
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: Container(
+        width: double.infinity,
+        height: double.infinity,
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            colors: [Color(0xFF2E7D32), Color(0xFF1B5E20)],
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+          ),
+        ),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 600),
+            child: Card(
+              elevation: 12,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+              child: Padding(
+                padding: const EdgeInsets.all(40.0),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.sync, size: 72, color: Color(0xFF2E7D32)),
+                    const SizedBox(height: 24),
+                    Text(
+                      'Shepherdへようこそ',
+                      style: GoogleFonts.notoSansJp(
+                        fontSize: 32,
+                        fontWeight: FontWeight.bold,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      'データの保存・同期方法を選択してください',
+                      style: GoogleFonts.notoSansJp(
+                        fontSize: 16,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                    const SizedBox(height: 48),
+                    _buildOptionCard(
+                      context,
+                      title: 'Google Driveで同期',
+                      description: '複数のデバイスでデータを共有・バックアップします。Googleログインが必要です。',
+                      icon: Icons.cloud_sync,
+                      onTap: _isLoading ? null : () => _handleModeSelection(AppMode.googleDriveSync),
+                      isPrimary: true,
+                    ),
+                    const SizedBox(height: 16),
+                    _buildOptionCard(
+                      context,
+                      title: 'このデバイスのみで使用',
+                      description: 'データは外部には保存されません。オフラインで利用可能です。',
+                      icon: Icons.phonelink_lock,
+                      onTap: _isLoading ? null : () => _handleModeSelection(AppMode.standaloneLocal),
+                    ),
+                    if (_isLoading)
+                      const Padding(
+                        padding: EdgeInsets.only(top: 24),
+                        child: CircularProgressIndicator(),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildOptionCard(
+    BuildContext context, {
+    required String title,
+    required String description,
+    required IconData icon,
+    required VoidCallback? onTap,
+    bool isPrimary = false,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(16),
+      child: Container(
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+            color: isPrimary ? const Color(0xFF2E7D32) : Colors.grey.shade300,
+            width: isPrimary ? 2 : 1,
+          ),
+          color: isPrimary ? const Color(0xFF2E7D32).withOpacity(0.05) : null,
+        ),
+        child: Row(
+          children: [
+            Icon(icon, size: 40, color: isPrimary ? const Color(0xFF2E7D32) : Colors.grey.shade600),
+            const SizedBox(width: 20),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: GoogleFonts.notoSansJp(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                      color: isPrimary ? const Color(0xFF2E7D32) : AppColors.textPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    description,
+                    style: GoogleFonts.notoSansJp(
+                      fontSize: 13,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const Icon(Icons.chevron_right, color: Colors.grey),
+          ],
+        ),
+      ),
+    );
+  }
+}

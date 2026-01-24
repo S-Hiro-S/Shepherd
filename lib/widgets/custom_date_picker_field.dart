@@ -62,9 +62,9 @@ class _CustomDatePickerFieldState extends State<CustomDatePickerField> {
 
   void _handleInputChanged() {
     final yearStr = _yearController.text;
-    final mdStr = _monthDayController.text.replaceAll('/', '');
+    final rawText = _monthDayController.text;
     
-    if (mdStr.isEmpty) {
+    if (rawText.isEmpty) {
       _currentDate = null;
       widget.onDateChanged(null);
       return;
@@ -73,17 +73,39 @@ class _CustomDatePickerFieldState extends State<CustomDatePickerField> {
     int year = int.tryParse(yearStr) ?? DateTime.now().year;
     int month = 1;
     int day = 1;
+    bool parsed = false;
 
-    if (mdStr.length >= 3) {
-      if (mdStr.length == 3) {
-        month = int.tryParse(mdStr.substring(0, 1)) ?? 1;
-        day = int.tryParse(mdStr.substring(1)) ?? 1;
-      } else {
-        month = int.tryParse(mdStr.substring(0, 2)) ?? 1;
-        day = int.tryParse(mdStr.substring(2, 4)) ?? 1;
+    // Try parsing as slash separated format "M/D" or "MM/DD"
+    if (rawText.contains('/')) {
+      final parts = rawText.split('/');
+      if (parts.length == 2) {
+        final m = int.tryParse(parts[0]);
+        final d = int.tryParse(parts[1]);
+        if (m != null && d != null) {
+          month = m;
+          day = d;
+          parsed = true;
+        }
       }
-    } else {
-      // Too short to parse fully, just ignore or partial?
+    }
+
+    // Fallback to existing digit-only parsing logic if not yet parsed
+    if (!parsed) {
+      final mdStr = rawText.replaceAll('/', '');
+      if (mdStr.length >= 3) {
+        if (mdStr.length == 3) {
+          month = int.tryParse(mdStr.substring(0, 1)) ?? 1;
+          day = int.tryParse(mdStr.substring(1)) ?? 1;
+        } else {
+          month = int.tryParse(mdStr.substring(0, 2)) ?? 1;
+          day = int.tryParse(mdStr.substring(2, 4)) ?? 1;
+        }
+        parsed = true;
+      }
+    }
+
+    if (!parsed) {
+      // Too short or invalid format to parse
       return;
     }
 
