@@ -12,6 +12,7 @@ import '../features/settings/presentation/settings_screen.dart';
 import '../features/auth/presentation/role_selection_screen.dart';
 import '../features/auth/presentation/setup_screen.dart';
 import '../features/auth/presentation/welcome_sync_screen.dart';
+import '../features/auth/presentation/login_screen.dart';
 import '../models/app_role.dart';
 import '../models/app_mode.dart';
 import '../providers/app_mode_provider.dart';
@@ -28,6 +29,10 @@ final routerProvider = Provider<GoRouter>((ref) {
     refreshListenable: routerNotifier,
     redirect: (context, state) => routerNotifier.redirect(context, state),
     routes: [
+      GoRoute(
+        path: '/login',
+        builder: (context, state) => const LoginScreen(),
+      ),
       GoRoute(
         path: '/welcome-sync',
         builder: (context, state) => const WelcomeSyncScreen(),
@@ -122,11 +127,7 @@ class RouterNotifier extends ChangeNotifier {
     final isSetup = state.uri.path == '/initial-setup';
     final isWelcome = state.uri.path == '/welcome-sync';
 
-    // --- 同期モード・ログインガード ---
-    // 1. 動作モードが未選択なら、必ずWelcome画面へ
-    if (appMode == AppMode.unconfigured) {
-      return isWelcome ? null : '/welcome-sync';
-    }
+    // --- セットアップガード ---
 
     // 2. Google Drive同期モードなのに未ログインなら、Welcome画面へ（再ログインを促す）
     if (appMode == AppMode.googleDriveSync && !syncState.isAuthenticated) {

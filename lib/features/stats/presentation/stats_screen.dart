@@ -13,6 +13,7 @@ import '../../../../models/member_category.dart';
 import '../../../../models/ministry_group.dart';
 
 import '../../../../models/gender.dart';
+import '../../attendance/presentation/widgets/attendance_detail_sheet.dart';
 
 class StatsScreen extends ConsumerStatefulWidget {
   const StatsScreen({super.key});
@@ -295,12 +296,12 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
             const SizedBox(height: 16),
             
             Container(
-              width: double.infinity,
               decoration: BoxDecoration(
                 color: Theme.of(context).cardColor,
                 borderRadius: BorderRadius.circular(16),
                 border: Border.all(color: Theme.of(context).dividerColor),
               ),
+              clipBehavior: Clip.antiAlias,
               child: _isMatrixView
                   ? _buildMatrixTable(ref)
                   : reportDataAsync.when(
@@ -312,98 +313,132 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
                     );
                   }
 
-                  return Table(
-                    columnWidths: const {
-                      0: FixedColumnWidth(75), // 週
-                      1: FlexColumnWidth(2.5), // 集会名
-                      2: FixedColumnWidth(65), // 日付
-                      3: FixedColumnWidth(55), // 大人
-                      4: FixedColumnWidth(55), // 子供
-                      5: FixedColumnWidth(65), // 合計
-                      6: FixedColumnWidth(85), // 献金
-                      7: FlexColumnWidth(3),   // 備考
-                    },
-                    border: TableBorder(
-                      horizontalInside: BorderSide(color: Theme.of(context).dividerColor, width: 0.5),
-                      verticalInside: BorderSide(color: Theme.of(context).dividerColor, width: 0.5),
-                      bottom: BorderSide(color: Theme.of(context).dividerColor, width: 0.5),
-                    ),
-                    children: [
-                      // ヘッダー行
-                      TableRow(
-                        decoration: BoxDecoration(
-                          color: Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
-                          borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
+                  return SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(minWidth: 800),
+                      child: Table(
+                        columnWidths: const {
+                          0: FixedColumnWidth(80),  // 週
+                          1: FlexColumnWidth(3),    // 集会名
+                          2: FixedColumnWidth(70),  // 日付
+                          3: FixedColumnWidth(60),  // 大人
+                          4: FixedColumnWidth(60),  // 子供
+                          5: FixedColumnWidth(65),  // 合計
+                          6: FixedColumnWidth(90),  // 献金
+                          7: FlexColumnWidth(4),    // 備考
+                        },
+                        border: TableBorder(
+                          horizontalInside: BorderSide(color: Theme.of(context).dividerColor, width: 0.5),
+                          verticalInside: BorderSide(color: Theme.of(context).dividerColor, width: 0.5),
+                          bottom: BorderSide(color: Theme.of(context).dividerColor, width: 0.5),
                         ),
-                        children: const [
-                          _HeaderCell('週'),
-                          _HeaderCell('集会名'),
-                          _HeaderCell('日付'),
-                          _HeaderCell('大人'),
-                          _HeaderCell('子供'),
-                          _HeaderCell('合計'),
-                          _HeaderCell('献金'),
-                          _HeaderCell('備考'),
+                        children: [
+                          // ヘッダー行
+                          TableRow(
+                            decoration: BoxDecoration(
+                              color: Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
+                              borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
+                            ),
+                            children: const [
+                              _HeaderCell('週'),
+                              _HeaderCell('集会名'),
+                              _HeaderCell('日付'),
+                              _HeaderCell('大人'),
+                              _HeaderCell('子供'),
+                              _HeaderCell('合計'),
+                              _HeaderCell('献金'),
+                              _HeaderCell('備考'),
+                            ],
+                          ),
+                          // データ行
+                          ...weeks.expand((week) => week.items.asMap().entries.map((entry) {
+                            final index = entry.key;
+                            final item = entry.value;
+                            final isFirstInWeek = index == 0;
+    
+                            return TableRow(
+                              children: [
+                                // 週
+                                TableCell(
+                                  verticalAlignment: TableCellVerticalAlignment.middle,
+                                  child: isFirstInWeek 
+                                    ? Padding(
+                                        padding: const EdgeInsets.all(8.0),
+                                        child: Text('第${week.weekNumber}週', 
+                                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
+                                          textAlign: TextAlign.center,
+                                        ),
+                                      )
+                                    : const SizedBox.shrink(),
+                                ),
+                                // 集会名
+                                TableCell(
+                                  verticalAlignment: TableCellVerticalAlignment.middle,
+                                  child: InkWell(
+                                    onTap: () => _showAttendanceDetail(
+                                      context, 
+                                      item.attendanceId, 
+                                      item.meetingName, 
+                                      item.date, 
+                                      item.meetingTypeId, 
+                                      item.isSpecialEvent ? item.meetingName.replaceAll('特別集会：', '') : null
+                                    ),
+                                    child: Padding(
+                                      padding: const EdgeInsets.all(8.0),
+                                      child: Text(item.meetingName, style: const TextStyle(fontWeight: FontWeight.bold)),
+                                    ),
+                                  ),
+                                ),
+                                // 日付 (中央寄せ・数字右詰め)
+                                TableCell(
+                                  verticalAlignment: TableCellVerticalAlignment.middle,
+                                  child: InkWell(
+                                    onTap: () => _showAttendanceDetail(
+                                      context, 
+                                      item.attendanceId, 
+                                      item.meetingName, 
+                                      item.date, 
+                                      item.meetingTypeId, 
+                                      item.isSpecialEvent ? item.meetingName.replaceAll('特別集会：', '') : null
+                                    ),
+                                    child: Center(
+                                      child: Container(
+                                        width: 50,
+                                        alignment: Alignment.centerRight,
+                                        padding: const EdgeInsets.only(right: 8, top: 8, bottom: 8),
+                                        child: Text('${item.date.month}/${item.date.day}'),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                _DataCell(item.adultCount.toString(), align: TextAlign.right),
+                                _DataCell(item.childCount.toString(), align: TextAlign.right),
+                                _DataCell(
+                                  item.totalCount.toString(), 
+                                  align: TextAlign.right, 
+                                  isBold: true,
+                                  onTap: () => _showAttendanceDetail(
+                                    context, 
+                                    item.attendanceId, 
+                                    item.meetingName, 
+                                    item.date, 
+                                    item.meetingTypeId, 
+                                    item.isSpecialEvent ? item.meetingName.replaceAll('特別集会：', '') : null
+                                  ),
+                                ),
+                                _DataCell(
+                                  item.offeringAmount != null ? NumberFormat('#,###').format(item.offeringAmount) : '-',
+                                  align: TextAlign.right,
+                                  fontSize: 12,
+                                ),
+                                _DataCell(item.note ?? '', fontSize: 12, color: Colors.grey),
+                              ],
+                            );
+                          })),
                         ],
                       ),
-                      // データ行
-                      ...weeks.expand((week) => week.items.asMap().entries.map((entry) {
-                        final index = entry.key;
-                        final item = entry.value;
-                        final isFirstInWeek = index == 0;
-
-                        return TableRow(
-                          children: [
-                            // 週
-                            TableCell(
-                              verticalAlignment: TableCellVerticalAlignment.middle,
-                              child: isFirstInWeek 
-                                ? Padding(
-                                    padding: const EdgeInsets.all(8.0),
-                                    child: Text('第${week.weekNumber}週', 
-                                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
-                                      textAlign: TextAlign.center,
-                                    ),
-                                  )
-                                : const SizedBox.shrink(),
-                            ),
-                            // 集会名 (1行に収める)
-                            TableCell(
-                              verticalAlignment: TableCellVerticalAlignment.middle,
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
-                                child: FittedBox(
-                                  fit: BoxFit.scaleDown,
-                                  alignment: Alignment.centerLeft,
-                                  child: Text(item.meetingName, style: const TextStyle(fontWeight: FontWeight.bold)),
-                                ),
-                              ),
-                            ),
-                            // 日付 (中央寄せ・数字右詰め)
-                            TableCell(
-                              verticalAlignment: TableCellVerticalAlignment.middle,
-                              child: Center(
-                                child: Container(
-                                  width: 50,
-                                  alignment: Alignment.centerRight,
-                                  padding: const EdgeInsets.only(right: 8),
-                                  child: Text('${item.date.month}/${item.date.day}'),
-                                ),
-                              ),
-                            ),
-                            _DataCell(item.adultCount.toString(), align: TextAlign.right),
-                            _DataCell(item.childCount.toString(), align: TextAlign.right),
-                            _DataCell(item.totalCount.toString(), align: TextAlign.right, isBold: true),
-                            _DataCell(
-                              item.offeringAmount != null ? NumberFormat('#,###').format(item.offeringAmount) : '-',
-                              align: TextAlign.right,
-                              fontSize: 12,
-                            ),
-                            _DataCell(item.note ?? '', fontSize: 12, color: Colors.grey),
-                          ],
-                        );
-                      })),
-                    ],
+                    ),
                   );
                 },
                 loading: () => const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator())),
@@ -454,9 +489,17 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
                     DataCell(Text(item.meetingName, style: const TextStyle(fontWeight: FontWeight.bold))),
                     ...List.generate(5, (index) {
                       final weekNum = index + 1;
-                      final count = item.weeklyCounts[weekNum];
+                      final reportItem = item.weeklyItems[weekNum];
                       return DataCell(
-                        Text(count != null ? '$count' : '-', style: TextStyle(color: count == null ? Colors.grey : null)),
+                        Text(reportItem != null ? '${reportItem.totalCount}' : '-', style: TextStyle(color: reportItem == null ? Colors.grey : null)),
+                        onTap: reportItem != null ? () => _showAttendanceDetail(
+                          context, 
+                          reportItem.attendanceId, 
+                          reportItem.meetingName, 
+                          reportItem.date, 
+                          reportItem.meetingTypeId, 
+                          reportItem.isSpecialEvent ? reportItem.meetingName.replaceAll('特別集会：', '') : null
+                        ) : null,
                       );
                     }),
                     DataCell(Text(item.average.toStringAsFixed(1), style: const TextStyle(fontWeight: FontWeight.bold))),
@@ -494,12 +537,12 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
             ),
             const SizedBox(height: 12),
             Container(
-              width: double.infinity,
               decoration: BoxDecoration(
                 color: Theme.of(context).cardColor,
                 borderRadius: BorderRadius.circular(16),
                 border: Border.all(color: Theme.of(context).dividerColor),
               ),
+              clipBehavior: Clip.antiAlias,
               child: SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
                 child: ConstrainedBox(
@@ -926,6 +969,27 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
       ],
     );
   }
+
+  void _showAttendanceDetail(BuildContext context, int attendanceId, String meetingName, DateTime date, int meetingTypeId, String? specialEventName) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      builder: (context) => DraggableScrollableSheet(
+        initialChildSize: 0.7,
+        minChildSize: 0.5,
+        maxChildSize: 0.95,
+        expand: false,
+        builder: (context, scrollController) => AttendanceDetailSheet(
+          attendanceId: attendanceId,
+          meetingName: meetingName,
+          date: date,
+          meetingTypeId: meetingTypeId,
+          specialEventName: specialEventName,
+          scrollController: scrollController,
+        ),
+      ),
+    );
+  }
 }
 
 class _MeetingAverageData {
@@ -1050,6 +1114,7 @@ class _DataCell extends StatelessWidget {
   final TextAlign align;
   final double? fontSize;
   final Color? color;
+  final VoidCallback? onTap;
 
   const _DataCell(
     this.text, {
@@ -1057,11 +1122,12 @@ class _DataCell extends StatelessWidget {
     this.align = TextAlign.left,
     this.fontSize,
     this.color,
+    this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
+    Widget content = Padding(
       padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
       child: Text(
         text,
@@ -1073,6 +1139,14 @@ class _DataCell extends StatelessWidget {
         textAlign: align,
       ),
     );
+
+    if (onTap != null) {
+      return InkWell(
+        onTap: onTap,
+        child: content,
+      );
+    }
+    return content;
   }
 }
 

@@ -15,17 +15,8 @@ export 'database_provider.dart'; // 他のファイルへの影響を最小限�
 /// リポジトリプロバイダー
 /// 現在のモードに応じて最適なリポジトリの実装を返します。
 final memberRepositoryProvider = Provider<MemberRepository>((ref) {
-  final mode = ref.watch(appModeProvider);
   final db = ref.watch(databaseProvider);
-  
-  switch (mode) {
-    case AppMode.unconfigured:
-    case AppMode.standaloneLocal:
-    case AppMode.googleDriveSync:
-      return LocalMemberRepository(db);
-    case AppMode.cloudSync:
-      return LocalMemberRepository(db);
-  }
+  return LocalMemberRepository(db);
 });
 
 /// 全アクティブメンバーをストリームで提供

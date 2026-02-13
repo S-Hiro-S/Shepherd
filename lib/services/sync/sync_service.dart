@@ -19,6 +19,9 @@ abstract class SyncService {
   
   /// サインアウト
   Future<void> signOut();
+
+  /// ログイン中のユーザーのメールアドレスを取得
+  Future<String?> getUserEmail();
   
   /// 現在のロック情報を取得
   /// 

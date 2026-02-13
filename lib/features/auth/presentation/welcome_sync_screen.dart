@@ -4,7 +4,6 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../../theme/app_colors.dart';
 import '../../../providers/app_mode_provider.dart';
 import '../../../providers/sync_provider.dart';
-import '../../../services/sync/powersync/powersync_service.dart';
 import '../../../models/app_mode.dart';
 
 class WelcomeSyncScreen extends ConsumerStatefulWidget {
@@ -20,38 +19,13 @@ class _WelcomeSyncScreenState extends ConsumerState<WelcomeSyncScreen> {
   Future<void> _handleModeSelection(AppMode mode) async {
     if (mode == AppMode.googleDriveSync) {
       await _handleGoogleDriveSignIn();
-    } else if (mode == AppMode.cloudSync) {
-      await _handleCloudSync();
     } else {
       await ref.read(appModeProvider.notifier).setMode(mode);
       // Router will redirect to initial-setup
     }
   }
 
-  Future<void> _handleCloudSync() async {
-    setState(() => _isLoading = true);
-    try {
-      // 1. PowerSync/Supabase初期化
-      await PowerSyncService().initialize();
-      
-      // 2. モード設定
-      await ref.read(appModeProvider.notifier).setMode(AppMode.cloudSync);
-      
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('クラウド同期モード(試験版)を有効にしました')),
-        );
-      }
-    } catch (e) {
-      if (mounted) {
-         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('初期化エラー: $e')),
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _isLoading = false);
-    }
-  }
+
 
   Future<void> _handleGoogleDriveSignIn() async {
     setState(() => _isLoading = true);
@@ -111,8 +85,8 @@ class _WelcomeSyncScreenState extends ConsumerState<WelcomeSyncScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('エラーが発生しました: $e')),
         );
-        // 失敗した場合は未設定に戻す（ロック衝突でキャンセルした場合も含む）
-        await ref.read(appModeProvider.notifier).setMode(AppMode.unconfigured);
+        // 失敗した場合はスタンドアロンに戻す（ロック衝突でキャンセルした場合も含む）
+        await ref.read(appModeProvider.notifier).setMode(AppMode.standaloneLocal);
       }
     } finally {
       if (mounted) setState(() => _isLoading = false);
@@ -170,14 +144,7 @@ class _WelcomeSyncScreenState extends ConsumerState<WelcomeSyncScreen> {
                       onTap: _isLoading ? null : () => _handleModeSelection(AppMode.googleDriveSync),
                       isPrimary: true,
                     ),
-                    const SizedBox(height: 16),
-                    _buildOptionCard(
-                      context,
-                      title: 'クラウド同期 (試験版)',
-                      description: 'Supabase + PowerSyncを使用したリアルタイム同期モードです。',
-                      icon: Icons.bolt,
-                      onTap: _isLoading ? null : () => _handleModeSelection(AppMode.cloudSync),
-                    ),
+
                     const SizedBox(height: 16),
                     _buildOptionCard(
                       context,

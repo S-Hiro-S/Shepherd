@@ -8,7 +8,9 @@ import './widgets/about_app_settings.dart';
 import './widgets/sync_settings.dart';
 import './widgets/theme_settings.dart';
 import './widgets/member_import_export_settings.dart';
+import '../../../../models/app_role.dart';
 import '../../../../providers/auth_provider.dart';
+import '../../../../features/auth/providers/auth_provider.dart' as feature_auth;
 import '../../../../providers/settings_provider.dart';
 
 class SettingsScreen extends ConsumerWidget {
@@ -77,28 +79,74 @@ class SettingsScreen extends ConsumerWidget {
           const SizedBox(height: 32),
           _buildSectionHeader(context, 'アカウント'),
           Card(
-            child: ListTile(
-              leading: const Icon(Icons.logout, color: Colors.blue),
-              title: const Text('役割の切り替え', style: TextStyle(color: Colors.blue)),
-              subtitle: const Text('現在の役割を終了し、役割選択画面に戻ります'),
-              onTap: () async {
-                final confirmed = await showDialog<bool>(
-                  context: context,
-                  builder: (context) => AlertDialog(
-                    title: const Text('確認'),
-                    content: const Text('現在の役割を終了し、役割選択画面に戻りますか？'),
-                    actions: [
-                      TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('キャンセル')),
-                      TextButton(
-                        onPressed: () => Navigator.pop(context, true),
-                        child: const Text('切り替える'),
+            child: Consumer(
+              builder: (context, ref, child) {
+                final role = ref.watch(authProvider);
+                final appUser = ref.watch(feature_auth.currentUserProvider);
+                
+                return Column(
+                  children: [
+                    ListTile(
+                      leading: CircleAvatar(
+                        backgroundColor: AppColors.primary.withValues(alpha: 0.1),
+                        child: Icon(
+                          role == AppRole.admin ? Icons.admin_panel_settings : Icons.person,
+                          color: AppColors.primary,
+                        ),
                       ),
-                    ],
-                  ),
+                      title: Text(appUser?.nickname ?? '現在の役割'),
+                      subtitle: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          if (appUser != null)
+                             Text(appUser.email, style: const TextStyle(fontSize: 12)),
+                          Text(
+                            role == AppRole.admin ? '管理者 (フルアクセス)' : 
+                            role == AppRole.staff ? '通常作業 (登録・編集可能)' : 
+                            role == AppRole.viewer ? '閲覧専用' : '未設定',
+                            style: const TextStyle(fontWeight: FontWeight.bold),
+                          ),
+                        ],
+                      ),
+                      trailing: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: AppColors.primary,
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                        child: Text(
+                          role.name.toUpperCase(),
+                          style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold),
+                        ),
+                      ),
+                    ),
+                    const Divider(height: 1),
+                    ListTile(
+                      leading: const Icon(Icons.logout, color: Colors.redAccent),
+                      title: const Text('役割を切り替える', style: TextStyle(color: Colors.redAccent)),
+                      subtitle: const Text('現在のセッションを終了して役割選択画面に戻ります'),
+                      onTap: () async {
+                        final confirmed = await showDialog<bool>(
+                          context: context,
+                          builder: (context) => AlertDialog(
+                            title: const Text('確認'),
+                            content: const Text('現在の役割を終了し、役割選択画面に戻りますか？'),
+                            actions: [
+                              TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('キャンセル')),
+                              TextButton(
+                                onPressed: () => Navigator.pop(context, true),
+                                child: const Text('切り替える'),
+                              ),
+                            ],
+                          ),
+                        );
+                        if (confirmed == true) {
+                          ref.read(authProvider.notifier).logout();
+                        }
+                      },
+                    ),
+                  ],
                 );
-                if (confirmed == true) {
-                  ref.read(authProvider.notifier).logout();
-                }
               },
             ),
           ),

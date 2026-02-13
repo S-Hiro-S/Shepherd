@@ -9,6 +9,7 @@ import '../../../../theme/app_colors.dart';
 import '../../../../models/attendance_method.dart';
 import '../../../../models/ministry_group.dart';
 import '../../../../providers/auth_provider.dart';
+import 'widgets/attendance_detail_sheet.dart';
 
 /// 過去の集会出席者を確認する画面
 class AttendanceHistoryScreen extends ConsumerStatefulWidget {
@@ -343,9 +344,13 @@ class _AttendanceHistoryScreenState extends ConsumerState<AttendanceHistoryScree
     final offeringController = TextEditingController(
       text: record.offeringAmount?.toString() ?? '',
     );
+    final specialEventController = TextEditingController(text: record.specialEventName);
     
     int adultCount = record.isSummaryOnly ? (record.manualAdultCount ?? record.totalCount) : 0;
     int childCount = record.isSummaryOnly ? (record.manualChildCount ?? 0) : 0;
+    
+    int selectedTypeId = record.meetingTypeId;
+    final meetingTypes = ref.read(activeMeetingTypesProvider).value ?? [];
 
     // Dialogを表示
     await showDialog(
@@ -357,7 +362,7 @@ class _AttendanceHistoryScreenState extends ConsumerState<AttendanceHistoryScree
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
+                const Text('出席記録の編集', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
                 const SizedBox(height: 4),
                 Text(
                   DateFormat('yyyy年M月d日（E）', 'ja').format(record.date),
@@ -369,6 +374,38 @@ class _AttendanceHistoryScreenState extends ConsumerState<AttendanceHistoryScree
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
+                  // 集会種別の変更
+                  DropdownButtonFormField<int>(
+                    value: selectedTypeId,
+                    decoration: const InputDecoration(
+                      labelText: '集会種別',
+                      border: OutlineInputBorder(),
+                      contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    ),
+                    items: meetingTypes.map((mt) => DropdownMenuItem(
+                      value: mt.id, 
+                      child: Text(mt.name + (mt.id == record.meetingTypeId ? ' (現在)' : '')),
+                    )).toList(),
+                    onChanged: (val) {
+                      if (val != null) {
+                        setDialogState(() => selectedTypeId = val);
+                      }
+                    },
+                  ),
+                  const SizedBox(height: 16),
+                  
+                  // 特別集会名
+                  TextField(
+                    controller: specialEventController,
+                    decoration: const InputDecoration(
+                      labelText: '特別集会名（オプション）',
+                      hintText: '例: クリスマス礼拝',
+                      border: OutlineInputBorder(),
+                      isDense: true,
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+
                   if (record.isSummaryOnly) ...[
                     const Text('簡易入力モード（人数固定）', style: TextStyle(color: Colors.orange, fontSize: 12, fontWeight: FontWeight.bold)),
                     const SizedBox(height: 12),
@@ -462,13 +499,34 @@ class _AttendanceHistoryScreenState extends ConsumerState<AttendanceHistoryScree
                     final memo = noteController.text.trim();
                     final offeringText = offeringController.text.trim();
                     final offeringAmount = offeringText.isNotEmpty ? int.tryParse(offeringText) : null;
+                    final newSpecialEventName = specialEventController.text.trim().isNotEmpty 
+                        ? specialEventController.text.trim() 
+                        : null;
+                    
+                    // メタデータの変更があるかチェック
+                    if (selectedTypeId != record.meetingTypeId || newSpecialEventName != record.specialEventName) {
+                       await ref.read(attendanceNotifierProvider.notifier).updateMeetingMeta(
+                         record.id,
+                         selectedTypeId,
+                         newSpecialEventName,
+                       );
+                    }
+
+                    // その他のデータの保存 (IDが変わっていない前提、もし変わっていたら上の処理でDBは更新されているが...
+                    // updateMeetingMetaは meetingTypeId を更新するので、saveAttendance で検索する際にキーが変わってしまう可能性がある。
+                    // なので、メタデータ変更後は record の中身が古くなる。
+                    // ここでは saveAttendance は「同じ recordId のレコード」を更新するロジックではなく upsert なので、
+                    // キー(date, type)が変わると新規作成されてしまう。
+                    // したがって、saveAttendance を呼ぶなら「新しい Type」で呼ぶ必要がある。
+                    // しかし updateMeetingMeta で既に Type は変わっている。
+                    // なので saveAttendance を呼ぶときは newTypeId を使う必要がある。
                     
                     await ref.read(attendanceNotifierProvider.notifier).saveAttendance(
                       date: record.date, 
-                      meetingTypeId: record.meetingTypeId, 
+                      meetingTypeId: selectedTypeId, // 新しいID
                       attendanceMap: const {}, 
                       memo: memo.isNotEmpty ? memo : null,
-                      specialEventName: record.specialEventName,
+                      specialEventName: newSpecialEventName,
                       offeringAmount: offeringAmount,
                       updateAttendanceMembers: false, // メンバーリストを上書きしない
                       isSummaryOnly: record.isSummaryOnly,
@@ -658,7 +716,7 @@ class _AttendanceHistoryScreenState extends ConsumerState<AttendanceHistoryScree
         minChildSize: 0.5,
         maxChildSize: 0.95,
         expand: false,
-        builder: (context, scrollController) => _AttendanceDetailSheet(
+        builder: (context, scrollController) => AttendanceDetailSheet(
           attendanceId: attendanceId,
           meetingName: meetingName,
           date: date,
@@ -671,139 +729,4 @@ class _AttendanceHistoryScreenState extends ConsumerState<AttendanceHistoryScree
   }
 }
 
-class _AttendanceDetailSheet extends ConsumerWidget {
-  final int attendanceId;
-  final String meetingName;
-  final DateTime date;
-  final int meetingTypeId;
-  final String? specialEventName;
-  final ScrollController scrollController;
 
-  const _AttendanceDetailSheet({
-    required this.attendanceId,
-    required this.meetingName,
-    required this.date,
-    required this.meetingTypeId,
-    this.specialEventName,
-    required this.scrollController,
-  });
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final attendeesAsync = ref.watch(attendeesForRecordProvider(attendanceId));
-    final membersAsync = ref.watch(allMembersProvider);
-    final appRole = ref.watch(authProvider);
-
-    return Container(
-      decoration: BoxDecoration(
-        color: Theme.of(context).scaffoldBackgroundColor,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
-      ),
-      child: Column(
-        children: [
-          // ハンドル
-          Container(
-            margin: const EdgeInsets.symmetric(vertical: 12),
-            width: 40,
-            height: 4,
-            decoration: BoxDecoration(
-              color: Colors.grey[400],
-              borderRadius: BorderRadius.circular(2),
-            ),
-          ),
-          // ヘッダー
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        meetingName,
-                        style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
-                      ),
-                      Text(
-                        DateFormat('yyyy年M月d日（E）', 'ja').format(date),
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Colors.grey),
-                      ),
-                    ],
-                  ),
-                ),
-                if (appRole.canEditAttendance)
-                  TextButton.icon(
-                    onPressed: () {
-                      Navigator.pop(context); // シートを閉じる
-                      
-                      final dateStr = DateFormat('yyyy-MM-dd').format(date);
-                      final uri = Uri(
-                        path: '/history/checkin/$meetingTypeId/$dateStr',
-                        queryParameters: specialEventName != null && specialEventName!.isNotEmpty 
-                            ? {'specialEventName': specialEventName} 
-                            : null,
-                      );
-                      context.push(uri.toString());
-                    },
-                    icon: const Icon(Icons.edit, size: 18),
-                    label: const Text('詳細編集'),
-                  ),
-                const SizedBox(width: 8),
-                IconButton(
-                  icon: const Icon(Icons.close),
-                  onPressed: () => Navigator.pop(context),
-                ),
-              ],
-            ),
-          ),
-          const Divider(height: 1),
-          // 出席者リスト
-          Expanded(
-            child: attendeesAsync.when(
-              data: (attendees) {
-                if (attendees.isEmpty) {
-                  return const Center(child: Text('出席者がいません'));
-                }
-                
-                return membersAsync.when(
-                  data: (members) {
-                    final memberMap = {for (var m in members) m.id: m};
-                    
-                    return ListView.separated(
-                      controller: scrollController,
-                      padding: const EdgeInsets.all(16),
-                      itemCount: attendees.length,
-                      separatorBuilder: (_, __) => const Divider(height: 1),
-                      itemBuilder: (context, index) {
-                        final attendee = attendees[index];
-                        final member = memberMap[attendee.memberId];
-                        final method = attendee.method;
-                        
-                        return ListTile(
-                          leading: CircleAvatar(
-                            backgroundColor: method?.color ?? AppColors.success,
-                            child: Icon(
-                              method?.icon ?? Icons.check,
-                              color: Colors.white,
-                              size: 20,
-                            ),
-                          ),
-                          title: Text(member?.name ?? '不明なメンバー'),
-                          subtitle: Text(method?.label ?? '出席'),
-                        );
-                      },
-                    );
-                  },
-                  loading: () => const Center(child: CircularProgressIndicator()),
-                  error: (e, _) => Center(child: Text('エラー: $e')),
-                );
-              },
-              loading: () => const Center(child: CircularProgressIndicator()),
-              error: (e, _) => Center(child: Text('エラー: $e')),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}

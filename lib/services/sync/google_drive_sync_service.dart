@@ -142,6 +142,27 @@ class GoogleDriveSyncService implements SyncService {
     }
   }
 
+  @override
+  Future<String?> getUserEmail() async {
+    try {
+      if (Platform.isWindows || Platform.isMacOS || Platform.isLinux) {
+        if (_driveApi == null) return null;
+        final about = await _driveApi!.about.get($fields: 'user(emailAddress)');
+        return about.user?.emailAddress;
+      } else {
+        if (_googleSignIn == null) return null;
+        var account = _googleSignIn!.currentUser;
+        if (account == null) {
+          account = await _googleSignIn!.signInSilently();
+        }
+        return account?.email;
+      }
+    } catch (e) {
+      print('[GoogleDriveSyncService] getUserEmail error: $e');
+      return null;
+    }
+  }
+
   /// デスクトップ用サインイン（ブラウザOAuth）
   Future<void> _signInDesktop() async {
     print('[GoogleDriveSyncService] Starting desktop OAuth flow');
@@ -242,6 +263,7 @@ class GoogleDriveSyncService implements SyncService {
     }
     _driveApi = null;
     _folderId = null;
+    _authClient = null;
     _currentStatus = SyncStatus.notAuthenticated;
   }
 
@@ -256,23 +278,43 @@ class GoogleDriveSyncService implements SyncService {
 
   /// Shepherdフォルダを取得または作成
   Future<String> _getOrCreateFolder() async {
-    if (_folderId != null) return _folderId!;
-    
     _ensureDriveApi();
+
+    // 1. キャッシュされているIDの有効性を確認
+    if (_folderId != null) {
+      try {
+        final folder = await _driveApi!.files.get(_folderId!) as drive.File;
+        if (folder.trashed != true) {
+          return _folderId!;
+        }
+        print('[Sync] Cached folder ID is trashed. Re-searching...');
+        _folderId = null;
+      } catch (e) {
+        print('[Sync] Cached folder ID is invalid (404 etc). Re-searching... Error: $e');
+        _folderId = null;
+      }
+    }
     
-    // 既存のフォルダを検索
+    // 2. 既存のフォルダを検索
     final query = "name = '$_folderName' and mimeType = 'application/vnd.google-apps.folder' and trashed = false";
     final fileList = await _driveApi!.files.list(q: query, spaces: 'drive');
     
     if (fileList.files != null && fileList.files!.isNotEmpty) {
-      _folderId = fileList.files!.first.id;
-      if (_folderId == null) {
-        throw Exception('Google Drive上のフォルダIDの取得に失敗しました。');
+      final foundId = fileList.files!.first.id;
+      if (foundId != null) {
+        // 見つかったIDが実際にアクセス可能か検証
+        try {
+          await _driveApi!.files.get(foundId);
+          _folderId = foundId;
+          return _folderId!;
+        } catch (e) {
+          print('[Sync] Found folder ID is inaccessible. Creating new one... Error: $e');
+        }
       }
-      return _folderId!;
     }
     
-    // フォルダを作成
+    // 3. フォルダを新規作成
+    print('[Sync] Creating new folder: $_folderName');
     final folder = drive.File()
       ..name = _folderName
       ..mimeType = 'application/vnd.google-apps.folder';

@@ -16,6 +16,7 @@ import '../../../../models/app_role.dart';
 import '../../../../widgets/custom_date_picker_field.dart';
 import 'widgets/member_edit_dialog.dart';
 import '../../../../widgets/member_avatar.dart';
+import '../../../../utils/date_utils.dart' as shepherd_utils;
 
 // Sentinel value for "unset" option in popup menus
 class _Unset { const _Unset(); }
@@ -291,65 +292,241 @@ Future<void> _showAddRoleDialog(BuildContext context, WidgetRef ref, int memberI
   );
 }
 
-Future<void> _showAddFamilyDialog(BuildContext context, WidgetRef ref, int memberId, List<Member> allMembers) async {
-  int? selectedMemberId;
+Future<void> _showAddFamilyDialog(BuildContext context, WidgetRef ref, Member currentMember, List<Member> allMembers) async {
+  final selectedMemberIds = <int>{};
   String relationship = '配偶者';
-  final relationships = ['配偶者', '親子', '兄弟', '親族'];
+  final relationships = ['配偶者', '子', '親', '兄弟', '親族'];
 
-  final otherMembers = allMembers.where((m) => m.id != memberId).toList();
+  final otherMembers = allMembers.where((m) => m.id != currentMember.id).toList();
+  String searchQuery = '';
+  bool filterBySurname = false;
+
+  // 名字を抽出（スペース区切りを想定）
+  String extractSurname(String name) {
+    final trimmed = name.trim();
+    final spaceIndex = trimmed.indexOf(' ');
+    final fullSpaceIndex = trimmed.indexOf('　');
+    
+    int splitIndex = -1;
+    if (spaceIndex != -1 && fullSpaceIndex != -1) {
+      splitIndex = spaceIndex < fullSpaceIndex ? spaceIndex : fullSpaceIndex;
+    } else {
+      splitIndex = spaceIndex != -1 ? spaceIndex : fullSpaceIndex;
+    }
+
+    if (splitIndex != -1) {
+      return trimmed.substring(0, splitIndex).trim();
+    }
+    return trimmed;
+  }
+
+  final surname = extractSurname(currentMember.name);
 
   await showDialog(
     context: context,
     builder: (context) => StatefulBuilder(
-      builder: (context, setState) => AlertDialog(
-        title: const Text('家族・親族を追加'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            DropdownButtonFormField<int>(
-              initialValue: selectedMemberId,
-              decoration: const InputDecoration(labelText: 'メンバーを選択'),
-              items: otherMembers.map((m) {
-                return DropdownMenuItem(
-                  value: m.id,
-                  child: Text(m.name),
-                );
-              }).toList(),
-              onChanged: (val) => setState(() => selectedMemberId = val),
+      builder: (context, setState) {
+        var filteredMembers = searchQuery.isEmpty
+            ? otherMembers
+            : otherMembers.where((m) => 
+                m.name.contains(searchQuery) || 
+                (m.furigana?.contains(searchQuery) ?? false)
+              ).toList();
+
+        if (filterBySurname && surname.isNotEmpty) {
+          filteredMembers = filteredMembers.where((m) => m.name.startsWith(surname)).toList();
+        }
+
+        return AlertDialog(
+          title: const Text('家族・親族を追加'),
+          content: SizedBox(
+            width: 400,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // メンバー選択
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Expanded(
+                      child: Text(
+                        '1. メンバーを選択 (${selectedMemberIds.length}人選択中)',
+                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    if (surname.isNotEmpty)
+                      FilterChip(
+                        label: Text('名字が「$surname」', style: const TextStyle(fontSize: 11)),
+                        selected: filterBySurname,
+                        onSelected: (val) => setState(() => filterBySurname = val),
+                        padding: EdgeInsets.zero,
+                        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                TextField(
+                  decoration: InputDecoration(
+                    hintText: '名前で検索...',
+                    prefixIcon: const Icon(Icons.search, size: 20),
+                    isDense: true,
+                    filled: true,
+                    fillColor: Colors.grey.withAlpha(25),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(8),
+                      borderSide: BorderSide.none,
+                    ),
+                  ),
+                  onChanged: (val) => setState(() => searchQuery = val),
+                ),
+                const SizedBox(height: 8),
+                Container(
+                  height: 200,
+                  decoration: BoxDecoration(
+                    border: Border.all(color: Colors.grey.withAlpha(50)),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: filteredMembers.isEmpty
+                      ? const Center(child: Text('候補がいません', style: TextStyle(color: Colors.grey, fontSize: 13)))
+                      : ListView.separated(
+                          itemCount: filteredMembers.length,
+                          separatorBuilder: (_, __) => const Divider(height: 1),
+                          itemBuilder: (context, index) {
+                            final m = filteredMembers[index];
+                            final isSelected = selectedMemberIds.contains(m.id);
+                            return ListTile(
+                              dense: true,
+                              title: Text(m.name, style: TextStyle(
+                                fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                                color: isSelected ? AppColors.primary : null,
+                              )),
+                              subtitle: m.furigana != null ? Text(m.furigana!, style: const TextStyle(fontSize: 11)) : null,
+                              selected: isSelected,
+                              onTap: () => setState(() {
+                                if (isSelected) {
+                                  selectedMemberIds.remove(m.id);
+                                } else {
+                                  selectedMemberIds.add(m.id);
+                                }
+                              }),
+                              trailing: isSelected 
+                                ? const Icon(Icons.check_circle, color: AppColors.primary, size: 20) 
+                                : const Icon(Icons.circle_outlined, color: Colors.grey, size: 20),
+                            );
+                          },
+                        ),
+                ),
+                const SizedBox(height: 16),
+                // 関係性選択
+                const Text('2. 関係を選択', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 0,
+                  children: relationships.map((r) {
+                    final isSelected = relationship == r;
+                    return ChoiceChip(
+                      label: Text(r, style: TextStyle(fontSize: 12, color: isSelected ? Colors.white : null)),
+                      selected: isSelected,
+                      selectedColor: AppColors.primary,
+                      onSelected: (val) {
+                        if (val) setState(() => relationship = r);
+                      },
+                      showCheckmark: false,
+                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    );
+                  }).toList(),
+                ),
+              ],
             ),
-            const SizedBox(height: 16),
-            DropdownButtonFormField<String>(
-              initialValue: relationship,
-              decoration: const InputDecoration(labelText: '関係'),
-              items: relationships.map((r) {
-                return DropdownMenuItem(
-                  value: r,
-                  child: Text(r),
-                );
-              }).toList(),
-              onChanged: (val) => setState(() => relationship = val!),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context), 
+              child: const Text('キャンセル', style: TextStyle(color: Colors.grey))
+            ),
+            ElevatedButton(
+              onPressed: selectedMemberIds.isEmpty ? null : () async {
+                final repository = ref.read(memberDetailRepositoryProvider);
+                final now = DateTime.now();
+                
+                // 一括保存
+                for (final id in selectedMemberIds) {
+                  await repository.insertFamily(FamilyRelationshipsCompanion.insert(
+                    fromMemberId: currentMember.id,
+                    toMemberId: id,
+                    relationship: relationship,
+                    createdAt: now,
+                    updatedAt: now,
+                  ));
+                }
+                
+                if (context.mounted) Navigator.pop(context);
+              },
+              child: Text(selectedMemberIds.isEmpty 
+                  ? '追加' 
+                  : '${selectedMemberIds.length}人を追加'),
             ),
           ],
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('キャンセル')),
-          ElevatedButton(
-            onPressed: selectedMemberId == null ? null : () async {
-              final repository = ref.read(memberDetailRepositoryProvider);
-              final now = DateTime.now();
-              await repository.insertFamily(FamilyRelationshipsCompanion.insert(
-                fromMemberId: memberId,
-                toMemberId: selectedMemberId!,
-                relationship: relationship,
-                createdAt: now,
-                updatedAt: now,
-              ));
-              if (context.mounted) Navigator.pop(context);
-            },
-            child: const Text('追加'),
+        );
+      },
+    ),
+  );
+}
+Future<void> _showEditFamilyDialog(BuildContext context, WidgetRef ref, FamilyRelationship relationshipRecord, String memberName) async {
+  String relationship = relationshipRecord.relationship;
+  final relationships = ['配偶者', '子', '親', '兄弟', '親族'];
+
+  await showDialog(
+    context: context,
+    builder: (context) => StatefulBuilder(
+      builder: (context, setState) {
+        return AlertDialog(
+          title: Text('$memberName との関係を編集'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('関係を選択', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 8,
+                runSpacing: 0,
+                children: relationships.map((r) {
+                  final isSelected = relationship == r;
+                  return ChoiceChip(
+                    label: Text(r, style: TextStyle(fontSize: 12, color: isSelected ? Colors.white : null)),
+                    selected: isSelected,
+                    selectedColor: AppColors.primary,
+                    onSelected: (val) {
+                      if (val) setState(() => relationship = r);
+                    },
+                    showCheckmark: false,
+                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  );
+                }).toList(),
+              ),
+            ],
           ),
-        ],
-      ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context), 
+              child: const Text('キャンセル', style: TextStyle(color: Colors.grey))
+            ),
+            ElevatedButton(
+              onPressed: () async {
+                final repository = ref.read(memberDetailRepositoryProvider);
+                await repository.updateFamilyRelationship(relationshipRecord.id, relationship);
+                if (context.mounted) Navigator.pop(context);
+              },
+              child: const Text('更新'),
+            ),
+          ],
+        );
+      },
     ),
   );
 }
@@ -539,9 +716,29 @@ class _ProfileTab extends ConsumerWidget {
           const SizedBox(height: 32),
           
           _SectionHeader(title: '基本情報'),
-          _InfoRow(icon: Icons.cake, label: '誕生日', value: member.birthDate != null ? dateFormatter.format(member.birthDate!) : '未登録'),
-          _InfoRow(icon: Icons.water_drop, label: '受洗日', value: member.baptismDate != null ? dateFormatter.format(member.baptismDate!) : '未登録'),
-          _InfoRow(icon: Icons.login, label: '入会・転入日', value: member.joinedAt != null ? dateFormatter.format(member.joinedAt!) : '未登録'),
+          _InfoRow(
+            icon: Icons.cake, 
+            label: '誕生日', 
+            value: member.birthDate != null 
+                ? shepherd_utils.DateUtils.formatWithJapaneseEra(member.birthDate!) 
+                : '未登録'
+          ),
+          _InfoRow(
+            icon: Icons.water_drop, 
+            label: '受洗日', 
+            value: member.baptismDate != null 
+                ? (member.birthDate != null 
+                    ? '${shepherd_utils.DateUtils.formatWithJapaneseEra(member.baptismDate!)} (受洗時 ${shepherd_utils.DateUtils.calculateAge(member.birthDate!, member.baptismDate!)}歳)'
+                    : shepherd_utils.DateUtils.formatWithJapaneseEra(member.baptismDate!))
+                : '未登録'
+          ),
+          _InfoRow(
+            icon: Icons.login, 
+            label: '入会・転入日', 
+            value: member.joinedAt != null 
+                ? shepherd_utils.DateUtils.formatWithJapaneseEra(member.joinedAt!) 
+                : '未登録'
+          ),
           if (member.favoriteHymn != null)
             _InfoRow(icon: Icons.music_note, label: '好きな讃美歌', value: member.favoriteHymn!),
           
@@ -745,7 +942,10 @@ class _TimelineItem extends StatelessWidget {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text(DateFormat('yyyy/MM/dd').format(data.date), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+                    Text(
+                      shepherd_utils.DateUtils.formatWithJapaneseEra(data.date), 
+                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)
+                    ),
                     if (onDelete != null)
                       IconButton(icon: const Icon(Icons.close, size: 14), onPressed: onDelete),
                   ],
@@ -888,62 +1088,74 @@ class _FamilyTab extends ConsumerWidget {
     final relationshipsAsync = ref.watch(familyRelationshipsProvider(memberId));
     final allMembersAsync = ref.watch(allMembersProvider);
 
-    return Scaffold(
-      floatingActionButton: allMembersAsync.when(
-        data: (members) => FloatingActionButton.extended(
-          onPressed: () => _showAddFamilyDialog(context, ref, memberId, members),
-          icon: const Icon(Icons.add),
-          label: const Text('家族を追加'),
-        ),
-        loading: () => null,
-        error: (_, __) => null,
-      ),
-      body: relationshipsAsync.when(
-        data: (rels) {
-          if (rels.isEmpty) {
-            return const Center(child: Text('家族情報の登録がありません'));
-          }
+    return relationshipsAsync.when(
+      data: (rels) {
+        return allMembersAsync.when(
+          data: (members) {
+            final currentMember = members.where((m) => m.id == memberId).firstOrNull;
+            return Scaffold(
+              floatingActionButton: currentMember != null
+                  ? FloatingActionButton.extended(
+                      onPressed: () => _showAddFamilyDialog(context, ref, currentMember, members),
+                      icon: const Icon(Icons.add),
+                      label: const Text('家族を追加'),
+                    )
+                  : null,
+              body: rels.isEmpty
+                  ? const Center(child: Text('家族情報の登録がありません'))
+                  : ListView.separated(
+                      padding: const EdgeInsets.all(16),
+                      itemCount: rels.length,
+                      separatorBuilder: (context, index) => const Divider(),
+                      itemBuilder: (context, index) {
+                        final rel = rels[index];
+                        final isFromMe = rel.fromMemberId == memberId;
+                        final displayMemberId = isFromMe ? rel.toMemberId : rel.fromMemberId;
+                        final toMember = members.where((m) => m.id == displayMemberId).firstOrNull;
 
-          return allMembersAsync.when(
-            data: (members) {
-              return ListView.separated(
-                padding: const EdgeInsets.all(16),
-                itemCount: rels.length,
-                separatorBuilder: (context, index) => const Divider(),
-                itemBuilder: (context, index) {
-                  final rel = rels[index];
-                  final displayMemberId = rel.fromMemberId == memberId ? rel.toMemberId : rel.fromMemberId;
-                  final toMember = members.where((m) => m.id == displayMemberId).firstOrNull;
+                        // 関係性の表示を視点に合わせて変換（親子関係など）
+                        String displayRelationship = rel.relationship;
+                        if (!isFromMe) {
+                          if (displayRelationship == '子') {
+                            displayRelationship = '親';
+                          } else if (displayRelationship == '親') {
+                            displayRelationship = '子';
+                          }
+                        }
 
-                  return ListTile(
-                    leading: const CircleAvatar(child: Icon(Icons.person)),
-                    title: Text(toMember?.name ?? '不明なメンバー', style: const TextStyle(fontWeight: FontWeight.bold)),
-                    subtitle: Text(rel.relationship),
-                    trailing: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if (toMember != null)
-                          IconButton(
-                            icon: const Icon(Icons.arrow_forward_ios, size: 16),
-                            onPressed: () => context.push('/members/${toMember.id}'),
+                        return ListTile(
+                          leading: const CircleAvatar(child: Icon(Icons.person)),
+                          title: Text(toMember?.name ?? '不明なメンバー', style: const TextStyle(fontWeight: FontWeight.bold)),
+                          subtitle: Text(displayRelationship),
+                          trailing: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (toMember != null)
+                                IconButton(
+                                  icon: const Icon(Icons.arrow_forward_ios, size: 16),
+                                  onPressed: () => context.push('/members/${toMember.id}'),
+                                ),
+                              IconButton(
+                                icon: const Icon(Icons.edit_outlined, size: 20, color: AppColors.primary),
+                                onPressed: () => _showEditFamilyDialog(context, ref, rel, toMember?.name ?? '不明'),
+                              ),
+                              IconButton(
+                                icon: const Icon(Icons.delete_outline, color: Colors.red),
+                                onPressed: () => _confirmDeleteRelationship(context, ref, rel.id),
+                              ),
+                            ],
                           ),
-                        IconButton(
-                          icon: const Icon(Icons.delete_outline, color: Colors.red),
-                          onPressed: () => _confirmDeleteRelationship(context, ref, rel.id),
-                        ),
-                      ],
+                        );
+                      },
                     ),
-                  );
-                },
-              );
-            },
-            loading: () => const Center(child: CircularProgressIndicator()),
-            error: (e, st) => Center(child: Text('エラー: $e')),
-          );
-        },
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, st) => Center(child: Text('エラー: $e')),
-      ),
+            );
+          },
+          loading: () => const Center(child: CircularProgressIndicator()),
+          error: (e, st) => Center(child: Text('エラー: $e')),
+        );
+      },
+      loading: () => const Center(child: CircularProgressIndicator()),
+      error: (e, st) => Center(child: Text('エラー: $e')),
     );
   }
 

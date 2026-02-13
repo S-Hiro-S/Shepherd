@@ -29,30 +29,21 @@ class AttendanceTrendData {
 class MatrixReportData {
   final int meetingTypeId;
   final String meetingName;
-  final Map<int, int> weeklyCounts; // 週番号 -> 合計人数
+  final Map<int, MonthlyReportItem> weeklyItems; // 週番号 -> Item
   final double average;
 
   MatrixReportData({
     required this.meetingTypeId,
     required this.meetingName,
-    required this.weeklyCounts,
+    required this.weeklyItems,
     required this.average,
   });
 }
 
 /// リポジトリプロバイダー
 final statsRepositoryProvider = Provider<StatsRepository>((ref) {
-  final mode = ref.watch(appModeProvider);
   final db = ref.watch(databaseProvider);
-
-  switch (mode) {
-    case AppMode.unconfigured:
-    case AppMode.standaloneLocal:
-    case AppMode.googleDriveSync:
-      return LocalStatsRepository(db);
-    case AppMode.cloudSync:
-      return LocalStatsRepository(db);
-  }
+  return LocalStatsRepository(db);
 });
 
 /// メンバー種別ごとの人数
@@ -79,8 +70,8 @@ final memberCountsByGenderProvider = FutureProvider<Map<Gender?, int>>((ref) {
   return repository.getMemberCountsByGender();
 });
 
-/// 統計計算期間（月数）: デフォルトは過去3ヶ月
-final statsPeriodMonthsProvider = StateProvider<int>((ref) => 3);
+/// 統計計算期間（月数）: デフォルトは過去1ヶ月
+final statsPeriodMonthsProvider = StateProvider<int>((ref) => 1);
 
 /// 集会種別ごとの平均出席数
 final averageAttendanceProvider = FutureProvider<Map<int, double>>((ref) async {
@@ -239,19 +230,23 @@ final monthlyMatrixReportProvider = FutureProvider.family<List<MatrixReportData>
     if (meetingItems.isEmpty) continue;
     
     final meetingName = meetingItems.first.meetingName;
-    final Map<int, int> weeklyCounts = {};
+    final Map<int, MonthlyReportItem> weeklyItems = {};
     
     // 週ごとの合計を計算
     for (final item in meetingItems) {
       final week = getWeekNum(item.date);
-      weeklyCounts[week] = (weeklyCounts[week] ?? 0) + item.totalCount;
+      // 同じ週に複数回ある場合はどうするか？
+      // Matrix表示は「週」単位なので、通常は1回。
+      // もし複数ある場合は、合計人数を表示するか、リストで持つか。
+      // ここではシンプルに「その週の最初の集会」または「合計」を表示したいが、
+      // 詳細遷移するには1つのIDが必要。
+      // ユーザーの運用上、同じ種別が週2回あるケースは稀（あるとすればMorning/Eveningなど別種別）。
+      // 後勝ちで上書きするか、もしくは特別に処理するか。
+      // 一旦、上書き（または最初）にしておく。
+      weeklyItems[week] = item;
     }
     
     // 平均を計算 (合計 / 開催回数)
-    // 週に複数回ある場合は「第1週の合計」としていいのか、それとも「開催回数」で割るのか
-    // ユーザー要望「平均」
-    // とりあえず週ごとの値の単純平均をとるか、全合計を開催回数で割るか。
-    // 「月別集会報告」のコンテキストでは全期間の平均出席人数が一般的
     final total = meetingItems.fold(0, (sum, item) => sum + item.totalCount);
     final count = meetingItems.length;
     final average = count > 0 ? total / count : 0.0;
@@ -259,7 +254,7 @@ final monthlyMatrixReportProvider = FutureProvider.family<List<MatrixReportData>
     matrixData.add(MatrixReportData(
       meetingTypeId: typeId,
       meetingName: meetingName,
-      weeklyCounts: weeklyCounts,
+      weeklyItems: weeklyItems,
       average: average,
     ));
   }

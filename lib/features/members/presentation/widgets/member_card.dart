@@ -130,7 +130,6 @@ class MemberCard extends StatelessWidget {
               
               const SizedBox(height: 8),
               
-              // Badges (Using Wrap to save vertical space)
               Wrap(
                 spacing: 4,
                 runSpacing: 4,
@@ -145,6 +144,19 @@ class MemberCard extends StatelessWidget {
                     _buildMinistryGroupBadge(context, member.ministryGroup!),
                 ],
               ),
+
+              if (member.notes != null && member.notes!.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Text(
+                  member.notes!,
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: AppColors.textTertiary,
+                    fontSize: 11,
+                  ),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ],
             ],
           ),
         ),

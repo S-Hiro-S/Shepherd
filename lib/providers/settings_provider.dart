@@ -40,6 +40,8 @@ class SystemSettingsNotifier extends StateNotifier<AsyncValue<SystemSetting?>> {
 
   Future<void> completeSetup(String churchName) async {
     await updateChurchName(churchName);
+    // 初回セットアップ時のみデフォルトデータを投入
+    await _db.seedInitialDefaults();
   }
 }
 

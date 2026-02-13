@@ -59,13 +59,20 @@ class MeetingSelectionScreen extends ConsumerWidget {
                 data: (types) {
                   final currentDay = selectedDate.weekday;
                   
-                  // 当日の曜日に合う集会を優先
-                  final sortedTypes = List.from(types);
+                  // 曜日順にソート（選択された曜日を先頭に、以降の曜日順、なしは最後）
+                  final sortedTypes = List<MeetingType>.from(types);
                   sortedTypes.sort((a, b) {
-                    final aMatches = a.dayOfWeek == currentDay;
-                    final bMatches = b.dayOfWeek == currentDay;
-                    if (aMatches && !bMatches) return -1;
-                    if (!aMatches && bMatches) return 1;
+                    int getSortKey(int? day) {
+                      if (day == null) return 99;
+                      if (day == currentDay) return 0;
+                      if (day > currentDay) return day - currentDay;
+                      return (day + 7) - currentDay;
+                    }
+
+                    final aKey = getSortKey(a.dayOfWeek);
+                    final bKey = getSortKey(b.dayOfWeek);
+                    
+                    if (aKey != bKey) return aKey.compareTo(bKey);
                     return a.displayOrder.compareTo(b.displayOrder);
                   });
 

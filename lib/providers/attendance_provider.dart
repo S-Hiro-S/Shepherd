@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:drift/drift.dart';
 import '../database/app_database.dart';
 import '../models/member_category.dart';
 import '../models/attendance_method.dart';
@@ -11,17 +12,8 @@ import '../providers/sync_provider.dart';
 
 /// リポジトリプロバイダー
 final attendanceRepositoryProvider = Provider<AttendanceRepository>((ref) {
-  final mode = ref.watch(appModeProvider);
   final db = ref.watch(databaseProvider);
-
-  switch (mode) {
-    case AppMode.unconfigured:
-    case AppMode.standaloneLocal:
-    case AppMode.googleDriveSync:
-      return LocalAttendanceRepository(db);
-    case AppMode.cloudSync:
-      return LocalAttendanceRepository(db);
-  }
+  return LocalAttendanceRepository(db);
 });
 
 /// 選択中の日付
@@ -269,6 +261,97 @@ class AttendanceNotifier extends StateNotifier<AsyncValue<void>> {
 
     // 同期を実行
     _ref.read(syncNotifierProvider.notifier).sync();
+  }
+
+  /// 簡易ゲスト入力（人数のみ）を保存
+  /// "一般ゲスト"という名前のレコードを1つ作成・更新して管理する
+  Future<void> saveGuestCounts(int adultCount, int childCount) async {
+    state = const AsyncValue.loading();
+    try {
+      final date = _ref.read(selectedDateProvider);
+      final meetingTypeId = _ref.read(selectedMeetingTypeIdProvider);
+      final specialEventName = _ref.read(specialEventNameProvider);
+
+      if (meetingTypeId == null) throw Exception('集会種別が選択されていません');
+
+      // 1. 出席記録のIDを取得（なければ作成）
+      // Note: saveAttendanceを使わずに直接リポジトリを呼ぶ（状態の無駄な更新を防ぐため）
+      // ただし、親レコードがない場合は作成が必要
+      var record = await _repository.getAttendanceRecord(date, meetingTypeId, specialEventName: specialEventName);
+      int recordId;
+
+      if (record == null) {
+        // 新規作成
+        recordId = await _repository.upsertAttendanceRecord(
+          date,
+          meetingTypeId,
+          {}, // メンバーなし
+          specialEventName: specialEventName,
+          manualAdultCount: 0,
+          manualChildCount: 0,
+          isSummaryOnly: false, // ゲストモードなので false
+        );
+      } else {
+        recordId = record.id;
+        // もし既存レコードが isSummaryOnly=true だった場合、自動的に解除するか？
+        // ユーザーの要望「ゲストは登録した人たち+ゲストの人数」なので、falseであるべき
+        if (record.isSummaryOnly) {
+           await _repository.upsertAttendanceRecord(
+            date,
+            meetingTypeId,
+            {}, // skip update
+            isSummaryOnly: false,
+            updateAttendanceMembers: false,
+           );
+        }
+      }
+
+      // 2. ゲストテーブルから「一般ゲスト」を探す
+      final guests = await _repository.getAttendanceGuests(recordId);
+      final defaultGuestName = '一般参加';
+      
+      final existingGuest = guests.where((g) => g.guestName == defaultGuestName).firstOrNull;
+      
+      // 3. Upsert
+      await upsertGuest(AttendanceGuestsCompanion(
+        id: existingGuest != null ? Value(existingGuest.id) : const Value.absent(),
+        attendanceId: Value(recordId),
+        guestName: Value(defaultGuestName),
+        adultMaleCount: Value(adultCount), // 大人＝男性カラムに寄せる（暫定）
+        childMaleCount: Value(childCount), // 子供＝男性カラムに寄せる（暫定）
+        adultFemaleCount: const Value(0),
+        childFemaleCount: const Value(0),
+      ));
+      
+      state = const AsyncValue.data(null);
+    } catch (e, st) {
+      state = AsyncValue.error(e, st);
+      rethrow;
+    }
+  }
+
+  /// 集会種別・特別集会名を変更
+  Future<void> updateMeetingMeta(int recordId, int newMeetingTypeId, String? newSpecialEventName) async {
+    state = const AsyncValue.loading();
+    try {
+      await _repository.updateAttendanceMeta(recordId, newMeetingTypeId, newSpecialEventName);
+      
+      // 関連するプロバイダを更新
+      final date = _ref.read(selectedDateProvider);
+      _ref.invalidate(attendanceRecordsForMonthProvider(date));
+      _ref.invalidate(thisWeekAttendanceRecordsProvider);
+      _ref.invalidate(recentAttendanceRecordsProvider);
+      _ref.invalidate(monthlyReportProvider);
+      _ref.invalidate(attendanceTrendProvider);
+      
+      // 同期を実行
+      _ref.read(syncNotifierProvider.notifier).sync();
+      
+      state = const AsyncValue.data(null);
+    } catch (e, st) {
+      state = AsyncValue.error(e, st);
+      rethrow;
+    }
   }
 }
 

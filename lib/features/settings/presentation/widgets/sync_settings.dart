@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import '../../../../providers/app_mode_provider.dart';
 import '../../../../providers/sync_provider.dart';
 import '../../../../models/app_mode.dart';
 import '../../../../models/sync_status.dart';
 import '../../../../models/lock_mode.dart';
 import '../../../../theme/app_colors.dart';
+import '../../../../theme/app_colors.dart';
+import '../../../../providers/database_provider.dart';
 
 class SyncSettings extends ConsumerWidget {
   const SyncSettings({super.key});
@@ -19,7 +22,7 @@ class SyncSettings extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         // モード選択
-        ...AppMode.values.where((m) => m != AppMode.cloudSync).map((mode) {
+        ...AppMode.values.map((mode) {
           return RadioListTile<AppMode>(
             title: Text(mode.label, style: const TextStyle(fontWeight: FontWeight.bold)),
             subtitle: Text(mode.description),
@@ -29,28 +32,6 @@ class SyncSettings extends ConsumerWidget {
             onChanged: (value) => _handleModeChange(context, ref, value),
           );
         }),
-        
-        // cloudSync (試験的機能)
-        RadioListTile<AppMode>(
-          title: Row(
-            children: [
-              Text(AppMode.cloudSync.label, style: const TextStyle(fontWeight: FontWeight.bold)),
-              const SizedBox(width: 8),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                decoration: BoxDecoration(
-                  color: Colors.blue.withValues(alpha: 0.2),
-                  borderRadius: BorderRadius.circular(4),
-                ),
-                child: const Text('試験版', style: TextStyle(fontSize: 10, color: Colors.blue)),
-              ),
-            ],
-          ),
-          subtitle: Text(AppMode.cloudSync.description),
-          value: AppMode.cloudSync,
-          groupValue: currentMode,
-          onChanged: (value) => _handleModeChange(context, ref, value),
-        ),
         
         // Google Drive同期の詳細設定（Google Driveモードの場合のみ表示）
         if (currentMode == AppMode.googleDriveSync) ...[
@@ -64,19 +45,30 @@ class SyncSettings extends ConsumerWidget {
           // 認証状態
           ListTile(
             leading: Icon(
-              syncState.isAuthenticated ? Icons.check_circle : Icons.account_circle,
+              syncState.isAuthenticated ? Icons.cloud_done : Icons.cloud_off,
               color: syncState.isAuthenticated ? Colors.green : Colors.grey,
             ),
-            title: Text(syncState.isAuthenticated ? 'Googleアカウント連携済み' : 'Googleアカウント未連携'),
+            title: Text(syncState.isAuthenticated ? '同期用アカウント連携済み' : '同期用アカウント未連携'),
             subtitle: syncState.isAuthenticated 
-                ? Text('同期状態: ${syncState.status.label}')
-                : const Text('同期するにはログインが必要です'),
+                ? Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (syncState.userEmail != null)
+                        Text('Google: ${syncState.userEmail!}', style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.primary)),
+                      Text('同期ステータス: ${syncState.status.label}'),
+                    ],
+                  )
+                : const Text('Google Drive同期にはログインが必要です'),
             trailing: syncState.isLoading
                 ? const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2))
-                : ElevatedButton(
+                : OutlinedButton(
                     onPressed: () => syncState.isAuthenticated
                         ? _handleSignOut(context, ref)
                         : _handleSignIn(context, ref),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: syncState.isAuthenticated ? Colors.red : AppColors.primary,
+                      side: BorderSide(color: syncState.isAuthenticated ? Colors.red : AppColors.primary),
+                    ),
                     child: Text(syncState.isAuthenticated ? 'ログアウト' : 'ログイン'),
                   ),
           ),
@@ -153,27 +145,61 @@ class SyncSettings extends ConsumerWidget {
           ],
         ],
 
-        // クラウド同期 (PowerSync) の詳細設定
-        if (currentMode == AppMode.cloudSync) ...[
-          const Divider(height: 32),
-          const Padding(
-            padding: EdgeInsets.symmetric(horizontal: 16),
-            child: Text('クラウド同期 (PowerSync)', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+
+        
+        // メンテナンス（不具合修復用）
+        const Divider(height: 32),
+        const Padding(
+          padding: EdgeInsets.symmetric(horizontal: 16),
+          child: Text('データ管理・修復', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+        ),
+        const SizedBox(height: 8),
+        ListTile(
+          leading: const Icon(Icons.build_circle_outlined, color: Colors.orange),
+          title: const Text('データの修復'),
+          subtitle: const Text('重複した集会名やメンバー種別などを統合します'),
+          trailing: OutlinedButton(
+            onPressed: () => _handleDataCleanup(context, ref),
+            child: const Text('実行'),
           ),
-          const SizedBox(height: 8),
-          
-          ListTile(
-            leading: const Icon(Icons.cloud_done, color: Colors.green),
-            title: const Text('同期有効'),
-            subtitle: const Text('リアルタイムでデータを同期しています'),
-            trailing: syncState.isLoading
-                ? const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2))
-                : const Icon(Icons.check_circle, color: Colors.green),
-          ),
-          // 将来的にステータス詳細（接続中、オフライン等）を表示
-        ],
+        ),
       ],
     );
+  }
+
+  Future<void> _handleDataCleanup(BuildContext context, WidgetRef ref) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('データの修復を実行しますか？'),
+        content: const Text('同じ名前の集会やメンバー種別が複数ある場合、それらを一つに統合します。この操作は取り消せません。'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('キャンセル')),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('実行する'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed == true) {
+      try {
+        final db = ref.read(appDatabaseProvider);
+        await db.cleanupDuplicatedMasterData();
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('データの修復が完了しました')),
+          );
+        }
+      } catch (e) {
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('修復エラー: $e')),
+          );
+        }
+      }
+    }
   }
 
   String _formatDateTime(DateTime dt) {
@@ -226,11 +252,13 @@ class SyncSettings extends ConsumerWidget {
   }
 
   Future<void> _handleSignOut(BuildContext context, WidgetRef ref) async {
+    const accountType = 'Google';
+
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('ログアウトの確認'),
-        content: const Text('Googleアカウントからログアウトしますか？\n同期機能が無効になります。'),
+        content: Text('$accountTypeアカウントからログアウトしますか？\n同期機能が無効になります。'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('キャンセル')),
           ElevatedButton(

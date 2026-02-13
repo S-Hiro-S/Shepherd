@@ -35,6 +35,7 @@ abstract class AttendanceRepository {
   Future<List<AttendanceGuest>> getAttendanceGuests(int attendanceId);
   Future<int> upsertAttendanceGuest(AttendanceGuestsCompanion guest);
   Future<void> deleteAttendanceGuest(int id);
+  Future<void> updateAttendanceMeta(int recordId, int newMeetingTypeId, String? newSpecialEventName);
 }
 
 class LocalAttendanceRepository implements AttendanceRepository {
@@ -83,6 +84,10 @@ class LocalAttendanceRepository implements AttendanceRepository {
         manualChildCount: manualChildCount,
       );
   }
+
+  @override
+  Future<void> updateAttendanceMeta(int recordId, int newMeetingTypeId, String? newSpecialEventName) =>
+      _db.updateAttendanceMeta(recordId, newMeetingTypeId, newSpecialEventName);
 
   @override
   Future<Map<int, AttendanceMethod>> getAttendanceDetails(int attendanceId) =>

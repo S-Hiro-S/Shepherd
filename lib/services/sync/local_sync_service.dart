@@ -25,6 +25,9 @@ class LocalSyncService implements SyncService {
   }
 
   @override
+  Future<String?> getUserEmail() async => null;
+
+  @override
   Future<LockInfo?> getLockInfo() async => null;
 
   @override

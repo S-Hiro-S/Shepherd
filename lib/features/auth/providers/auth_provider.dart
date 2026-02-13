@@ -1,6 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../repositories/auth_repository.dart';
-import '../../../repositories/wordpress_auth_repository.dart';
+
 import '../../../repositories/local_auth_repository.dart';
 import '../../../models/auth_user.dart';
 import '../../../models/app_mode.dart';
@@ -8,18 +8,8 @@ import '../../../providers/app_mode_provider.dart';
 
 // リポジトリプロバイダー
 final authRepositoryProvider = Provider<AuthRepository>((ref) {
-  final mode = ref.watch(appModeProvider);
   final prefs = ref.watch(sharedPreferencesProvider);
-
-  switch (mode) {
-    case AppMode.unconfigured:
-    case AppMode.standaloneLocal:
-    case AppMode.googleDriveSync:
-      return LocalAuthRepository(prefs);
-    case AppMode.cloudSync:
-      // 後で実際のWordPress URLに差し替え
-      return WordPressAuthRepository('https://your-church-site.com/wp-json/shepherd/v1', prefs);
-  }
+  return LocalAuthRepository(prefs);
 });
 
 // 現在のログインユーザーを管理するNotifier

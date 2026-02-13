@@ -5,7 +5,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:window_manager/window_manager.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'router/router.dart';
 import 'theme/app_theme.dart';
@@ -21,11 +20,7 @@ void main() async {
 
   final prefs = await SharedPreferences.getInstance();
 
-  // Supabaseの初期化 (後ほど実際のURLとキーに差し替える必要があります)
-  await Supabase.initialize(
-    url: 'https://placeholder.supabase.co',
-    anonKey: 'placeholder-anon-key',
-  );
+
 
   // 日本語ロケールを初期化
   await initializeDateFormatting('ja_JP', null);

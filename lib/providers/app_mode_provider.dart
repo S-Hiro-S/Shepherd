@@ -14,10 +14,10 @@ class AppModeNotifier extends StateNotifier<AppMode> {
 
   static AppMode _loadMode(SharedPreferences prefs) {
     final modeStr = prefs.getString(_key);
-    if (modeStr == null) return AppMode.unconfigured;
+    if (modeStr == null) return AppMode.standaloneLocal;
     return AppMode.values.firstWhere(
       (m) => m.name == modeStr,
-      orElse: () => AppMode.unconfigured,
+      orElse: () => AppMode.standaloneLocal,
     );
   }
 

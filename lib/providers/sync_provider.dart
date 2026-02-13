@@ -6,6 +6,7 @@ import 'package:uuid/uuid.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:path/path.dart' as p;
 
+
 import '../models/app_mode.dart';
 import '../models/lock_info.dart';
 import '../models/lock_mode.dart';
@@ -18,6 +19,7 @@ import '../services/sync/google_drive_sync_service.dart';
 import '../services/sync/db_comparison_service.dart';
 import 'app_mode_provider.dart';
 import 'auth_provider.dart';
+import '../features/auth/providers/auth_provider.dart';
 import 'database_provider.dart';
 
 /// デバイスIDを取得するプロバイダー（初回起動時に生成）
@@ -64,6 +66,8 @@ class SyncState {
   final LockInfo? lockInfo;
   final LockMode? currentLockMode;
   final bool isServiceReady;
+  final List<dynamic> differences; // DbDifferenceのリストを保持（循環参照回避のためdynamic）
+  final String? userEmail;
 
   SyncState({
     required this.isAuthenticated,
@@ -75,9 +79,8 @@ class SyncState {
     this.currentLockMode,
     this.isServiceReady = false,
     this.differences = const [],
+    this.userEmail,
   });
-
-  final List<dynamic> differences; // DbDifferenceのリストを保持（循環参照回避のためdynamic）
 
   factory SyncState.initial() => SyncState(
     isAuthenticated: false,
@@ -96,6 +99,7 @@ class SyncState {
     LockMode? currentLockMode,
     bool? isServiceReady,
     List<dynamic>? differences,
+    String? userEmail,
   }) {
     return SyncState(
       isAuthenticated: isAuthenticated ?? this.isAuthenticated,
@@ -107,6 +111,7 @@ class SyncState {
       currentLockMode: currentLockMode ?? this.currentLockMode,
       isServiceReady: isServiceReady ?? this.isServiceReady,
       differences: differences ?? this.differences,
+      userEmail: userEmail ?? this.userEmail,
     );
   }
 
@@ -176,6 +181,7 @@ class SyncNotifier extends StateNotifier<SyncState> {
         );
       }
     }
+
   }
 
   /// ログイン・起動時の自動ワークフロー
@@ -237,10 +243,18 @@ class SyncNotifier extends StateNotifier<SyncState> {
     state = state.copyWith(isLoading: true);
     try {
       final service = await _getService();
+      final mode = _ref.read(appModeProvider);
       final isAuth = await service.isAuthenticated();
+      
+      String? userEmail;
+      if (isAuth) {
+        userEmail = await service.getUserEmail();
+      }
+
       state = state.copyWith(
         isAuthenticated: isAuth,
         status: isAuth ? SyncStatus.synced : SyncStatus.notAuthenticated,
+        userEmail: userEmail,
         isLoading: false,
       );
     } catch (e) {
@@ -257,10 +271,17 @@ class SyncNotifier extends StateNotifier<SyncState> {
     state = state.copyWith(isLoading: true, error: null);
     try {
       final service = await _getService();
+      final mode = _ref.read(appModeProvider);
+      
       await service.signIn();
+      
+      String? userEmail = await service.getUserEmail();
+      print('[SyncNotifier] Final userEmail to set in state: $userEmail');
+
       state = state.copyWith(
         isAuthenticated: true,
         status: SyncStatus.synced,
+        userEmail: userEmail,
         isLoading: false,
       );
       
@@ -280,15 +301,20 @@ class SyncNotifier extends StateNotifier<SyncState> {
     state = state.copyWith(isLoading: true);
     try {
       final service = await _getService();
+      final mode = _ref.read(appModeProvider);
+      
       await service.signOut();
+      
       state = state.copyWith(
         isAuthenticated: false,
         status: SyncStatus.notAuthenticated,
+        userEmail: null,
         isLoading: false,
       );
     } catch (e) {
       state = state.copyWith(
         error: _sanitizeError(e.toString()),
+        status: SyncStatus.error,
         isLoading: false,
       );
     }

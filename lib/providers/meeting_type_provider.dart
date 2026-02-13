@@ -7,17 +7,8 @@ import 'app_mode_provider.dart';
 
 /// リポジトリプロバイダー
 final masterRepositoryProvider = Provider<MasterRepository>((ref) {
-  final mode = ref.watch(appModeProvider);
   final db = ref.watch(databaseProvider);
-
-  switch (mode) {
-    case AppMode.unconfigured:
-    case AppMode.standaloneLocal:
-    case AppMode.googleDriveSync:
-      return LocalMasterRepository(db);
-    case AppMode.cloudSync:
-      return LocalMasterRepository(db);
-  }
+  return LocalMasterRepository(db);
 });
 
 /// 全アクティブ集会種別をストリームで提供

@@ -53,9 +53,8 @@ class AppDatabase extends _$AppDatabase {
     return MigrationStrategy(
       onCreate: (Migrator m) async {
         await m.createAll();
-        await _insertDefaultMeetingTypes();
-        await _insertDefaultCategories();
-        await _insertDefaultMinistryGroups();
+        // 以前はここでシーディングを行っていたが、クラウド同期時の競合を防ぐため
+        // セットアップ画面での明示的な実行に変更。
       },
       onUpgrade: (Migrator m, int from, int to) async {
         if (from < 2) {
@@ -105,15 +104,9 @@ class AppDatabase extends _$AppDatabase {
         if (from < 10) {
           await m.createTable(customCategories);
           await m.createTable(customMinistryGroups);
-          await _insertDefaultCategories();
-          await _insertDefaultMinistryGroups();
         }
         if (from < 11) {
-          // Fix corrupted Japanese text from v10 migration
-          await delete(customCategories).go();
-          await delete(customMinistryGroups).go();
-          await _insertDefaultCategories();
-          await _insertDefaultMinistryGroups();
+          // 不要な再シーディングを削除
         }
         if (from < 12) {
           // Remove 会 suffix from group names
@@ -239,45 +232,208 @@ class AppDatabase extends _$AppDatabase {
     );
   }
 
+  /// 初回起動時などの初期データ作成
+  Future<void> seedInitialDefaults() async {
+    await _insertDefaultMeetingTypes();
+    await _insertDefaultCategories();
+    await _insertDefaultMinistryGroups();
+  }
+
   Future<void> _insertDefaultMeetingTypes() async {
     final now = DateTime.now();
+    // 固定IDを使用することで、同期時の競合や名前のズレを根本的に防止する
     final defaults = [
-      MeetingTypesCompanion.insert(name: '主日礼拝', dayOfWeek: const Value(7), color: const Value('#6366F1'), displayOrder: const Value(0), createdAt: now, updatedAt: now),
-      MeetingTypesCompanion.insert(name: '祈祷会', dayOfWeek: const Value(3), color: const Value('#3B82F6'), displayOrder: const Value(1), createdAt: now, updatedAt: now),
-      MeetingTypesCompanion.insert(name: '教会学校', dayOfWeek: const Value(7), color: const Value('#10B981'), displayOrder: const Value(2), createdAt: now, updatedAt: now),
-      MeetingTypesCompanion.insert(name: '青年会', color: const Value('#8B5CF6'), displayOrder: const Value(3), createdAt: now, updatedAt: now),
-      MeetingTypesCompanion.insert(name: '役員会', color: const Value('#F59E0B'), displayOrder: const Value(4), createdAt: now, updatedAt: now),
-      MeetingTypesCompanion.insert(name: '家庭集会', color: const Value('#EC4899'), displayOrder: const Value(5), createdAt: now, updatedAt: now),
+      MeetingType(id: 1, name: '主日礼拝', dayOfWeek: 7, color: '#6366F1', displayOrder: 0, createdAt: now, updatedAt: now, isActive: true, isDeleted: false),
+      MeetingType(id: 2, name: '祈祷会', dayOfWeek: 4, color: '#3B82F6', displayOrder: 1, createdAt: now, updatedAt: now, isActive: true, isDeleted: false),
+      MeetingType(id: 3, name: '教会学校', dayOfWeek: 7, color: '#10B981', displayOrder: 2, createdAt: now, updatedAt: now, isActive: true, isDeleted: false),
+      MeetingType(id: 4, name: '家庭集会', dayOfWeek: null, color: '#F59E0B', displayOrder: 3, createdAt: now, updatedAt: now, isActive: true, isDeleted: false),
+      MeetingType(id: 5, name: '役員会', dayOfWeek: null, color: '#8B5CF6', displayOrder: 4, createdAt: now, updatedAt: now, isActive: true, isDeleted: false),
+      MeetingType(id: 6, name: '夕拝', dayOfWeek: 7, color: '#EC4899', displayOrder: 5, createdAt: now, updatedAt: now, isActive: true, isDeleted: false),
+      MeetingType(id: 7, name: '特別集会', dayOfWeek: null, color: '#F97316', displayOrder: 6, createdAt: now, updatedAt: now, isActive: true, isDeleted: false),
+      MeetingType(id: 8, name: '中高生クラス', dayOfWeek: 7, color: '#14B8A6', displayOrder: 7, createdAt: now, updatedAt: now, isActive: true, isDeleted: false),
     ];
-    await batch((batch) => batch.insertAll(meetingTypes, defaults));
+
+    await batch((batch) {
+      //すでにあるIDは無視（ユーザーによる変更を尊重）
+      batch.insertAll(meetingTypes, defaults, mode: InsertMode.insertOrIgnore);
+    });
   }
 
   Future<void> _insertDefaultCategories() async {
     final now = DateTime.now();
     final defaults = [
-      CustomCategoriesCompanion.insert(name: '現住陪餐会員', color: const Value('#6366F1'), displayOrder: const Value(0), createdAt: now, updatedAt: now),
-      CustomCategoriesCompanion.insert(name: '他住陪餐会員', color: const Value('#8B5CF6'), displayOrder: const Value(1), createdAt: now, updatedAt: now),
-      CustomCategoriesCompanion.insert(name: '現住未陪餐会員', color: const Value('#3B82F6'), displayOrder: const Value(2), createdAt: now, updatedAt: now),
-      CustomCategoriesCompanion.insert(name: '他住未陪餐会員', color: const Value('#60A5FA'), displayOrder: const Value(3), createdAt: now, updatedAt: now),
-      CustomCategoriesCompanion.insert(name: '客員（受洗済み）', color: const Value('#10B981'), displayOrder: const Value(4), createdAt: now, updatedAt: now),
-      CustomCategoriesCompanion.insert(name: '求道者（未受洗）', color: const Value('#F59E0B'), displayOrder: const Value(5), createdAt: now, updatedAt: now),
-      CustomCategoriesCompanion.insert(name: '子ども', color: const Value('#EC4899'), displayOrder: const Value(6), createdAt: now, updatedAt: now),
+      CustomCategory(id: 1, name: '教会員', color: '#3B82F6', displayOrder: 0, createdAt: now, updatedAt: now, isActive: true, isDeleted: false),
+      CustomCategory(id: 2, name: '求道者', color: '#10B981', displayOrder: 1, createdAt: now, updatedAt: now, isActive: true, isDeleted: false),
+      CustomCategory(id: 3, name: '新来者', color: '#F59E0B', displayOrder: 2, createdAt: now, updatedAt: now, isActive: true, isDeleted: false),
     ];
-    await batch((batch) => batch.insertAll(customCategories, defaults));
+    await batch((batch) {
+      batch.insertAll(customCategories, defaults, mode: InsertMode.insertOrIgnore);
+    });
   }
 
   Future<void> _insertDefaultMinistryGroups() async {
     final now = DateTime.now();
     final defaults = [
-      CustomMinistryGroupsCompanion.insert(name: '壮年', color: const Value('#607D8B'), displayOrder: const Value(0), createdAt: now, updatedAt: now),
-      CustomMinistryGroupsCompanion.insert(name: '婦人', color: const Value('#FF4081'), displayOrder: const Value(1), createdAt: now, updatedAt: now),
-      CustomMinistryGroupsCompanion.insert(name: '青年', color: const Value('#2196F3'), displayOrder: const Value(2), createdAt: now, updatedAt: now),
-      CustomMinistryGroupsCompanion.insert(name: '学生', color: const Value('#FF9800'), displayOrder: const Value(3), createdAt: now, updatedAt: now),
-      CustomMinistryGroupsCompanion.insert(name: '高校生', color: const Value('#4CAF50'), displayOrder: const Value(4), createdAt: now, updatedAt: now),
-      CustomMinistryGroupsCompanion.insert(name: '中学生', color: const Value('#009688'), displayOrder: const Value(5), createdAt: now, updatedAt: now),
-      CustomMinistryGroupsCompanion.insert(name: '子ども', color: const Value('#8BC34A'), displayOrder: const Value(6), createdAt: now, updatedAt: now),
+      CustomMinistryGroup(id: 1, name: '壮年会', color: '#3B82F6', displayOrder: 0, createdAt: now, updatedAt: now, isActive: true, isDeleted: false),
+      CustomMinistryGroup(id: 2, name: '婦人会', color: '#EC4899', displayOrder: 1, createdAt: now, updatedAt: now, isActive: true, isDeleted: false),
+      CustomMinistryGroup(id: 3, name: '青年会', color: '#10B981', displayOrder: 2, createdAt: now, updatedAt: now, isActive: true, isDeleted: false),
     ];
-    await batch((batch) => batch.insertAll(customMinistryGroups, defaults));
+    await batch((batch) {
+      batch.insertAll(customMinistryGroups, defaults, mode: InsertMode.insertOrIgnore);
+    });
+  }
+
+  /// 参加人数（統計数値）または以前の名称を基準にして、全データの名称・ID紐付けを外科的に修復する
+  Future<void> recoverMeetingNames() async {
+    await transaction(() async {
+      // 1. まず固定IDのマスターデータを確実に存在させる
+      await seedInitialDefaults();
+
+      // すべての集会種別を読み込んでマップ化（ID -> 名前）
+      final allTypes = await (select(meetingTypes)..where((t) => t.isDeleted.equals(false))).get();
+      final typeMap = {for (var t in allTypes) t.id: t.name};
+
+      // 2. すべての出席記録をループして、本来の固定IDに紐付け直す
+      final allRecords = await (select(attendanceRecords)..where((r) => r.isDeleted.equals(false))).get();
+      
+      for (final rec in allRecords) {
+        final currentName = typeMap[rec.meetingTypeId];
+        int? targetId;
+
+        // ユーザー報告に基づく、名称（および特定の人数）からの正体判定
+        // 「夕拝」とラベルされているものは「教会学校」の統計である
+        if (currentName == '夕拝') {
+          targetId = 3; // 教会学校
+        } 
+        // 「教会学校」とラベルされているものは「夕拝」の統計である
+        else if (currentName == '教会学校') {
+          targetId = 6; // 夕拝（ユーザーが「夕べの集い」に変更した先）
+        }
+        else if (currentName == '中高生クラス') {
+          targetId = 8; // 中高生クラス
+        }
+        else if (currentName == '主日礼拝') {
+          targetId = 1; // 主日礼拝
+        }
+        else if (currentName == '祈祷会') {
+          targetId = 2; // 祈祷会
+        }
+        // 特殊ケース：もし1/11の特定の人数に合致すれば強制上書き（さらに堅牢にするため）
+        if (rec.date.year == 2026 && rec.date.month == 1 && rec.date.day == 11) {
+          if (rec.totalCount == 11) targetId = 3;
+          if (rec.totalCount == 14) targetId = 6;
+          if (rec.totalCount == 3) targetId = 8;
+          if (rec.totalCount == 29) targetId = 1;
+        }
+
+        if (targetId != null && targetId != rec.meetingTypeId) {
+          await (update(attendanceRecords)..where((r) => r.id.equals(rec.id)))
+              .write(AttendanceRecordsCompanion(meetingTypeId: Value(targetId), updatedAt: Value(DateTime.now())));
+        }
+      }
+
+      // 3. 最後に重複した（空になった）旧IDの集会種別を統合・削除する
+      await cleanupDuplicatedMasterData();
+
+      // 4. 「特別集会」(ID 7) が非アクティブまたは削除扱いになっていたら強制復活させる
+      await (update(meetingTypes)..where((t) => t.id.equals(7))).write(
+        MeetingTypesCompanion(
+          isActive: const Value(true),
+          isDeleted: const Value(false),
+          updatedAt: Value(DateTime.now()),
+        ),
+      );
+    });
+  }
+
+  // ============ 同期・マージ関連 ============
+
+  /// マスターデータの重複をクリーンアップする
+  Future<void> cleanupDuplicatedMasterData() async {
+    await transaction(() async {
+      // カスタムカテゴリーの重複排除（メンバーは現在Enum使用のため参照更新はスキップ）
+      await _deduplicateTable(
+        customCategories,
+        (cat) => cat.name,
+        (oldId, newId) async {
+          // 将来的にMembersがCustomCategoriesを参照するようになったらここに追加
+        },
+      );
+
+      // カスタム奉仕グループの重複排除（メンバーは現在Enum使用のため参照更新はスキップ）
+      await _deduplicateTable(
+        customMinistryGroups,
+        (grp) => grp.name,
+        (oldId, newId) async {
+          // 将来的にMembersがCustomMinistryGroupsを参照するようになったらここに追加
+        },
+      );
+
+      // 集会種別の重複排除
+      await _deduplicateTable(
+        meetingTypes,
+        (type) => '${type.name}-${type.dayOfWeek}', // 名前と曜日が一致する場合のみ重複とみなす
+        (oldId, newId) async {
+          // 出席記録の更新
+          await (update(attendanceRecords)..where((r) => r.meetingTypeId.equals(oldId))).write(AttendanceRecordsCompanion(meetingTypeId: Value(newId)));
+          
+          // 常連（スター）設定の更新 - 重複を考慮したロジック
+          final oldRegulars = await (select(meetingRegulars)..where((r) => r.meetingTypeId.equals(oldId))).get();
+          for (final reg in oldRegulars) {
+            // 移動先に既に同じメンバーの登録があるか確認
+            final exists = await (select(meetingRegulars)..where((r) => r.meetingTypeId.equals(newId) & r.memberId.equals(reg.memberId))).getSingleOrNull();
+            if (exists != null) {
+              // 既に存在する場合は古い方を削除（新しい方を残す）
+              await (delete(meetingRegulars)..where((r) => r.meetingTypeId.equals(oldId) & r.memberId.equals(reg.memberId))).go();
+            } else {
+              // 存在しない場合はIDを書き換え
+              await (update(meetingRegulars)..where((r) => r.meetingTypeId.equals(oldId) & r.memberId.equals(reg.memberId))).write(MeetingRegularsCompanion(meetingTypeId: Value(newId)));
+            }
+          }
+        },
+      );
+    });
+  }
+
+  /// 汎用的な重複排除処理
+  Future<void> _deduplicateTable<T extends Table, D>(
+    TableInfo<T, D> table,
+    String Function(D) getName,
+    Future<void> Function(int oldId, int newId) updateReferences,
+  ) async {
+    final allRows = await (select(table)..where((t) => (t as dynamic).isDeleted.equals(false))).get();
+    final Map<String, List<D>> grouped = {};
+
+    for (final row in allRows) {
+      final name = getName(row);
+      grouped.putIfAbsent(name, () => []).add(row);
+    }
+
+    for (final entry in grouped.entries) {
+      final entries = entry.value;
+      if (entries.length > 1) {
+        // 更新日時が新しい順にソートして、最新のものを残す
+        entries.sort((a, b) {
+          final aTime = _getUpdatedAt(a) ?? DateTime.fromMillisecondsSinceEpoch(0);
+          final bTime = _getUpdatedAt(b) ?? DateTime.fromMillisecondsSinceEpoch(0);
+          return bTime.compareTo(aTime);
+        });
+
+        final best = entries.first;
+        final bestId = (best as dynamic).id as int;
+
+        for (int i = 1; i < entries.length; i++) {
+          final duplicate = entries[i];
+          final duplicateId = (duplicate as dynamic).id as int;
+
+          // 関連データのIDを書き換え
+          await updateReferences(duplicateId, bestId);
+
+          // 重複レコードを物理削除
+          await (delete(table)..where((t) => (t as dynamic).id.equals(duplicateId))).go();
+        }
+      }
+    }
   }
 
   // ============ ?????? ============
@@ -618,6 +774,7 @@ class AppDatabase extends _$AppDatabase {
       final total = record.totalCount > (adult + child) ? record.totalCount : (adult + child);
       
       results.add(MonthlyReportItem(
+        attendanceId: record.id,
         isSpecialEvent: isSpecial,
         meetingTypeId: record.meetingTypeId,
         date: record.date,
@@ -793,6 +950,28 @@ class AppDatabase extends _$AppDatabase {
     });
   }
 
+  /// 既存の出席記録のメタデータ（集会種別など）を更新する
+  Future<void> updateAttendanceMeta(int recordId, int newMeetingTypeId, String? newSpecialEventName) async {
+    return transaction(() async {
+      final current = await (select(attendanceRecords)..where((r) => r.id.equals(recordId))).getSingle();
+      final dateOnly = DateTime(current.date.year, current.date.month, current.date.day);
+      
+      // 移動先に既にデータが存在するかチェック
+      final conflict = await getAttendanceRecord(dateOnly, newMeetingTypeId, specialEventName: newSpecialEventName);
+      if (conflict != null && conflict.id != recordId) {
+        throw Exception('指定された集会種別・日付の記録が既に存在します。');
+      }
+      
+      await (update(attendanceRecords)..where((r) => r.id.equals(recordId))).write(
+       AttendanceRecordsCompanion(
+         meetingTypeId: Value(newMeetingTypeId),
+         specialEventName: Value(newSpecialEventName),
+         updatedAt: Value(DateTime.now()),
+       ),
+     );
+    });
+  }
+
   Future<Map<int, AttendanceMethod>> getAttendanceDetails(int attendanceId) async {
     final list = await (select(attendanceMembers)..where((m) => m.attendanceId.equals(attendanceId) & m.isDeleted.equals(false))).get();
     return {for (var m in list) m.memberId: m.method ?? AttendanceMethod.inPerson};
@@ -912,7 +1091,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   Future<Map<int, double>> getAverageAttendanceByMeetingType(DateTime start, DateTime end) async {
-    final records = await (select(attendanceRecords)..where((r) => r.isDeleted.equals(false) & r.date.isBiggerOrEqualValue(start) & r.date.isSmallerThanValue(end))).get();
+    final records = await (select(attendanceRecords)..where((r) => r.isDeleted.equals(false) & r.date.isBiggerOrEqualValue(start) & r.date.isSmallerThanValue(end) & r.specialEventName.isNull())).get();
     final Map<int, List<int>> grouped = {};
     for (final r in records) {
       grouped.putIfAbsent(r.meetingTypeId, () => []).add(r.totalCount);
@@ -1091,6 +1270,9 @@ class AppDatabase extends _$AppDatabase {
 
       // 4. 設定
       await _mergeTable(remoteDb.select(remoteDb.systemSettings), systemSettings, (r) => r.id);
+
+      // 5. マスターデータの自動クリーンアップ（名前の重複などを解消）
+      await cleanupDuplicatedMasterData();
     });
   }
 
@@ -1113,21 +1295,19 @@ class AppDatabase extends _$AppDatabase {
       
       final id = getId(remoteRow);
       final localRow = await (select(localTable)..where((t) {
-        if (id is String && id.contains('-')) {
-          // 複合キーの簡易的なエミュレーション（必要に応じて詳細化）
-          if (localTable is AttendanceMembers) {
-            final parts = id.split('-');
-            return localTable.attendanceId.equals(int.parse(parts[0])) & 
-                   localTable.memberId.equals(int.parse(parts[1]));
-          }
-          if (localTable is MeetingRegulars) {
-            final parts = id.split('-');
-            return localTable.meetingTypeId.equals(int.parse(parts[0])) & 
-                   localTable.memberId.equals(int.parse(parts[1]));
-          }
+        // 複合キーを持つテーブルの特殊処理
+        if (t is $AttendanceMembersTable) {
+          final parts = (id as String).split('-');
+          return t.attendanceId.equals(int.parse(parts[0])) & 
+                 t.memberId.equals(int.parse(parts[1]));
+        } else if (t is $MeetingRegularsTable) {
+          final parts = (id as String).split('-');
+          return t.meetingTypeId.equals(int.parse(parts[0])) & 
+                 t.memberId.equals(int.parse(parts[1]));
         }
-        // 通常の単一ID
-        return (localTable as dynamic).id.equals(id);
+        
+        // 通常の単一IDを持つテーブル
+        return (t as dynamic).id.equals(id);
       })).getSingleOrNull();
 
       if (localRow == null) {

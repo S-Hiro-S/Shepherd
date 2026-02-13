@@ -132,12 +132,27 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
     }
   }
 
-  void _showAddGuestDialog() {
+  void _showAddGuestDialog() async {
     final recordAsync = ref.read(currentAttendanceRecordProvider);
-    int adultCount = ref.read(manualAdultCountProvider);
-    int childCount = ref.read(manualChildCountProvider);
+    final record = recordAsync.value;
+    
+    int adultCount = 0;
+    int childCount = 0;
 
-    showDialog(
+    // 既存のゲスト数を取得（一般参加レコード）
+    if (record != null) {
+      final guestsAsync = ref.read(attendanceGuestsProvider(record.id));
+      // StreamProviderなので .valueOrNull で現在の値を取得
+      final guests = guestsAsync.valueOrNull ?? [];
+      final generalGuest = guests.where((g) => g.guestName == '一般参加').firstOrNull;
+      
+      if (generalGuest != null) {
+        adultCount = generalGuest.adultMaleCount + generalGuest.adultFemaleCount;
+        childCount = generalGuest.childMaleCount + generalGuest.childFemaleCount;
+      }
+    }
+
+    await showDialog(
       context: context,
       builder: (context) => StatefulBuilder(
         builder: (context, setState) => AlertDialog(
@@ -145,7 +160,7 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Text('出席者数を調整してください', style: TextStyle(color: Colors.grey)),
+              const Text('ゲスト（未登録者）の人数を入力してください', style: TextStyle(color: Colors.grey, fontSize: 13)),
               const SizedBox(height: 24),
               // Adult Counter
               _buildCounterRow(context, '大人', adultCount, (val) => setState(() => adultCount = val)),
@@ -161,20 +176,16 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
             ),
             ElevatedButton(
               onPressed: () async {
-                // Update providers
-                ref.read(manualAdultCountProvider.notifier).state = adultCount;
-                ref.read(manualChildCountProvider.notifier).state = childCount;
-                ref.read(isSummaryOnlyProvider.notifier).state = true;
-                
-                // Save
-                await ref.read(attendanceNotifierProvider.notifier).saveAttendance(
-                  isSummaryOnly: true,
-                  manualAdultCount: adultCount,
-                  manualChildCount: childCount,
-                  updateAttendanceMembers: false,
-                );
-                
-                if (context.mounted) Navigator.pop(context);
+                try {
+                  // Save Guests
+                  await ref.read(attendanceNotifierProvider.notifier).saveGuestCounts(adultCount, childCount);
+                  
+                  if (context.mounted) Navigator.pop(context);
+                } catch (e) {
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('エラー: $e')));
+                  }
+                }
               },
               child: const Text('保存'),
             ),
