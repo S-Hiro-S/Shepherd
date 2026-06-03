@@ -584,11 +584,16 @@ class _AboutAppSettingsState extends ConsumerState<AboutAppSettings> {
             ValueListenableBuilder<double>(
               valueListenable: progressNotifier,
               builder: (context, val, child) {
+                final isIndeterminate = val < 0;
                 return Column(
                   children: [
-                    LinearProgressIndicator(value: val),
+                    LinearProgressIndicator(value: isIndeterminate ? null : val),
                     const SizedBox(height: 16),
-                    Text('${(val * 100).toStringAsFixed(0)}% ダウンロード完了'),
+                    Text(
+                      isIndeterminate
+                          ? 'ダウンロード中...'
+                          : '${(val * 100).toStringAsFixed(0)}% ダウンロード完了',
+                    ),
                   ],
                 );
               },

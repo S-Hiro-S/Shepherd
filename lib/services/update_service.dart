@@ -155,8 +155,10 @@ class UpdateService {
   Future<void> executeUpdate(UpdateInfo info, Function(double) onProgress) async {
     var downloadUrl = info.downloadUrl;
     
-    // 1回目のダウンロード試行
-    var response = await http.Client().send(http.Request('GET', Uri.parse(downloadUrl)));
+    // 1回目のダウンロード試行（タイムアウト30秒を追加）
+    var response = await http.Client()
+        .send(http.Request('GET', Uri.parse(downloadUrl)))
+        .timeout(const Duration(seconds: 30));
     final contentType = response.headers['content-type'] ?? '';
     
     if (contentType.contains('text/html')) {
@@ -164,8 +166,8 @@ class UpdateService {
       final bytes = await response.stream.toBytes();
       final htmlContent = utf8.decode(bytes, allowMalformed: true);
       
-      // confirmトークンを抽出する正規表現
-      final confirmRegExp = RegExp(r'confirm=([a-zA-Z0-9_]+)');
+      // confirmトークンを抽出する正規表現（ハイフンも考慮）
+      final confirmRegExp = RegExp(r'confirm=([a-zA-Z0-9_-]+)');
       final match = confirmRegExp.firstMatch(htmlContent);
       
       if (match != null && match.groupCount >= 1) {
@@ -180,10 +182,20 @@ class UpdateService {
           final request = http.Request('GET', Uri.parse(downloadUrl));
           final rawCookie = response.headers['set-cookie'];
           if (rawCookie != null) {
-            request.headers['cookie'] = rawCookie;
+            // set-cookie ヘッダーからクッキーのキーと値のみを抽出して整形
+            final cookies = rawCookie
+                .split(',')
+                .map((c) => c.split(';').first.trim())
+                .where((c) => c.isNotEmpty)
+                .join('; ');
+            request.headers['cookie'] = cookies;
           }
           
-          response = await http.Client().send(request);
+          // 再ダウンロード実行（タイムアウト30秒を追加）
+          response = await http.Client()
+              .send(request)
+              .timeout(const Duration(seconds: 30));
+          
           // 再ダウンロードしたストリームから読み込む
           final total = response.contentLength ?? 0;
           var received = 0;
@@ -196,6 +208,8 @@ class UpdateService {
             received += chunk.length;
             if (total > 0) {
               onProgress(received / total);
+            } else {
+              onProgress(-1.0); // 進捗率が不明な場合は -1.0 を渡して indeterminate 表示にする
             }
             return chunk;
           }).pipe(sink);
@@ -221,6 +235,8 @@ class UpdateService {
         received += chunk.length;
         if (total > 0) {
           onProgress(received / total);
+        } else {
+          onProgress(-1.0);
         }
         return chunk;
       }).pipe(sink);
