@@ -6401,6 +6401,50 @@ class $SystemSettingsTable extends SystemSettings
       defaultConstraints: GeneratedColumn.constraintIsAlways(
           'CHECK ("is_setup_completed" IN (0, 1))'),
       defaultValue: const Constant(false));
+  static const VerificationMeta _inPersonLabelMeta =
+      const VerificationMeta('inPersonLabel');
+  @override
+  late final GeneratedColumn<String> inPersonLabel = GeneratedColumn<String>(
+      'in_person_label', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: false,
+      defaultValue: const Constant('会堂'));
+  static const VerificationMeta _youtubeLabelMeta =
+      const VerificationMeta('youtubeLabel');
+  @override
+  late final GeneratedColumn<String> youtubeLabel = GeneratedColumn<String>(
+      'youtube_label', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: false,
+      defaultValue: const Constant('YouTube'));
+  static const VerificationMeta _meetLabelMeta =
+      const VerificationMeta('meetLabel');
+  @override
+  late final GeneratedColumn<String> meetLabel = GeneratedColumn<String>(
+      'meet_label', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: false,
+      defaultValue: const Constant('Meet'));
+  static const VerificationMeta _isYoutubeEnabledMeta =
+      const VerificationMeta('isYoutubeEnabled');
+  @override
+  late final GeneratedColumn<bool> isYoutubeEnabled = GeneratedColumn<bool>(
+      'is_youtube_enabled', aliasedName, false,
+      type: DriftSqlType.bool,
+      requiredDuringInsert: false,
+      defaultConstraints: GeneratedColumn.constraintIsAlways(
+          'CHECK ("is_youtube_enabled" IN (0, 1))'),
+      defaultValue: const Constant(true));
+  static const VerificationMeta _isMeetEnabledMeta =
+      const VerificationMeta('isMeetEnabled');
+  @override
+  late final GeneratedColumn<bool> isMeetEnabled = GeneratedColumn<bool>(
+      'is_meet_enabled', aliasedName, false,
+      type: DriftSqlType.bool,
+      requiredDuringInsert: false,
+      defaultConstraints: GeneratedColumn.constraintIsAlways(
+          'CHECK ("is_meet_enabled" IN (0, 1))'),
+      defaultValue: const Constant(true));
   static const VerificationMeta _isDeletedMeta =
       const VerificationMeta('isDeleted');
   @override
@@ -6424,8 +6468,19 @@ class $SystemSettingsTable extends SystemSettings
       'updated_at', aliasedName, false,
       type: DriftSqlType.dateTime, requiredDuringInsert: true);
   @override
-  List<GeneratedColumn> get $columns =>
-      [id, churchName, isSetupCompleted, isDeleted, createdAt, updatedAt];
+  List<GeneratedColumn> get $columns => [
+        id,
+        churchName,
+        isSetupCompleted,
+        inPersonLabel,
+        youtubeLabel,
+        meetLabel,
+        isYoutubeEnabled,
+        isMeetEnabled,
+        isDeleted,
+        createdAt,
+        updatedAt
+      ];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -6450,6 +6505,34 @@ class $SystemSettingsTable extends SystemSettings
           _isSetupCompletedMeta,
           isSetupCompleted.isAcceptableOrUnknown(
               data['is_setup_completed']!, _isSetupCompletedMeta));
+    }
+    if (data.containsKey('in_person_label')) {
+      context.handle(
+          _inPersonLabelMeta,
+          inPersonLabel.isAcceptableOrUnknown(
+              data['in_person_label']!, _inPersonLabelMeta));
+    }
+    if (data.containsKey('youtube_label')) {
+      context.handle(
+          _youtubeLabelMeta,
+          youtubeLabel.isAcceptableOrUnknown(
+              data['youtube_label']!, _youtubeLabelMeta));
+    }
+    if (data.containsKey('meet_label')) {
+      context.handle(_meetLabelMeta,
+          meetLabel.isAcceptableOrUnknown(data['meet_label']!, _meetLabelMeta));
+    }
+    if (data.containsKey('is_youtube_enabled')) {
+      context.handle(
+          _isYoutubeEnabledMeta,
+          isYoutubeEnabled.isAcceptableOrUnknown(
+              data['is_youtube_enabled']!, _isYoutubeEnabledMeta));
+    }
+    if (data.containsKey('is_meet_enabled')) {
+      context.handle(
+          _isMeetEnabledMeta,
+          isMeetEnabled.isAcceptableOrUnknown(
+              data['is_meet_enabled']!, _isMeetEnabledMeta));
     }
     if (data.containsKey('is_deleted')) {
       context.handle(_isDeletedMeta,
@@ -6482,6 +6565,16 @@ class $SystemSettingsTable extends SystemSettings
           .read(DriftSqlType.string, data['${effectivePrefix}church_name'])!,
       isSetupCompleted: attachedDatabase.typeMapping.read(
           DriftSqlType.bool, data['${effectivePrefix}is_setup_completed'])!,
+      inPersonLabel: attachedDatabase.typeMapping.read(
+          DriftSqlType.string, data['${effectivePrefix}in_person_label'])!,
+      youtubeLabel: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}youtube_label'])!,
+      meetLabel: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}meet_label'])!,
+      isYoutubeEnabled: attachedDatabase.typeMapping.read(
+          DriftSqlType.bool, data['${effectivePrefix}is_youtube_enabled'])!,
+      isMeetEnabled: attachedDatabase.typeMapping
+          .read(DriftSqlType.bool, data['${effectivePrefix}is_meet_enabled'])!,
       isDeleted: attachedDatabase.typeMapping
           .read(DriftSqlType.bool, data['${effectivePrefix}is_deleted'])!,
       createdAt: attachedDatabase.typeMapping
@@ -6501,6 +6594,11 @@ class SystemSetting extends DataClass implements Insertable<SystemSetting> {
   final int id;
   final String churchName;
   final bool isSetupCompleted;
+  final String inPersonLabel;
+  final String youtubeLabel;
+  final String meetLabel;
+  final bool isYoutubeEnabled;
+  final bool isMeetEnabled;
 
   /// 削除フラグ（同期用）
   final bool isDeleted;
@@ -6510,6 +6608,11 @@ class SystemSetting extends DataClass implements Insertable<SystemSetting> {
       {required this.id,
       required this.churchName,
       required this.isSetupCompleted,
+      required this.inPersonLabel,
+      required this.youtubeLabel,
+      required this.meetLabel,
+      required this.isYoutubeEnabled,
+      required this.isMeetEnabled,
       required this.isDeleted,
       required this.createdAt,
       required this.updatedAt});
@@ -6519,6 +6622,11 @@ class SystemSetting extends DataClass implements Insertable<SystemSetting> {
     map['id'] = Variable<int>(id);
     map['church_name'] = Variable<String>(churchName);
     map['is_setup_completed'] = Variable<bool>(isSetupCompleted);
+    map['in_person_label'] = Variable<String>(inPersonLabel);
+    map['youtube_label'] = Variable<String>(youtubeLabel);
+    map['meet_label'] = Variable<String>(meetLabel);
+    map['is_youtube_enabled'] = Variable<bool>(isYoutubeEnabled);
+    map['is_meet_enabled'] = Variable<bool>(isMeetEnabled);
     map['is_deleted'] = Variable<bool>(isDeleted);
     map['created_at'] = Variable<DateTime>(createdAt);
     map['updated_at'] = Variable<DateTime>(updatedAt);
@@ -6530,6 +6638,11 @@ class SystemSetting extends DataClass implements Insertable<SystemSetting> {
       id: Value(id),
       churchName: Value(churchName),
       isSetupCompleted: Value(isSetupCompleted),
+      inPersonLabel: Value(inPersonLabel),
+      youtubeLabel: Value(youtubeLabel),
+      meetLabel: Value(meetLabel),
+      isYoutubeEnabled: Value(isYoutubeEnabled),
+      isMeetEnabled: Value(isMeetEnabled),
       isDeleted: Value(isDeleted),
       createdAt: Value(createdAt),
       updatedAt: Value(updatedAt),
@@ -6543,6 +6656,11 @@ class SystemSetting extends DataClass implements Insertable<SystemSetting> {
       id: serializer.fromJson<int>(json['id']),
       churchName: serializer.fromJson<String>(json['churchName']),
       isSetupCompleted: serializer.fromJson<bool>(json['isSetupCompleted']),
+      inPersonLabel: serializer.fromJson<String>(json['inPersonLabel']),
+      youtubeLabel: serializer.fromJson<String>(json['youtubeLabel']),
+      meetLabel: serializer.fromJson<String>(json['meetLabel']),
+      isYoutubeEnabled: serializer.fromJson<bool>(json['isYoutubeEnabled']),
+      isMeetEnabled: serializer.fromJson<bool>(json['isMeetEnabled']),
       isDeleted: serializer.fromJson<bool>(json['isDeleted']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
@@ -6555,6 +6673,11 @@ class SystemSetting extends DataClass implements Insertable<SystemSetting> {
       'id': serializer.toJson<int>(id),
       'churchName': serializer.toJson<String>(churchName),
       'isSetupCompleted': serializer.toJson<bool>(isSetupCompleted),
+      'inPersonLabel': serializer.toJson<String>(inPersonLabel),
+      'youtubeLabel': serializer.toJson<String>(youtubeLabel),
+      'meetLabel': serializer.toJson<String>(meetLabel),
+      'isYoutubeEnabled': serializer.toJson<bool>(isYoutubeEnabled),
+      'isMeetEnabled': serializer.toJson<bool>(isMeetEnabled),
       'isDeleted': serializer.toJson<bool>(isDeleted),
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
@@ -6565,6 +6688,11 @@ class SystemSetting extends DataClass implements Insertable<SystemSetting> {
           {int? id,
           String? churchName,
           bool? isSetupCompleted,
+          String? inPersonLabel,
+          String? youtubeLabel,
+          String? meetLabel,
+          bool? isYoutubeEnabled,
+          bool? isMeetEnabled,
           bool? isDeleted,
           DateTime? createdAt,
           DateTime? updatedAt}) =>
@@ -6572,6 +6700,11 @@ class SystemSetting extends DataClass implements Insertable<SystemSetting> {
         id: id ?? this.id,
         churchName: churchName ?? this.churchName,
         isSetupCompleted: isSetupCompleted ?? this.isSetupCompleted,
+        inPersonLabel: inPersonLabel ?? this.inPersonLabel,
+        youtubeLabel: youtubeLabel ?? this.youtubeLabel,
+        meetLabel: meetLabel ?? this.meetLabel,
+        isYoutubeEnabled: isYoutubeEnabled ?? this.isYoutubeEnabled,
+        isMeetEnabled: isMeetEnabled ?? this.isMeetEnabled,
         isDeleted: isDeleted ?? this.isDeleted,
         createdAt: createdAt ?? this.createdAt,
         updatedAt: updatedAt ?? this.updatedAt,
@@ -6584,6 +6717,19 @@ class SystemSetting extends DataClass implements Insertable<SystemSetting> {
       isSetupCompleted: data.isSetupCompleted.present
           ? data.isSetupCompleted.value
           : this.isSetupCompleted,
+      inPersonLabel: data.inPersonLabel.present
+          ? data.inPersonLabel.value
+          : this.inPersonLabel,
+      youtubeLabel: data.youtubeLabel.present
+          ? data.youtubeLabel.value
+          : this.youtubeLabel,
+      meetLabel: data.meetLabel.present ? data.meetLabel.value : this.meetLabel,
+      isYoutubeEnabled: data.isYoutubeEnabled.present
+          ? data.isYoutubeEnabled.value
+          : this.isYoutubeEnabled,
+      isMeetEnabled: data.isMeetEnabled.present
+          ? data.isMeetEnabled.value
+          : this.isMeetEnabled,
       isDeleted: data.isDeleted.present ? data.isDeleted.value : this.isDeleted,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
@@ -6596,6 +6742,11 @@ class SystemSetting extends DataClass implements Insertable<SystemSetting> {
           ..write('id: $id, ')
           ..write('churchName: $churchName, ')
           ..write('isSetupCompleted: $isSetupCompleted, ')
+          ..write('inPersonLabel: $inPersonLabel, ')
+          ..write('youtubeLabel: $youtubeLabel, ')
+          ..write('meetLabel: $meetLabel, ')
+          ..write('isYoutubeEnabled: $isYoutubeEnabled, ')
+          ..write('isMeetEnabled: $isMeetEnabled, ')
           ..write('isDeleted: $isDeleted, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt')
@@ -6605,7 +6756,17 @@ class SystemSetting extends DataClass implements Insertable<SystemSetting> {
 
   @override
   int get hashCode => Object.hash(
-      id, churchName, isSetupCompleted, isDeleted, createdAt, updatedAt);
+      id,
+      churchName,
+      isSetupCompleted,
+      inPersonLabel,
+      youtubeLabel,
+      meetLabel,
+      isYoutubeEnabled,
+      isMeetEnabled,
+      isDeleted,
+      createdAt,
+      updatedAt);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -6613,6 +6774,11 @@ class SystemSetting extends DataClass implements Insertable<SystemSetting> {
           other.id == this.id &&
           other.churchName == this.churchName &&
           other.isSetupCompleted == this.isSetupCompleted &&
+          other.inPersonLabel == this.inPersonLabel &&
+          other.youtubeLabel == this.youtubeLabel &&
+          other.meetLabel == this.meetLabel &&
+          other.isYoutubeEnabled == this.isYoutubeEnabled &&
+          other.isMeetEnabled == this.isMeetEnabled &&
           other.isDeleted == this.isDeleted &&
           other.createdAt == this.createdAt &&
           other.updatedAt == this.updatedAt);
@@ -6622,6 +6788,11 @@ class SystemSettingsCompanion extends UpdateCompanion<SystemSetting> {
   final Value<int> id;
   final Value<String> churchName;
   final Value<bool> isSetupCompleted;
+  final Value<String> inPersonLabel;
+  final Value<String> youtubeLabel;
+  final Value<String> meetLabel;
+  final Value<bool> isYoutubeEnabled;
+  final Value<bool> isMeetEnabled;
   final Value<bool> isDeleted;
   final Value<DateTime> createdAt;
   final Value<DateTime> updatedAt;
@@ -6629,6 +6800,11 @@ class SystemSettingsCompanion extends UpdateCompanion<SystemSetting> {
     this.id = const Value.absent(),
     this.churchName = const Value.absent(),
     this.isSetupCompleted = const Value.absent(),
+    this.inPersonLabel = const Value.absent(),
+    this.youtubeLabel = const Value.absent(),
+    this.meetLabel = const Value.absent(),
+    this.isYoutubeEnabled = const Value.absent(),
+    this.isMeetEnabled = const Value.absent(),
     this.isDeleted = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
@@ -6637,6 +6813,11 @@ class SystemSettingsCompanion extends UpdateCompanion<SystemSetting> {
     this.id = const Value.absent(),
     this.churchName = const Value.absent(),
     this.isSetupCompleted = const Value.absent(),
+    this.inPersonLabel = const Value.absent(),
+    this.youtubeLabel = const Value.absent(),
+    this.meetLabel = const Value.absent(),
+    this.isYoutubeEnabled = const Value.absent(),
+    this.isMeetEnabled = const Value.absent(),
     this.isDeleted = const Value.absent(),
     required DateTime createdAt,
     required DateTime updatedAt,
@@ -6646,6 +6827,11 @@ class SystemSettingsCompanion extends UpdateCompanion<SystemSetting> {
     Expression<int>? id,
     Expression<String>? churchName,
     Expression<bool>? isSetupCompleted,
+    Expression<String>? inPersonLabel,
+    Expression<String>? youtubeLabel,
+    Expression<String>? meetLabel,
+    Expression<bool>? isYoutubeEnabled,
+    Expression<bool>? isMeetEnabled,
     Expression<bool>? isDeleted,
     Expression<DateTime>? createdAt,
     Expression<DateTime>? updatedAt,
@@ -6654,6 +6840,11 @@ class SystemSettingsCompanion extends UpdateCompanion<SystemSetting> {
       if (id != null) 'id': id,
       if (churchName != null) 'church_name': churchName,
       if (isSetupCompleted != null) 'is_setup_completed': isSetupCompleted,
+      if (inPersonLabel != null) 'in_person_label': inPersonLabel,
+      if (youtubeLabel != null) 'youtube_label': youtubeLabel,
+      if (meetLabel != null) 'meet_label': meetLabel,
+      if (isYoutubeEnabled != null) 'is_youtube_enabled': isYoutubeEnabled,
+      if (isMeetEnabled != null) 'is_meet_enabled': isMeetEnabled,
       if (isDeleted != null) 'is_deleted': isDeleted,
       if (createdAt != null) 'created_at': createdAt,
       if (updatedAt != null) 'updated_at': updatedAt,
@@ -6664,6 +6855,11 @@ class SystemSettingsCompanion extends UpdateCompanion<SystemSetting> {
       {Value<int>? id,
       Value<String>? churchName,
       Value<bool>? isSetupCompleted,
+      Value<String>? inPersonLabel,
+      Value<String>? youtubeLabel,
+      Value<String>? meetLabel,
+      Value<bool>? isYoutubeEnabled,
+      Value<bool>? isMeetEnabled,
       Value<bool>? isDeleted,
       Value<DateTime>? createdAt,
       Value<DateTime>? updatedAt}) {
@@ -6671,6 +6867,11 @@ class SystemSettingsCompanion extends UpdateCompanion<SystemSetting> {
       id: id ?? this.id,
       churchName: churchName ?? this.churchName,
       isSetupCompleted: isSetupCompleted ?? this.isSetupCompleted,
+      inPersonLabel: inPersonLabel ?? this.inPersonLabel,
+      youtubeLabel: youtubeLabel ?? this.youtubeLabel,
+      meetLabel: meetLabel ?? this.meetLabel,
+      isYoutubeEnabled: isYoutubeEnabled ?? this.isYoutubeEnabled,
+      isMeetEnabled: isMeetEnabled ?? this.isMeetEnabled,
       isDeleted: isDeleted ?? this.isDeleted,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
@@ -6688,6 +6889,21 @@ class SystemSettingsCompanion extends UpdateCompanion<SystemSetting> {
     }
     if (isSetupCompleted.present) {
       map['is_setup_completed'] = Variable<bool>(isSetupCompleted.value);
+    }
+    if (inPersonLabel.present) {
+      map['in_person_label'] = Variable<String>(inPersonLabel.value);
+    }
+    if (youtubeLabel.present) {
+      map['youtube_label'] = Variable<String>(youtubeLabel.value);
+    }
+    if (meetLabel.present) {
+      map['meet_label'] = Variable<String>(meetLabel.value);
+    }
+    if (isYoutubeEnabled.present) {
+      map['is_youtube_enabled'] = Variable<bool>(isYoutubeEnabled.value);
+    }
+    if (isMeetEnabled.present) {
+      map['is_meet_enabled'] = Variable<bool>(isMeetEnabled.value);
     }
     if (isDeleted.present) {
       map['is_deleted'] = Variable<bool>(isDeleted.value);
@@ -6707,6 +6923,11 @@ class SystemSettingsCompanion extends UpdateCompanion<SystemSetting> {
           ..write('id: $id, ')
           ..write('churchName: $churchName, ')
           ..write('isSetupCompleted: $isSetupCompleted, ')
+          ..write('inPersonLabel: $inPersonLabel, ')
+          ..write('youtubeLabel: $youtubeLabel, ')
+          ..write('meetLabel: $meetLabel, ')
+          ..write('isYoutubeEnabled: $isYoutubeEnabled, ')
+          ..write('isMeetEnabled: $isMeetEnabled, ')
           ..write('isDeleted: $isDeleted, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt')
@@ -11505,6 +11726,11 @@ typedef $$SystemSettingsTableCreateCompanionBuilder = SystemSettingsCompanion
   Value<int> id,
   Value<String> churchName,
   Value<bool> isSetupCompleted,
+  Value<String> inPersonLabel,
+  Value<String> youtubeLabel,
+  Value<String> meetLabel,
+  Value<bool> isYoutubeEnabled,
+  Value<bool> isMeetEnabled,
   Value<bool> isDeleted,
   required DateTime createdAt,
   required DateTime updatedAt,
@@ -11514,6 +11740,11 @@ typedef $$SystemSettingsTableUpdateCompanionBuilder = SystemSettingsCompanion
   Value<int> id,
   Value<String> churchName,
   Value<bool> isSetupCompleted,
+  Value<String> inPersonLabel,
+  Value<String> youtubeLabel,
+  Value<String> meetLabel,
+  Value<bool> isYoutubeEnabled,
+  Value<bool> isMeetEnabled,
   Value<bool> isDeleted,
   Value<DateTime> createdAt,
   Value<DateTime> updatedAt,
@@ -11537,6 +11768,22 @@ class $$SystemSettingsTableFilterComposer
   ColumnFilters<bool> get isSetupCompleted => $composableBuilder(
       column: $table.isSetupCompleted,
       builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get inPersonLabel => $composableBuilder(
+      column: $table.inPersonLabel, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get youtubeLabel => $composableBuilder(
+      column: $table.youtubeLabel, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get meetLabel => $composableBuilder(
+      column: $table.meetLabel, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<bool> get isYoutubeEnabled => $composableBuilder(
+      column: $table.isYoutubeEnabled,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<bool> get isMeetEnabled => $composableBuilder(
+      column: $table.isMeetEnabled, builder: (column) => ColumnFilters(column));
 
   ColumnFilters<bool> get isDeleted => $composableBuilder(
       column: $table.isDeleted, builder: (column) => ColumnFilters(column));
@@ -11567,6 +11814,25 @@ class $$SystemSettingsTableOrderingComposer
       column: $table.isSetupCompleted,
       builder: (column) => ColumnOrderings(column));
 
+  ColumnOrderings<String> get inPersonLabel => $composableBuilder(
+      column: $table.inPersonLabel,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get youtubeLabel => $composableBuilder(
+      column: $table.youtubeLabel,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get meetLabel => $composableBuilder(
+      column: $table.meetLabel, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<bool> get isYoutubeEnabled => $composableBuilder(
+      column: $table.isYoutubeEnabled,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<bool> get isMeetEnabled => $composableBuilder(
+      column: $table.isMeetEnabled,
+      builder: (column) => ColumnOrderings(column));
+
   ColumnOrderings<bool> get isDeleted => $composableBuilder(
       column: $table.isDeleted, builder: (column) => ColumnOrderings(column));
 
@@ -11594,6 +11860,21 @@ class $$SystemSettingsTableAnnotationComposer
 
   GeneratedColumn<bool> get isSetupCompleted => $composableBuilder(
       column: $table.isSetupCompleted, builder: (column) => column);
+
+  GeneratedColumn<String> get inPersonLabel => $composableBuilder(
+      column: $table.inPersonLabel, builder: (column) => column);
+
+  GeneratedColumn<String> get youtubeLabel => $composableBuilder(
+      column: $table.youtubeLabel, builder: (column) => column);
+
+  GeneratedColumn<String> get meetLabel =>
+      $composableBuilder(column: $table.meetLabel, builder: (column) => column);
+
+  GeneratedColumn<bool> get isYoutubeEnabled => $composableBuilder(
+      column: $table.isYoutubeEnabled, builder: (column) => column);
+
+  GeneratedColumn<bool> get isMeetEnabled => $composableBuilder(
+      column: $table.isMeetEnabled, builder: (column) => column);
 
   GeneratedColumn<bool> get isDeleted =>
       $composableBuilder(column: $table.isDeleted, builder: (column) => column);
@@ -11635,6 +11916,11 @@ class $$SystemSettingsTableTableManager extends RootTableManager<
             Value<int> id = const Value.absent(),
             Value<String> churchName = const Value.absent(),
             Value<bool> isSetupCompleted = const Value.absent(),
+            Value<String> inPersonLabel = const Value.absent(),
+            Value<String> youtubeLabel = const Value.absent(),
+            Value<String> meetLabel = const Value.absent(),
+            Value<bool> isYoutubeEnabled = const Value.absent(),
+            Value<bool> isMeetEnabled = const Value.absent(),
             Value<bool> isDeleted = const Value.absent(),
             Value<DateTime> createdAt = const Value.absent(),
             Value<DateTime> updatedAt = const Value.absent(),
@@ -11643,6 +11929,11 @@ class $$SystemSettingsTableTableManager extends RootTableManager<
             id: id,
             churchName: churchName,
             isSetupCompleted: isSetupCompleted,
+            inPersonLabel: inPersonLabel,
+            youtubeLabel: youtubeLabel,
+            meetLabel: meetLabel,
+            isYoutubeEnabled: isYoutubeEnabled,
+            isMeetEnabled: isMeetEnabled,
             isDeleted: isDeleted,
             createdAt: createdAt,
             updatedAt: updatedAt,
@@ -11651,6 +11942,11 @@ class $$SystemSettingsTableTableManager extends RootTableManager<
             Value<int> id = const Value.absent(),
             Value<String> churchName = const Value.absent(),
             Value<bool> isSetupCompleted = const Value.absent(),
+            Value<String> inPersonLabel = const Value.absent(),
+            Value<String> youtubeLabel = const Value.absent(),
+            Value<String> meetLabel = const Value.absent(),
+            Value<bool> isYoutubeEnabled = const Value.absent(),
+            Value<bool> isMeetEnabled = const Value.absent(),
             Value<bool> isDeleted = const Value.absent(),
             required DateTime createdAt,
             required DateTime updatedAt,
@@ -11659,6 +11955,11 @@ class $$SystemSettingsTableTableManager extends RootTableManager<
             id: id,
             churchName: churchName,
             isSetupCompleted: isSetupCompleted,
+            inPersonLabel: inPersonLabel,
+            youtubeLabel: youtubeLabel,
+            meetLabel: meetLabel,
+            isYoutubeEnabled: isYoutubeEnabled,
+            isMeetEnabled: isMeetEnabled,
             isDeleted: isDeleted,
             createdAt: createdAt,
             updatedAt: updatedAt,

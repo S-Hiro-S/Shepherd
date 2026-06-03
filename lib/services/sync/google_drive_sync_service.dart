@@ -166,6 +166,21 @@ class GoogleDriveSyncService implements SyncService {
   /// デスクトップ用サインイン（ブラウザOAuth）
   Future<void> _signInDesktop() async {
     print('[GoogleDriveSyncService] Starting desktop OAuth flow');
+    
+    // 保存された認証情報が有効（未期限）ならそのまま使用
+    final credentials = await _loadCredentials();
+    if (credentials != null && !credentials.accessToken.hasExpired) {
+      print('[GoogleDriveSyncService] Existing valid credentials found, skipping browser flow');
+      final client = auth.autoRefreshingClient(
+        auth.ClientId(_desktopClientId, _desktopClientSecret),
+        credentials,
+        http.Client(),
+      );
+      _authClient = client;
+      _driveApi = drive.DriveApi(client);
+      return;
+    }
+
     // シークレットを設定
     final clientId = auth.ClientId(_desktopClientId, _desktopClientSecret);
     final scopes = [drive.DriveApi.driveFileScope];

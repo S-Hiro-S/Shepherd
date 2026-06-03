@@ -59,20 +59,15 @@ class MeetingSelectionScreen extends ConsumerWidget {
                 data: (types) {
                   final currentDay = selectedDate.weekday;
                   
-                  // 曜日順にソート（選択された曜日を先頭に、以降の曜日順、なしは最後）
+                  // 選択された曜日に一致する集会を優先し、それ以外はdisplayOrder順にする
                   final sortedTypes = List<MeetingType>.from(types);
                   sortedTypes.sort((a, b) {
-                    int getSortKey(int? day) {
-                      if (day == null) return 99;
-                      if (day == currentDay) return 0;
-                      if (day > currentDay) return day - currentDay;
-                      return (day + 7) - currentDay;
-                    }
-
-                    final aKey = getSortKey(a.dayOfWeek);
-                    final bKey = getSortKey(b.dayOfWeek);
+                    final aMatch = a.dayOfWeek == currentDay ? 0 : 1;
+                    final bMatch = b.dayOfWeek == currentDay ? 0 : 1;
                     
-                    if (aKey != bKey) return aKey.compareTo(bKey);
+                    if (aMatch != bMatch) {
+                      return aMatch.compareTo(bMatch);
+                    }
                     return a.displayOrder.compareTo(b.displayOrder);
                   });
 
@@ -110,6 +105,10 @@ class MeetingSelectionScreen extends ConsumerWidget {
                             ? const Chip(label: Text('本日', style: TextStyle(fontSize: 12)), backgroundColor: AppColors.primaryLight)
                             : const Icon(Icons.chevron_right),
                         onTap: () {
+                          if (type.id == 7 || type.name == '特別集会') {
+                            _showSpecialEventDialog(context, ref, selectedDate);
+                            return;
+                          }
                           // 通常集会の場合は特別集会名をクリア
                           ref.read(specialEventNameProvider.notifier).state = null;
                           ref.read(selectedMeetingTypeIdProvider.notifier).state = type.id;

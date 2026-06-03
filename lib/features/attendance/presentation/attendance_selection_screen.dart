@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
+import '../../../database/app_database.dart';
 import '../../../providers/meeting_type_provider.dart';
 import '../../../providers/attendance_provider.dart';
 import '../../../theme/app_colors.dart';
@@ -20,13 +21,29 @@ class _AttendanceSelectionScreenState extends ConsumerState<AttendanceSelectionS
   @override
   void initState() {
     super.initState();
-    // Pre-select first meeting type if available
+    // 選択された曜日に合致するデフォルトの集会タイプを選択
     Future.microtask(() {
       final types = ref.read(activeMeetingTypesProvider).value;
-      if (types != null && types.isNotEmpty) {
-        setState(() => _selectedMeetingTypeId = types.first.id);
+      if (types != null) {
+        _updateDefaultMeetingType(types, _selectedDate);
       }
     });
+  }
+
+  void _updateDefaultMeetingType(List<MeetingType> types, DateTime date) {
+    if (types.isEmpty) return;
+    
+    final currentDay = date.weekday;
+    // 曜日に一致する集会があるか探す
+    final matchedType = types.where((t) => t.dayOfWeek == currentDay).firstOrNull;
+    
+    if (matchedType != null) {
+      setState(() => _selectedMeetingTypeId = matchedType.id);
+    } else {
+      // 一致するものがない場合は、displayOrder順で最初のものを選択
+      final sorted = List<MeetingType>.from(types)..sort((a, b) => a.displayOrder.compareTo(b.displayOrder));
+      setState(() => _selectedMeetingTypeId = sorted.first.id);
+    }
   }
 
   Future<void> _selectDate(BuildContext context) async {
@@ -39,6 +56,11 @@ class _AttendanceSelectionScreenState extends ConsumerState<AttendanceSelectionS
     );
     if (picked != null && picked != _selectedDate) {
       setState(() => _selectedDate = picked);
+      // 日付変更時に自動的にその曜日に合う集会を選択
+      final types = ref.read(activeMeetingTypesProvider).value;
+      if (types != null) {
+        _updateDefaultMeetingType(types, picked);
+      }
     }
   }
 
@@ -114,19 +136,41 @@ class _AttendanceSelectionScreenState extends ConsumerState<AttendanceSelectionS
                   const Text('集会名', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.grey)),
                   const SizedBox(height: 8),
                   meetingTypesAsync.when(
-                    data: (types) => DropdownButtonFormField<int>(
-                      value: _selectedMeetingTypeId,
-                      decoration: InputDecoration(
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 16),
-                      ),
-                      items: types.map((t) => DropdownMenuItem(
-                        value: t.id,
-                        child: Text(t.name),
-                      )).toList(),
-                      onChanged: (val) => setState(() => _selectedMeetingTypeId = val),
-                      hint: const Text('集会を選択'),
-                    ),
+                    data: (types) {
+                      // 最初のデータロード時に自動選択を行う
+                      if (_selectedMeetingTypeId == null && types.isNotEmpty) {
+                        WidgetsBinding.instance.addPostFrameCallback((_) {
+                          _updateDefaultMeetingType(types, _selectedDate);
+                        });
+                      }
+
+                      // 選択された曜日に一致する集会を優先し、それ以外はdisplayOrder順にする
+                      final currentDay = _selectedDate.weekday;
+                      final sortedTypes = types.toList();
+                      sortedTypes.sort((a, b) {
+                        final aMatch = a.dayOfWeek == currentDay ? 0 : 1;
+                        final bMatch = b.dayOfWeek == currentDay ? 0 : 1;
+                        
+                        if (aMatch != bMatch) {
+                          return aMatch.compareTo(bMatch);
+                        }
+                        return a.displayOrder.compareTo(b.displayOrder);
+                      });
+
+                      return DropdownButtonFormField<int>(
+                        value: _selectedMeetingTypeId,
+                        decoration: InputDecoration(
+                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                          contentPadding: const EdgeInsets.symmetric(horizontal: 16),
+                        ),
+                        items: sortedTypes.map((t) => DropdownMenuItem(
+                          value: t.id,
+                          child: Text(t.name),
+                        )).toList(),
+                        onChanged: (val) => setState(() => _selectedMeetingTypeId = val),
+                        hint: const Text('集会を選択'),
+                      );
+                    },
                     loading: () => const CircularProgressIndicator(),
                     error: (e, _) => Text('Error: $e'),
                   ),

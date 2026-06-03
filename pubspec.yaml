@@ -2,7 +2,7 @@ name: shepherd
 description: "教会出席管理アプリ - 羊飼いのように群れを見守る"
 publish_to: 'none'
 
-version: 0.2.2+2
+version: 0.2.4+1
 
 environment:
   sdk: ^3.6.0

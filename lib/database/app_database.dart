@@ -42,7 +42,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 26;
+  int get schemaVersion => 27;
 
   static QueryExecutor _openConnection() {
     return driftDatabase(name: 'shepherd_db');
@@ -227,6 +227,13 @@ class AppDatabase extends _$AppDatabase {
           
           // isDeleted for systemSettings
           await _safeAddColumn(m, systemSettings, systemSettings.isDeleted);
+        }
+        if (from < 27) {
+          await _safeAddColumn(m, systemSettings, systemSettings.inPersonLabel);
+          await _safeAddColumn(m, systemSettings, systemSettings.youtubeLabel);
+          await _safeAddColumn(m, systemSettings, systemSettings.meetLabel);
+          await _safeAddColumn(m, systemSettings, systemSettings.isYoutubeEnabled);
+          await _safeAddColumn(m, systemSettings, systemSettings.isMeetEnabled);
         }
       },
     );
@@ -708,7 +715,8 @@ class AppDatabase extends _$AppDatabase {
     return total / records.length;
   }
 
-  Future<List<MonthlyReportItem>> getMonthlyReportData(int year, int month) async {
+  Future<List<MonthlyReportItem>> getMonthlyReportData(int year, int month, {List<AttendanceMethod>? allowedMethods}) async {
+    final targetMethods = allowedMethods ?? AttendanceMethod.values;
     // month = 0 の場合は全期間（その年の1月1日〜翌年1月1日）
     final start = month == 0 ? DateTime(year, 1, 1) : DateTime(year, month, 1);
     final end = month == 0 ? DateTime(year + 1, 1, 1) : DateTime(year, month + 1, 1);
@@ -738,7 +746,12 @@ class AppDatabase extends _$AppDatabase {
       final membersQuery = select(attendanceMembers).join([
         innerJoin(members, members.id.equalsExp(attendanceMembers.memberId))
       ]);
-      membersQuery.where(attendanceMembers.attendanceId.equals(record.id) & attendanceMembers.isDeleted.equals(false));
+      membersQuery.where(
+        attendanceMembers.attendanceId.equals(record.id) & 
+        attendanceMembers.isDeleted.equals(false) &
+        (attendanceMembers.method.isIn(targetMethods.map((e) => e.index).toList()) |
+         (targetMethods.contains(AttendanceMethod.inPerson) ? attendanceMembers.method.isNull() : const Constant(false)))
+      );
       
       final memberRows = await membersQuery.get();
       
@@ -754,24 +767,33 @@ class AppDatabase extends _$AppDatabase {
         }
       }
 
-      // ゲスト人数を集計
-      final guests = await (select(attendanceGuests)
-        ..where((g) => g.attendanceId.equals(record.id) & g.isDeleted.equals(false)))
-        .get();
-      
-      for (final g in guests) {
-        adult += (g.adultMaleCount + g.adultFemaleCount).toInt();
-        child += (g.childMaleCount + g.childFemaleCount).toInt();
+      // ゲストと簡易入力は「会堂（対面）」が対象に含まれている場合のみカウント
+      if (targetMethods.contains(AttendanceMethod.inPerson)) {
+        // ゲスト人数を集計
+        final guests = await (select(attendanceGuests)
+          ..where((g) => g.attendanceId.equals(record.id) & g.isDeleted.equals(false)))
+          .get();
+        
+        for (final g in guests) {
+          adult += (g.adultMaleCount + g.adultFemaleCount).toInt();
+          child += (g.childMaleCount + g.childFemaleCount).toInt();
+        }
+        
+        // 簡易入力モードの場合、手動入力された内訳を優先
+        if (record.isSummaryOnly) {
+          if (record.manualAdultCount != null) adult = record.manualAdultCount!;
+          if (record.manualChildCount != null) child = record.manualChildCount!;
+        }
       }
       
-      // 簡易入力モードの場合、手動入力された内訳を優先
-      if (record.isSummaryOnly) {
-        if (record.manualAdultCount != null) adult = record.manualAdultCount!;
-        if (record.manualChildCount != null) child = record.manualChildCount!;
+      // 合計人数
+      final int calculatedTotal = adult + child;
+      final int total;
+      if (allowedMethods == null || allowedMethods.length == AttendanceMethod.values.length) {
+        total = record.totalCount > calculatedTotal ? record.totalCount : calculatedTotal;
+      } else {
+        total = calculatedTotal;
       }
-      
-      // 合計人数はテーブルの値を優先（内訳が0でも合計は表示されるようにする）
-      final total = record.totalCount > (adult + child) ? record.totalCount : (adult + child);
       
       results.add(MonthlyReportItem(
         attendanceId: record.id,
@@ -972,6 +994,116 @@ class AppDatabase extends _$AppDatabase {
     });
   }
 
+  /// 出席記録および関連する出席メンバー・ゲストを論理削除する
+  Future<void> deleteAttendanceRecord(int recordId) async {
+    return transaction(() async {
+      final now = DateTime.now();
+      // 1. 出席記録の論理削除
+      await (update(attendanceRecords)..where((r) => r.id.equals(recordId))).write(
+        AttendanceRecordsCompanion(
+          isDeleted: const Value(true),
+          updatedAt: Value(now),
+        ),
+      );
+      // 2. 出席メンバーの論理削除
+      await (update(attendanceMembers)..where((m) => m.attendanceId.equals(recordId))).write(
+        AttendanceMembersCompanion(
+          isDeleted: const Value(true),
+          updatedAt: Value(now),
+        ),
+      );
+      // 3. ゲストの論理削除
+      await (update(attendanceGuests)..where((g) => g.attendanceId.equals(recordId))).write(
+        AttendanceGuestsCompanion(
+          isDeleted: const Value(true),
+          updatedAt: Value(now),
+        ),
+      );
+    });
+  }
+
+  Future<void> updateAttendanceMemo(int recordId, String? memo) async {
+    await (update(attendanceRecords)..where((r) => r.id.equals(recordId))).write(
+      AttendanceRecordsCompanion(
+        memo: Value(memo),
+        updatedAt: Value(DateTime.now()),
+      ),
+    );
+  }
+
+  Future<void> updateAttendanceOffering(int recordId, int? offeringAmount) async {
+    await (update(attendanceRecords)..where((r) => r.id.equals(recordId))).write(
+      AttendanceRecordsCompanion(
+        offeringAmount: Value(offeringAmount),
+        updatedAt: Value(DateTime.now()),
+      ),
+    );
+  }
+
+  Future<void> updateAttendanceDate(int recordId, DateTime date) async {
+    final dateOnly = DateTime(date.year, date.month, date.day);
+    await (update(attendanceRecords)..where((r) => r.id.equals(recordId))).write(
+      AttendanceRecordsCompanion(
+        date: Value(dateOnly),
+        updatedAt: Value(DateTime.now()),
+      ),
+    );
+  }
+
+  /// 年代（世代）ごとのメンバー数を算出する
+  Future<Map<String, int>> getMemberCountsByGeneration() async {
+    final allMembers = await (select(members)
+      ..where((m) => m.isDeleted.equals(false) & m.isActive.equals(true) & m.deathDate.isNull() & m.isInSeparateList.equals(false)))
+      .get();
+      
+    final Map<String, int> counts = {
+      '10代未満': 0,
+      '10代': 0,
+      '20代': 0,
+      '30代': 0,
+      '40代': 0,
+      '50代': 0,
+      '60代': 0,
+      '70代': 0,
+      '80代以上': 0,
+      '未設定': 0,
+    };
+    
+    final now = DateTime.now();
+    for (final m in allMembers) {
+      if (m.birthDate == null || (m.isBirthYearUnknown == true)) {
+        counts['未設定'] = counts['未設定']! + 1;
+        continue;
+      }
+      
+      int age = now.year - m.birthDate!.year;
+      if (now.month < m.birthDate!.month || (now.month == m.birthDate!.month && now.day < m.birthDate!.day)) {
+        age--;
+      }
+      
+      if (age < 10) {
+        counts['10代未満'] = counts['10代未満']! + 1;
+      } else if (age < 20) {
+        counts['10代'] = counts['10代']! + 1;
+      } else if (age < 30) {
+        counts['20代'] = counts['20代']! + 1;
+      } else if (age < 40) {
+        counts['30代'] = counts['30代']! + 1;
+      } else if (age < 50) {
+        counts['40代'] = counts['40代']! + 1;
+      } else if (age < 60) {
+        counts['50代'] = counts['50代']! + 1;
+      } else if (age < 70) {
+        counts['60代'] = counts['60代']! + 1;
+      } else if (age < 80) {
+        counts['70代'] = counts['70代']! + 1;
+      } else {
+        counts['80代以上'] = counts['80代以上']! + 1;
+      }
+    }
+    return counts;
+  }
+
   Future<Map<int, AttendanceMethod>> getAttendanceDetails(int attendanceId) async {
     final list = await (select(attendanceMembers)..where((m) => m.attendanceId.equals(attendanceId) & m.isDeleted.equals(false))).get();
     return {for (var m in list) m.memberId: m.method ?? AttendanceMethod.inPerson};
@@ -1090,13 +1222,69 @@ class AppDatabase extends _$AppDatabase {
     return counts;
   }
 
-  Future<Map<int, double>> getAverageAttendanceByMeetingType(DateTime start, DateTime end) async {
-    final records = await (select(attendanceRecords)..where((r) => r.isDeleted.equals(false) & r.date.isBiggerOrEqualValue(start) & r.date.isSmallerThanValue(end) & r.specialEventName.isNull())).get();
+  Future<Map<int, double>> getAverageAttendanceByMeetingType(
+    DateTime start, 
+    DateTime end, {
+    List<AttendanceMethod>? allowedMethods,
+  }) async {
+    final targetMethods = allowedMethods ?? AttendanceMethod.values;
+    final records = await (select(attendanceRecords)
+      ..where((r) => r.isDeleted.equals(false) & 
+                     r.date.isBiggerOrEqualValue(start) & 
+                     r.date.isSmallerThanValue(end) & 
+                     r.specialEventName.isNull()))
+      .get();
+      
     final Map<int, List<int>> grouped = {};
-    for (final r in records) {
-      grouped.putIfAbsent(r.meetingTypeId, () => []).add(r.totalCount);
+    
+    for (final record in records) {
+      // 出席メンバーを allowedMethods で集計
+      final membersQuery = select(attendanceMembers).join([
+        innerJoin(members, members.id.equalsExp(attendanceMembers.memberId))
+      ]);
+      membersQuery.where(
+        attendanceMembers.attendanceId.equals(record.id) & 
+        attendanceMembers.isDeleted.equals(false) &
+        (attendanceMembers.method.isIn(targetMethods.map((e) => e.index).toList()) |
+         (targetMethods.contains(AttendanceMethod.inPerson) ? attendanceMembers.method.isNull() : const Constant(false)))
+      );
+      final memberRows = await membersQuery.get();
+      int count = memberRows.length;
+      
+      if (targetMethods.contains(AttendanceMethod.inPerson)) {
+        // ゲスト
+        final guests = await (select(attendanceGuests)
+          ..where((g) => g.attendanceId.equals(record.id) & g.isDeleted.equals(false)))
+          .get();
+        final guestCount = guests.fold<int>(0, (sum, g) => 
+          sum + g.adultMaleCount + g.adultFemaleCount + g.childMaleCount + g.childFemaleCount);
+        count += guestCount;
+        
+        // 簡易入力の場合
+        if (record.isSummaryOnly) {
+          final int manualAdult = record.manualAdultCount ?? 0;
+          final int manualChild = record.manualChildCount ?? 0;
+          if (manualAdult + manualChild > 0) {
+            count = manualAdult + manualChild;
+          }
+        }
+      }
+      
+      // 全体の場合はレコードに保存されている totalCount を優先するが、そうでない場合は計算値
+      final int recordTotal;
+      if (allowedMethods == null || allowedMethods.length == AttendanceMethod.values.length) {
+        recordTotal = record.totalCount > count ? record.totalCount : count;
+      } else {
+        recordTotal = count;
+      }
+      
+      grouped.putIfAbsent(record.meetingTypeId, () => []).add(recordTotal);
     }
-    return grouped.map((id, counts) => MapEntry(id, counts.isEmpty ? 0.0 : counts.reduce((a, b) => a + b) / counts.length));
+    
+    return grouped.map((id, counts) => MapEntry(
+      id, 
+      counts.isEmpty ? 0.0 : counts.reduce((a, b) => a + b) / counts.length
+    ));
   }
 
   Future<Map<int, Map<String, dynamic>>> getAttendanceStatsByMonth(int year, int month) async {

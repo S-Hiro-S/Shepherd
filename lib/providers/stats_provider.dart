@@ -10,6 +10,8 @@ import '../repositories/attendance_repository.dart';
 import '../providers/attendance_provider.dart';
 import '../providers/meeting_type_provider.dart';
 import '../models/monthly_report_item.dart';
+import '../models/attendance_method.dart';
+import 'settings_provider.dart';
 
 // 週ごとのレポートデータ
 class WeeklyReportData {
@@ -52,6 +54,12 @@ final memberCountsByCategoryProvider = FutureProvider<Map<MemberCategory?, int>>
   return repository.getMemberCountsByCategory();
 });
 
+/// 年代ごとの人数
+final memberCountsByGenerationProvider = FutureProvider<Map<String, int>>((ref) {
+  final repository = ref.watch(statsRepositoryProvider);
+  return repository.getMemberCountsByGeneration();
+});
+
 /// 別帳簿メンバーの種別ごとの人数
 final separateListMemberCountsByCategoryProvider = FutureProvider<Map<MemberCategory?, int>>((ref) {
   final repository = ref.watch(statsRepositoryProvider);
@@ -70,6 +78,26 @@ final memberCountsByGenderProvider = FutureProvider<Map<Gender?, int>>((ref) {
   return repository.getMemberCountsByGender();
 });
 
+/// 出席方法のフィルター用 Provider
+final statsFilterInPersonProvider = StateProvider<bool>((ref) => true);
+final statsFilterYoutubeProvider = StateProvider<bool>((ref) => true);
+final statsFilterMeetProvider = StateProvider<bool>((ref) => true);
+
+final statsAllowedMethodsProvider = Provider<List<AttendanceMethod>>((ref) {
+  final inPerson = ref.watch(statsFilterInPersonProvider);
+  final youtube = ref.watch(statsFilterYoutubeProvider);
+  final meet = ref.watch(statsFilterMeetProvider);
+  
+  final isYoutubeEnabled = ref.watch(isYoutubeEnabledProvider);
+  final isMeetEnabled = ref.watch(isMeetEnabledProvider);
+  
+  final List<AttendanceMethod> methods = [];
+  if (inPerson) methods.add(AttendanceMethod.inPerson);
+  if (youtube && isYoutubeEnabled) methods.add(AttendanceMethod.youtube);
+  if (meet && isMeetEnabled) methods.add(AttendanceMethod.meet);
+  return methods;
+});
+
 /// 統計計算期間（月数）: デフォルトは過去1ヶ月
 final statsPeriodMonthsProvider = StateProvider<int>((ref) => 1);
 
@@ -77,12 +105,13 @@ final statsPeriodMonthsProvider = StateProvider<int>((ref) => 1);
 final averageAttendanceProvider = FutureProvider<Map<int, double>>((ref) async {
   final repository = ref.watch(statsRepositoryProvider);
   final months = ref.watch(statsPeriodMonthsProvider);
+  final allowedMethods = ref.watch(statsAllowedMethodsProvider);
   
   final now = DateTime.now();
   final end = now;
   final start = DateTime(now.year, now.month - months, now.day);
   
-  return repository.getAverageAttendanceByMeetingType(start, end);
+  return repository.getAverageAttendanceByMeetingType(start, end, allowedMethods: allowedMethods);
 });
 
 /// 指定した年月の統計
@@ -100,23 +129,19 @@ final attendanceBreakdownProvider = FutureProvider.family<Map<String, dynamic>, 
 /// 月次詳細レポートプロバイダー
 final monthlyReportProvider = FutureProvider.family<List<WeeklyReportData>, ({int year, int month})>((ref, arg) async {
   final repository = ref.watch(attendanceRepositoryProvider);
-  final items = await repository.getMonthlyReportData(arg.year, arg.month);
+  final allowedMethods = ref.watch(statsAllowedMethodsProvider);
+  final items = await repository.getMonthlyReportData(arg.year, arg.month, allowedMethods: allowedMethods);
   
   if (items.isEmpty) return [];
 
-  final firstDate = DateTime(arg.year, arg.month, 1);
-  final weekdayOfFirst = firstDate.weekday; // Mon=1..Sun=7
-  // 月曜始まりの週番号計算用オフセット
-  // 1日がMon(1)ならオフセット0、Sun(7)ならオフセット6
-  final offset = weekdayOfFirst - 1;
-
   int getWeekNum(DateTime d) {
-    return ((d.day + offset - 1) / 7).floor() + 1;
+    return ((d.day - 1) / 7).floor() + 1;
   }
 
   // 週ごとにグルーピング
   final Map<int, List<MonthlyReportItem>> grouped = {};
   for (final item in items) {
+    if (item.isSpecialEvent) continue; // 特別集会を除外
     final week = getWeekNum(item.date);
     if (!grouped.containsKey(week)) {
       grouped[week] = [];
@@ -134,7 +159,8 @@ final monthlyReportProvider = FutureProvider.family<List<WeeklyReportData>, ({in
 /// 出席トレンドデータプロバイダー (グラフ用)
 final attendanceTrendProvider = FutureProvider.family<List<AttendanceTrendData>, ({int year, int month})>((ref, arg) async {
   final repository = ref.watch(attendanceRepositoryProvider);
-  final items = await repository.getMonthlyReportData(arg.year, arg.month);
+  final allowedMethods = ref.watch(statsAllowedMethodsProvider);
+  final items = await repository.getMonthlyReportData(arg.year, arg.month, allowedMethods: allowedMethods);
   
   if (items.isEmpty) return [];
 
@@ -142,11 +168,8 @@ final attendanceTrendProvider = FutureProvider.family<List<AttendanceTrendData>,
 
   if (arg.month != 0) {
     // 特定の月の週次トレンド
-    final firstDate = DateTime(arg.year, arg.month, 1);
-    final offset = firstDate.weekday - 1;
-
     int getWeekNum(DateTime d) {
-      return ((d.day + offset - 1) / 7).floor() + 1;
+      return ((d.day - 1) / 7).floor() + 1;
     }
 
     final Map<int, Map<int, List<double>>> weekToMeetingValues = {};
@@ -199,15 +222,13 @@ final attendanceTrendProvider = FutureProvider.family<List<AttendanceTrendData>,
 /// 月次マトリクスレポートプロバイダー
 final monthlyMatrixReportProvider = FutureProvider.family<List<MatrixReportData>, ({int year, int month})>((ref, arg) async {
   final repository = ref.watch(attendanceRepositoryProvider);
-  final items = await repository.getMonthlyReportData(arg.year, arg.month);
+  final allowedMethods = ref.watch(statsAllowedMethodsProvider);
+  final items = await repository.getMonthlyReportData(arg.year, arg.month, allowedMethods: allowedMethods);
   
   if (items.isEmpty) return [];
 
-  final firstDate = DateTime(arg.year, arg.month, 1);
-  final offset = firstDate.weekday - 1;
-
   int getWeekNum(DateTime d) {
-    return ((d.day + offset - 1) / 7).floor() + 1;
+    return ((d.day - 1) / 7).floor() + 1;
   }
 
   // meetingTypeId -> List<MonthlyReportItem>
@@ -268,7 +289,8 @@ final monthlyMatrixReportProvider = FutureProvider.family<List<MatrixReportData>
 /// 月次特別集会レポートプロバイダー
 final monthlySpecialEventsReportProvider = FutureProvider.family<List<MonthlyReportItem>, ({int year, int month})>((ref, arg) async {
   final repository = ref.watch(attendanceRepositoryProvider);
-  final items = await repository.getMonthlyReportData(arg.year, arg.month);
+  final allowedMethods = ref.watch(statsAllowedMethodsProvider);
+  final items = await repository.getMonthlyReportData(arg.year, arg.month, allowedMethods: allowedMethods);
   
   if (items.isEmpty) return [];
 
@@ -278,3 +300,19 @@ final monthlySpecialEventsReportProvider = FutureProvider.family<List<MonthlyRep
     
   return specialEvents;
 });
+
+/// 統計に関連するすべてのProviderを一括で無効化する
+void invalidateAllStats(Ref ref) {
+  ref.invalidate(memberCountsByCategoryProvider);
+  ref.invalidate(separateListMemberCountsByCategoryProvider);
+  ref.invalidate(memberCountsByGroupProvider);
+  ref.invalidate(memberCountsByGenderProvider);
+  ref.invalidate(memberCountsByGenerationProvider);
+  ref.invalidate(averageAttendanceProvider);
+  ref.invalidate(monthlyStatsProvider);
+  ref.invalidate(attendanceBreakdownProvider);
+  ref.invalidate(monthlyReportProvider);
+  ref.invalidate(attendanceTrendProvider);
+  ref.invalidate(monthlyMatrixReportProvider);
+  ref.invalidate(monthlySpecialEventsReportProvider);
+}

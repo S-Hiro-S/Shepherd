@@ -19,6 +19,7 @@ import '../providers/app_mode_provider.dart';
 import '../providers/sync_provider.dart';
 import '../providers/auth_provider.dart';
 import '../providers/settings_provider.dart';
+import '../providers/attendance_provider.dart';
 import '../screens/main_scaffold.dart';
 
 final routerProvider = Provider<GoRouter>((ref) {
@@ -67,9 +68,11 @@ final routerProvider = Provider<GoRouter>((ref) {
                 builder: (context, state) {
                   final meetingTypeId = int.parse(state.pathParameters['meetingTypeId']!);
                   final dateStr = state.pathParameters['dateStr']!;
+                  final specialEventName = state.uri.queryParameters['specialEventName'];
                   return AttendanceScreen(
                     initialMeetingTypeId: meetingTypeId,
                     initialDate: DateTime.parse(dateStr),
+                    initialSpecialEventName: specialEventName,
                   );
                 },
               ),
@@ -129,8 +132,14 @@ class RouterNotifier extends ChangeNotifier {
 
     // --- セットアップガード ---
 
+    // 0. 初回起動（モード未選択）ならWelcomeへ
+    if (appMode == null) {
+      return isWelcome ? null : '/welcome-sync';
+    }
+
     // 2. Google Drive同期モードなのに未ログインなら、Welcome画面へ（再ログインを促す）
-    if (appMode == AppMode.googleDriveSync && !syncState.isAuthenticated) {
+    // ただし、起動直後の読み込み中（isLoading=true）は勝手に飛ばさない（race condition対策）
+    if (appMode == AppMode.googleDriveSync && !syncState.isAuthenticated && !syncState.isLoading) {
       return isWelcome ? null : '/welcome-sync';
     }
 
@@ -141,6 +150,8 @@ class RouterNotifier extends ChangeNotifier {
 
     // 4. すでに設定済みでWelcomeに居たら次に進ませる
     if (isWelcome) {
+      // 読み込み中ならそのまま
+      if (appMode == AppMode.googleDriveSync && syncState.isLoading) return null;
       return isSetupRequired ? '/initial-setup' : '/role-selection';
     }
 

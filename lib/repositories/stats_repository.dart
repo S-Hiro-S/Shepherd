@@ -2,15 +2,17 @@ import '../database/app_database.dart';
 import '../models/member_category.dart';
 import '../models/ministry_group.dart';
 import '../models/gender.dart';
+import '../models/attendance_method.dart';
 
 abstract class StatsRepository {
   Future<Map<MemberCategory?, int>> getMemberCountsByCategory();
   Future<Map<MemberCategory?, int>> getSeparateListMemberCountsByCategory();
   Future<Map<MinistryGroup?, int>> getMemberCountsByGroup();
   Future<Map<Gender?, int>> getMemberCountsByGender();
+  Future<Map<String, int>> getMemberCountsByGeneration();
   Future<Map<int, Map<String, dynamic>>> getAttendanceStatsByMonth(int year, int month);
   Future<Map<String, dynamic>> getAttendanceBreakdown(int recordId);
-  Future<Map<int, double>> getAverageAttendanceByMeetingType(DateTime start, DateTime end);
+  Future<Map<int, double>> getAverageAttendanceByMeetingType(DateTime start, DateTime end, {List<AttendanceMethod>? allowedMethods});
 }
 
 class LocalStatsRepository implements StatsRepository {
@@ -30,6 +32,9 @@ class LocalStatsRepository implements StatsRepository {
   Future<Map<Gender?, int>> getMemberCountsByGender() => _db.getMemberCountsByGender();
 
   @override
+  Future<Map<String, int>> getMemberCountsByGeneration() => _db.getMemberCountsByGeneration();
+
+  @override
   Future<Map<int, Map<String, dynamic>>> getAttendanceStatsByMonth(int year, int month) =>
       _db.getAttendanceStatsByMonth(year, month);
 
@@ -38,6 +43,6 @@ class LocalStatsRepository implements StatsRepository {
       _db.getAttendanceBreakdown(recordId);
 
   @override
-  Future<Map<int, double>> getAverageAttendanceByMeetingType(DateTime start, DateTime end) =>
-      _db.getAverageAttendanceByMeetingType(start, end);
+  Future<Map<int, double>> getAverageAttendanceByMeetingType(DateTime start, DateTime end, {List<AttendanceMethod>? allowedMethods}) =>
+      _db.getAverageAttendanceByMeetingType(start, end, allowedMethods: allowedMethods);
 }

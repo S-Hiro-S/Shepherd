@@ -19,11 +19,13 @@ import '../../../../theme/app_colors.dart';
 class AttendanceScreen extends ConsumerStatefulWidget {
   final int? initialMeetingTypeId;
   final DateTime? initialDate;
+  final String? initialSpecialEventName;
 
   const AttendanceScreen({
     super.key, 
     this.initialMeetingTypeId, 
     this.initialDate,
+    this.initialSpecialEventName,
   });
 
   @override
@@ -75,6 +77,9 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
       Future.microtask(() {
         ref.read(selectedDateProvider.notifier).state = widget.initialDate!;
         ref.read(selectedMeetingTypeIdProvider.notifier).state = widget.initialMeetingTypeId;
+        if (widget.initialSpecialEventName != null) {
+          ref.read(specialEventNameProvider.notifier).state = widget.initialSpecialEventName;
+        }
         _loadInitialData();
       });
     } else {
@@ -136,19 +141,22 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
     final recordAsync = ref.read(currentAttendanceRecordProvider);
     final record = recordAsync.value;
     
-    int adultCount = 0;
-    int childCount = 0;
+    int adultMale = 0;
+    int adultFemale = 0;
+    int childMale = 0;
+    int childFemale = 0;
 
     // 既存のゲスト数を取得（一般参加レコード）
     if (record != null) {
       final guestsAsync = ref.read(attendanceGuestsProvider(record.id));
-      // StreamProviderなので .valueOrNull で現在の値を取得
       final guests = guestsAsync.valueOrNull ?? [];
       final generalGuest = guests.where((g) => g.guestName == '一般参加').firstOrNull;
       
       if (generalGuest != null) {
-        adultCount = generalGuest.adultMaleCount + generalGuest.adultFemaleCount;
-        childCount = generalGuest.childMaleCount + generalGuest.childFemaleCount;
+        adultMale = generalGuest.adultMaleCount;
+        adultFemale = generalGuest.adultFemaleCount;
+        childMale = generalGuest.childMaleCount;
+        childFemale = generalGuest.childFemaleCount;
       }
     }
 
@@ -157,17 +165,21 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
       builder: (context) => StatefulBuilder(
         builder: (context, setState) => AlertDialog(
           title: const Text('ゲスト・人数カウント'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Text('ゲスト（未登録者）の人数を入力してください', style: TextStyle(color: Colors.grey, fontSize: 13)),
-              const SizedBox(height: 24),
-              // Adult Counter
-              _buildCounterRow(context, '大人', adultCount, (val) => setState(() => adultCount = val)),
-              const Divider(height: 32),
-              // Child Counter
-              _buildCounterRow(context, '子供', childCount, (val) => setState(() => childCount = val)),
-            ],
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text('ゲスト（未登録者）の人数を入力してください', style: TextStyle(color: Colors.grey, fontSize: 13)),
+                const SizedBox(height: 24),
+                _buildCounterRow(context, '大人 男性', adultMale, (val) => setState(() => adultMale = val)),
+                const Divider(height: 16),
+                _buildCounterRow(context, '大人 女性', adultFemale, (val) => setState(() => adultFemale = val)),
+                const Divider(height: 16),
+                _buildCounterRow(context, '子供 男性', childMale, (val) => setState(() => childMale = val)),
+                const Divider(height: 16),
+                _buildCounterRow(context, '子供 女性', childFemale, (val) => setState(() => childFemale = val)),
+              ],
+            ),
           ),
           actions: [
             TextButton(
@@ -178,7 +190,12 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
               onPressed: () async {
                 try {
                   // Save Guests
-                  await ref.read(attendanceNotifierProvider.notifier).saveGuestCounts(adultCount, childCount);
+                  await ref.read(attendanceNotifierProvider.notifier).saveGuestCounts(
+                    adultMale: adultMale,
+                    adultFemale: adultFemale,
+                    childMale: childMale,
+                    childFemale: childFemale,
+                  );
                   
                   if (context.mounted) Navigator.pop(context);
                 } catch (e) {
@@ -283,6 +300,52 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
     );
   }
 
+  Future<void> _editSpecialEventName() async {
+    final currentName = ref.read(specialEventNameProvider) ?? '';
+    final controller = TextEditingController(text: currentName);
+    
+    final newName = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('特別集会名の変更'),
+        content: TextField(
+          controller: controller,
+          decoration: const InputDecoration(
+            labelText: '集会名', 
+            hintText: '例：元旦礼拝',
+            border: OutlineInputBorder(),
+          ),
+          autofocus: true,
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context), 
+            child: const Text('キャンセル')
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(context, controller.text), 
+            child: const Text('変更')
+          ),
+        ],
+      ),
+    );
+
+    if (newName != null && mounted) {
+      final trimmedName = newName.trim();
+      ref.read(specialEventNameProvider.notifier).state = trimmedName.isNotEmpty ? trimmedName : null;
+      
+      // すでにDBに保存済みのレコードがある場合はメタデータを更新
+      final record = ref.read(currentAttendanceRecordProvider).value;
+      if (record != null) {
+        await ref.read(attendanceNotifierProvider.notifier).updateMeetingMeta(
+          record.id, 
+          record.meetingTypeId, 
+          trimmedName.isNotEmpty ? trimmedName : null
+        );
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final selectedMeetingTypeId = ref.watch(selectedMeetingTypeIdProvider);
@@ -292,6 +355,8 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
     final syncStatus = ref.watch(syncNotifierProvider).status;
     final isConflict = syncStatus == SyncStatus.conflict;
     final isReadOnly = !canEdit || isConflict;
+    final specialEventName = ref.watch(specialEventNameProvider);
+    final isSpecialEvent = selectedMeetingTypeId == 7;
 
     // Listen to changes from elsewhere (e.g. loaded from DB)
     ref.listen<int?>(offeringAmountProvider, (prev, next) {
@@ -304,6 +369,9 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
     final selectedMeetingName = meetingTypesAsync.when(
       data: (types) {
         final type = types.where((t) => t.id == selectedMeetingTypeId).firstOrNull;
+        if (type?.id == 7 && specialEventName != null && specialEventName.isNotEmpty) {
+          return '特別集会：$specialEventName';
+        }
         return type?.name ?? '未選択';
       },
       loading: () => '読み込み中...',
@@ -328,18 +396,42 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Consumer(
-                          builder: (context, ref, _) {
-                            final churchName = ref.watch(churchNameProvider);
-                            return Text(churchName, style: const TextStyle(fontSize: 12, color: Colors.grey));
-                          },
-                        ),
-                        // 集会名は固定表示（選択不可）
-                        Text(selectedMeetingName, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: Colors.black)),
-                      ],
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Consumer(
+                            builder: (context, ref, _) {
+                              final churchName = ref.watch(churchNameProvider);
+                              return Text(churchName, style: const TextStyle(fontSize: 12, color: Colors.grey));
+                            },
+                          ),
+                          // 特別集会の場合はタップして名称変更できるようにする
+                          InkWell(
+                            onTap: isSpecialEvent && !isReadOnly ? _editSpecialEventName : null,
+                            borderRadius: BorderRadius.circular(4),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Flexible(
+                                  child: Text(
+                                    selectedMeetingName, 
+                                    style: const TextStyle(
+                                      fontSize: 22, 
+                                      fontWeight: FontWeight.bold, 
+                                      color: Colors.black,
+                                    ),
+                                  ),
+                                ),
+                                if (isSpecialEvent && !isReadOnly) ...[
+                                  const SizedBox(width: 8),
+                                  const Icon(Icons.edit, size: 18, color: Colors.grey),
+                                ],
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                     GestureDetector(
                       onTap: _showMemoDialog,
@@ -393,84 +485,83 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
                 const SizedBox(height: 8),
 
                 // Row 3: Search & Advanced Filters
-                Row(
-                  children: [
-                    // Name Search
-                    Expanded(
-                      flex: 2,
-                      child: Container(
-                        height: 38,
-                        decoration: BoxDecoration(
-                          color: Colors.grey.withValues(alpha: 0.08),
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        child: TextField(
-                          controller: _searchController,
-                          decoration: const InputDecoration(
-                            hintText: '名前で検索...',
-                            prefixIcon: Icon(Icons.search, size: 18, color: Colors.grey),
-                            border: InputBorder.none,
-                            contentPadding: EdgeInsets.symmetric(vertical: 9),
+                LayoutBuilder(
+                  builder: (context, constraints) {
+                    final isNarrow = constraints.maxWidth < 600;
+                    return Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        // Name Search
+                        Container(
+                          width: isNarrow ? double.infinity : 240,
+                          height: 38,
+                          decoration: BoxDecoration(
+                            color: Colors.grey.withValues(alpha: 0.08),
+                            borderRadius: BorderRadius.circular(20),
                           ),
-                          onChanged: (_) => setState(() {}),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    
-                    // Member Category Filter
-                    Expanded(
-                      flex: 1,
-                       child: Container(
-                        height: 38,
-                        padding: const EdgeInsets.symmetric(horizontal: 12),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(8),
-                          border: Border.all(color: Colors.grey.shade300),
-                        ),
-                        child: DropdownButtonHideUnderline(
-                          child: DropdownButton<MemberCategory?>(
-                            value: _selectedCategory,
-                            isExpanded: true,
-                            hint: const Text('会員種別でフィルタリング', style: TextStyle(fontSize: 12)),
-                            items: [
-                              const DropdownMenuItem(value: null, child: Text('会員種別でフィルタリング', style: TextStyle(fontSize: 12))),
-                              ...MemberCategory.values.map((c) => DropdownMenuItem(value: c, child: Text(c.label, style: const TextStyle(fontSize: 12)))),
-                            ],
-                            onChanged: (v) => setState(() => _selectedCategory = v),
+                          child: TextField(
+                            controller: _searchController,
+                            decoration: const InputDecoration(
+                              hintText: '名前で検索...',
+                              prefixIcon: Icon(Icons.search, size: 18, color: Colors.grey),
+                              border: InputBorder.none,
+                              contentPadding: EdgeInsets.symmetric(vertical: 9),
+                            ),
+                            onChanged: (_) => setState(() {}),
                           ),
                         ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-
-                    // Ministry Group Filter
-                    Expanded(
-                      flex: 1,
-                      child: Container(
-                        height: 38,
-                        padding: const EdgeInsets.symmetric(horizontal: 12),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(8),
-                          border: Border.all(color: Colors.grey.shade300),
-                        ),
-                        child: DropdownButtonHideUnderline(
-                          child: DropdownButton<MinistryGroup?>(
-                            value: _selectedGroup,
-                            isExpanded: true,
-                            hint: const Text('区分でフィルタリング', style: TextStyle(fontSize: 12)),
-                            items: [
-                              const DropdownMenuItem(value: null, child: Text('区分でフィルタリング', style: TextStyle(fontSize: 12))),
-                              ...MinistryGroup.values.map((g) => DropdownMenuItem(value: g, child: Text(g.label, style: const TextStyle(fontSize: 12)))),
-                            ],
-                            onChanged: (v) => setState(() => _selectedGroup = v),
+                        
+                        // Member Category Filter
+                        Container(
+                          width: isNarrow ? (constraints.maxWidth / 2) - 4 : 180,
+                          height: 38,
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(color: Colors.grey.shade300),
+                          ),
+                          child: DropdownButtonHideUnderline(
+                            child: DropdownButton<MemberCategory?>(
+                              value: _selectedCategory,
+                              isExpanded: true,
+                              hint: const Text('会員種別', style: TextStyle(fontSize: 12)),
+                              items: [
+                                const DropdownMenuItem(value: null, child: Text('全て', style: TextStyle(fontSize: 12))),
+                                ...MemberCategory.values.map((c) => DropdownMenuItem(value: c, child: Text(c.label, style: const TextStyle(fontSize: 12)))),
+                              ],
+                              onChanged: (v) => setState(() => _selectedCategory = v),
+                            ),
                           ),
                         ),
-                      ),
-                    ),
-                  ],
+  
+                        // Ministry Group Filter
+                        Container(
+                          width: isNarrow ? (constraints.maxWidth / 2) - 4 : 180,
+                          height: 38,
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(color: Colors.grey.shade300),
+                          ),
+                          child: DropdownButtonHideUnderline(
+                            child: DropdownButton<MinistryGroup?>(
+                              value: _selectedGroup,
+                              isExpanded: true,
+                              hint: const Text('区分', style: TextStyle(fontSize: 12)),
+                              items: [
+                                const DropdownMenuItem(value: null, child: Text('全て', style: TextStyle(fontSize: 12))),
+                                ...MinistryGroup.values.map((g) => DropdownMenuItem(value: g, child: Text(g.label, style: const TextStyle(fontSize: 12)))),
+                              ],
+                              onChanged: (v) => setState(() => _selectedGroup = v),
+                            ),
+                          ),
+                        ),
+                      ],
+                    );
+                  }
                 ),
               ],
             ),
@@ -580,11 +671,15 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
                   ),
                 ],
               ),
-              child: Row(
+              child: Wrap(
+                spacing: 16,
+                runSpacing: 12,
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   // Amount Field
                   Container(
-                    width: 240,
+                    width: 200,
                     height: 48,
                     decoration: BoxDecoration(
                       color: Colors.grey.withValues(alpha: 0.05),
@@ -631,7 +726,6 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
                       ],
                     ),
                   ),
-                  const Spacer(),
                   // Guest Button (Centered / Main Action)
                   ElevatedButton.icon(
                     onPressed: isReadOnly ? null : _showAddGuestDialog,
@@ -645,7 +739,6 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
                       elevation: 0,
                     ),
                   ),
-                  const Spacer(),
                   // Stats Row
                   _buildStatsRow(),
                 ],

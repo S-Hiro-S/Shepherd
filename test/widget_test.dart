@@ -9,16 +9,25 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shepherd/main.dart';
 import 'package:intl/date_symbol_data_local.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:shepherd/providers/app_mode_provider.dart';
 
 void main() {
   testWidgets('App launch smoke test', (WidgetTester tester) async {
     // ロケール初期化
     await initializeDateFormatting('ja_JP', null);
 
+    // SharedPreferencesのモック
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+
     // Build our app and trigger a frame.
     await tester.pumpWidget(
-      const ProviderScope(
-        child: ShepherdApp(),
+      ProviderScope(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+        ],
+        child: const ShepherdApp(),
       ),
     );
 
@@ -26,7 +35,7 @@ void main() {
     await tester.pumpAndSettle();
     
     // 基本的な起動確認として、何もクラッシュしないことを確認できればOK
-    // 例えば、サイドバーの「Shepherd」というテキストが表示されているか確認
-    expect(find.text('Shepherd'), findsOneWidget);
+    // 初期画面のタイトルが表示されているか確認
+    expect(find.text('Shepherdへようこそ'), findsOneWidget);
   });
 }

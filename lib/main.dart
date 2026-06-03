@@ -11,6 +11,7 @@ import 'theme/app_theme.dart';
 import 'providers/app_mode_provider.dart';
 import 'providers/theme_provider.dart';
 import 'providers/sync_provider.dart';
+import 'providers/auth_provider.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -72,6 +73,10 @@ class _ShepherdAppState extends ConsumerState<ShepherdApp> with WindowListener {
     if (Platform.isWindows || Platform.isMacOS || Platform.isLinux) {
       windowManager.addListener(this);
     }
+    // 起動時に自動ログインを試みる
+    Future.microtask(() {
+      ref.read(authProvider.notifier).tryAutoLogin();
+    });
   }
 
   @override

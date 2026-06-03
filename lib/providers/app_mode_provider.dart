@@ -6,15 +6,15 @@ final sharedPreferencesProvider = Provider<SharedPreferences>((ref) {
   throw UnimplementedError('Initialize this provider in main()');
 });
 
-class AppModeNotifier extends StateNotifier<AppMode> {
+class AppModeNotifier extends StateNotifier<AppMode?> {
   final SharedPreferences _prefs;
   static const _key = 'app_mode';
 
   AppModeNotifier(this._prefs) : super(_loadMode(_prefs));
 
-  static AppMode _loadMode(SharedPreferences prefs) {
+  static AppMode? _loadMode(SharedPreferences prefs) {
     final modeStr = prefs.getString(_key);
-    if (modeStr == null) return AppMode.standaloneLocal;
+    if (modeStr == null) return null;
     return AppMode.values.firstWhere(
       (m) => m.name == modeStr,
       orElse: () => AppMode.standaloneLocal,
@@ -27,7 +27,7 @@ class AppModeNotifier extends StateNotifier<AppMode> {
   }
 }
 
-final appModeProvider = StateNotifierProvider<AppModeNotifier, AppMode>((ref) {
+final appModeProvider = StateNotifierProvider<AppModeNotifier, AppMode?>((ref) {
   final prefs = ref.watch(sharedPreferencesProvider);
   return AppModeNotifier(prefs);
 });

@@ -30,6 +30,7 @@ class _MembersScreenState extends ConsumerState<MembersScreen> {
   String _selectedKana = '全部';
   String _categoryFilter = 'all'; // 'all', 'unset', or category name
   String _groupFilter = 'all'; // 'all', 'unset', or group name
+  String _dataIssueFilter = 'all'; // 'all', 'missingGender', 'missingBirthDate', 'missingBirthYear'
 
   static const List<String> _kanaFilters = [
     '全部', 'あ', 'か', 'さ', 'た', 'な', 'は', 'ま', 'や', 'ら', 'わ'
@@ -407,7 +408,7 @@ class _MembersScreenState extends ConsumerState<MembersScreen> {
                         onChanged: (v) => setState(() => _categoryFilter = v ?? 'all'),
                       ),
                     ),
-                    const SizedBox(width: 12),
+                    const SizedBox(width: 8),
                     Expanded(
                       child: DropdownButtonFormField<String>(
                         value: _groupFilter,
@@ -425,6 +426,24 @@ class _MembersScreenState extends ConsumerState<MembersScreen> {
                           )),
                         ],
                         onChanged: (v) => setState(() => _groupFilter = v ?? 'all'),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: DropdownButtonFormField<String>(
+                        value: _dataIssueFilter,
+                        decoration: const InputDecoration(
+                          labelText: 'データ不備',
+                          isDense: true,
+                          contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                        ),
+                        items: const [
+                          DropdownMenuItem(value: 'all', child: Text('無し')),
+                          DropdownMenuItem(value: 'missingGender', child: Text('性別未設定')),
+                          DropdownMenuItem(value: 'missingBirthDate', child: Text('生年月日未設定')),
+                          DropdownMenuItem(value: 'missingBirthYear', child: Text('生まれ年不明')),
+                        ],
+                        onChanged: (v) => setState(() => _dataIssueFilter = v ?? 'all'),
                       ),
                     ),
                   ],
@@ -468,6 +487,15 @@ class _MembersScreenState extends ConsumerState<MembersScreen> {
                 } else if (_groupFilter != 'all') {
                   final group = MinistryGroup.values.firstWhere((g) => g.name == _groupFilter);
                   filteredMembers = filteredMembers.where((m) => m.ministryGroup == group).toList();
+                }
+                
+                // データ不備フィルター
+                if (_dataIssueFilter == 'missingGender') {
+                  filteredMembers = filteredMembers.where((m) => m.gender == null).toList();
+                } else if (_dataIssueFilter == 'missingBirthDate') {
+                  filteredMembers = filteredMembers.where((m) => m.birthDate == null).toList();
+                } else if (_dataIssueFilter == 'missingBirthYear') {
+                  filteredMembers = filteredMembers.where((m) => m.birthDate != null && m.isBirthYearUnknown).toList();
                 }
                 
                 // ソート

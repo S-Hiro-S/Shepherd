@@ -347,6 +347,12 @@ class SystemSettings extends Table {
   TextColumn get churchName => text().withDefault(const Constant('Shepherd'))();
   BoolColumn get isSetupCompleted => boolean().withDefault(const Constant(false))();
 
+  TextColumn get inPersonLabel => text().withDefault(const Constant('会堂'))();
+  TextColumn get youtubeLabel => text().withDefault(const Constant('YouTube'))();
+  TextColumn get meetLabel => text().withDefault(const Constant('Meet'))();
+  BoolColumn get isYoutubeEnabled => boolean().withDefault(const Constant(true))();
+  BoolColumn get isMeetEnabled => boolean().withDefault(const Constant(true))();
+
   /// 削除フラグ（同期用）
   BoolColumn get isDeleted => boolean().withDefault(const Constant(false))();
 

@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import '../../../../providers/member_provider.dart';
 import '../../../../providers/meeting_type_provider.dart';
 import '../../../../providers/attendance_provider.dart';
+import '../../../../providers/settings_provider.dart';
 import 'package:drift/drift.dart' show Value;
 import '../../../../theme/app_colors.dart';
 import '../../../../database/app_database.dart';
@@ -141,15 +142,30 @@ class _CheckinScreenState extends ConsumerState<CheckinScreen> {
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(displayTitle, style: const TextStyle(fontSize: 16)),
-            Text(
-              DateFormat('yyyy年M月d日(E)', 'ja').format(widget.date),
-              style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
-            ),
-          ],
+        title: InkWell(
+          onTap: isSpecialEvent ? _editSpecialEventName : null,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Flexible(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(displayTitle, style: const TextStyle(fontSize: 16)),
+                    Text(
+                      DateFormat('yyyy年M月d日(E)', 'ja').format(widget.date),
+                      style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+                    ),
+                  ],
+                ),
+              ),
+              if (isSpecialEvent)
+                const Padding(
+                  padding: EdgeInsets.only(left: 8.0),
+                  child: Icon(Icons.edit, size: 16),
+                ),
+            ],
+          ),
         ),
         centerTitle: false,
         actions: [
@@ -472,7 +488,26 @@ class _CheckinScreenState extends ConsumerState<CheckinScreen> {
                     },
                   ),
                   
-                  // 下部余白（FABと重まないように）
+                  // メモ・献金入力セクション
+                  Container(
+                    margin: const EdgeInsets.only(top: 16),
+                    decoration: BoxDecoration(
+                      color: Theme.of(context).cardColor,
+                      border: Border(
+                        top: BorderSide(color: Theme.of(context).dividerColor, width: 0.5),
+                        bottom: BorderSide(color: Theme.of(context).dividerColor, width: 0.5),
+                      ),
+                    ),
+                    child: Column(
+                      children: [
+                        _buildMemoSection(),
+                        const Divider(height: 1),
+                        _buildOfferingInput(),
+                      ],
+                    ),
+                  ),
+                  
+                  // 下部余白（FABと重ならないように）
                   const SizedBox(height: 100),
                 ],
               ),
@@ -484,28 +519,6 @@ class _CheckinScreenState extends ConsumerState<CheckinScreen> {
         onPressed: _saveAttendance,
         icon: const Icon(Icons.save),
         label: const Text('保存'),
-      ),
-      bottomNavigationBar: Container(
-        decoration: BoxDecoration(
-          color: Theme.of(context).cardColor,
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.1),
-              blurRadius: 10,
-              offset: const Offset(0, -2),
-            ),
-          ],
-        ),
-        child: SafeArea(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              _buildMemoSection(),
-              const Divider(height: 1),
-              _buildOfferingInput(),
-            ],
-          ),
-        ),
       ),
     );
   }
@@ -675,6 +688,15 @@ class _CheckinScreenState extends ConsumerState<CheckinScreen> {
   }
 
   void _showOptionsMenu(int memberId, AttendanceMethod? currentMethod, bool isRegular) {
+    final isYoutubeEnabled = ref.read(isYoutubeEnabledProvider);
+    final isMeetEnabled = ref.read(isMeetEnabledProvider);
+
+    final visibleMethods = AttendanceMethod.values.where((m) {
+      if (m == AttendanceMethod.youtube && !isYoutubeEnabled) return false;
+      if (m == AttendanceMethod.meet && !isMeetEnabled) return false;
+      return true;
+    }).toList();
+
     showModalBottomSheet(
       context: context,
       builder: (context) => SafeArea(
@@ -696,11 +718,12 @@ class _CheckinScreenState extends ConsumerState<CheckinScreen> {
             ),
             const Divider(),
             // 出席方法選択
-            ...AttendanceMethod.values.map((method) {
+            ...visibleMethods.map((method) {
               final isSelected = currentMethod == method;
+              final label = ref.read(attendanceMethodLabelProvider(method));
               return ListTile(
                 leading: Icon(method.icon, color: method.color),
-                title: Text(method.label),
+                title: Text(label),
                 trailing: isSelected ? const Icon(Icons.check, color: AppColors.success) : null,
                 onTap: () {
                   ref.read(selectedAttendanceMapProvider.notifier).setAttendance(memberId, method);
@@ -778,6 +801,51 @@ class _CheckinScreenState extends ConsumerState<CheckinScreen> {
         ],
       ),
     );
+  }
+
+  Future<void> _editSpecialEventName() async {
+    final currentName = ref.read(specialEventNameProvider) ?? '';
+    final controller = TextEditingController(text: currentName);
+    
+    final newName = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('特別集会名の変更'),
+        content: TextField(
+          controller: controller,
+          decoration: const InputDecoration(
+            labelText: '集会名', 
+            hintText: '例：元旦礼拝',
+            border: OutlineInputBorder(),
+          ),
+          autofocus: true,
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context), 
+            child: const Text('キャンセル')
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(context, controller.text), 
+            child: const Text('変更')
+          ),
+        ],
+      ),
+    );
+
+    if (newName != null && mounted) {
+      ref.read(specialEventNameProvider.notifier).state = newName;
+      
+      // すでにDBに保存済みのレコードがある場合はメタデータを更新
+      final record = ref.read(currentAttendanceRecordProvider).value;
+      if (record != null) {
+        await ref.read(attendanceNotifierProvider.notifier).updateMeetingMeta(
+          record.id, 
+          record.meetingTypeId, 
+          newName.isNotEmpty ? newName : null
+        );
+      }
+    }
   }
 
   void _editGuest(AttendanceGuest guest) {

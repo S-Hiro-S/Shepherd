@@ -26,6 +26,8 @@ class _RoleSelectionScreenState extends ConsumerState<RoleSelectionScreen> {
     // ログイン時に同期接続を試みる（または認証状態を確認）
     await ref.read(syncNotifierProvider.notifier).checkAuth();
     
+    if (!mounted) return;
+
     // ロールに基づいた最適なロック確保と同期（自動ワークフロー）を実行
     // UIをブロックしないように await しない（Routerが遷移を管理するため）
     final syncState = ref.read(syncNotifierProvider);

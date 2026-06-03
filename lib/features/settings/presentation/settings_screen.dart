@@ -12,6 +12,7 @@ import '../../../../models/app_role.dart';
 import '../../../../providers/auth_provider.dart';
 import '../../../../features/auth/providers/auth_provider.dart' as feature_auth;
 import '../../../../providers/settings_provider.dart';
+import 'package:drift/drift.dart' show Value;
 
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
@@ -27,17 +28,37 @@ class SettingsScreen extends ConsumerWidget {
         children: [
           _buildSectionHeader(context, '一般設定'),
           Card(
-            child: Consumer(
-              builder: (context, ref, child) {
-                final churchName = ref.watch(churchNameProvider);
-                return ListTile(
-                  leading: const Icon(Icons.church),
-                  title: const Text('教会名'),
-                  subtitle: Text(churchName),
-                  trailing: const Icon(Icons.edit, size: 20),
-                  onTap: () => _showChurchNameDialog(context, ref, churchName),
-                );
-              },
+            child: Column(
+              children: [
+                Consumer(
+                  builder: (context, ref, child) {
+                    final churchName = ref.watch(churchNameProvider);
+                    return ListTile(
+                      leading: const Icon(Icons.church),
+                      title: const Text('教会名'),
+                      subtitle: Text(churchName),
+                      trailing: const Icon(Icons.edit, size: 20),
+                      onTap: () => _showChurchNameDialog(context, ref, churchName),
+                    );
+                  },
+                ),
+                const Divider(height: 1),
+                Consumer(
+                  builder: (context, ref, child) {
+                    final settings = ref.watch(systemSettingsProvider).value;
+                    final inPerson = settings?.inPersonLabel ?? '会堂';
+                    final youtube = (settings?.isYoutubeEnabled ?? true) ? (settings?.youtubeLabel ?? 'YouTube') : '無効';
+                    final meet = (settings?.isMeetEnabled ?? true) ? (settings?.meetLabel ?? 'Meet') : '無効';
+                    return ListTile(
+                      leading: const Icon(Icons.settings_input_component),
+                      title: const Text('出席方法のカスタマイズ'),
+                      subtitle: Text('会堂: $inPerson | 配信: $youtube | 会議: $meet'),
+                      trailing: const Icon(Icons.arrow_forward_ios, size: 16),
+                      onTap: () => _showAttendanceMethodsDialog(context, ref),
+                    );
+                  },
+                ),
+              ],
             ),
           ),
           const SizedBox(height: 32),
@@ -121,6 +142,77 @@ class SettingsScreen extends ConsumerWidget {
                       ),
                     ),
                     const Divider(height: 1),
+                    Consumer(
+                      builder: (context, ref, child) {
+                        final autoLoginAsync = ref.watch(autoLoginSettingProvider);
+                        return autoLoginAsync.when(
+                          data: (enabled) => SwitchListTile(
+                            secondary: const Icon(Icons.auto_awesome),
+                            title: const Text('管理者として自動ログイン'),
+                            subtitle: const Text('起動時にログイン画面をスキップします'),
+                            value: enabled,
+                            onChanged: (value) async {
+                              if (value) {
+                                // 有効にする際はパスワードを確認
+                                if (!context.mounted) return;
+                                final controller = TextEditingController();
+                                bool isObscured = true;
+                                
+                                final password = await showDialog<String>(
+                                  context: context,
+                                  builder: (context) => AlertDialog(
+                                    title: const Text('管理者認証'),
+                                    content: StatefulBuilder(
+                                      builder: (context, setState) => TextField(
+                                        controller: controller,
+                                        obscureText: isObscured,
+                                        decoration: InputDecoration(
+                                          labelText: 'パスワード',
+                                          hintText: '管理者パスワードを入力',
+                                          suffixIcon: IconButton(
+                                            icon: Icon(isObscured ? Icons.visibility : Icons.visibility_off),
+                                            onPressed: () => setState(() => isObscured = !isObscured),
+                                          ),
+                                        ),
+                                        onSubmitted: (value) => Navigator.of(context).pop(value),
+                                        autofocus: true,
+                                      ),
+                                    ),
+                                    actions: [
+                                      TextButton(
+                                        onPressed: () => Navigator.of(context).pop(),
+                                        child: const Text('キャンセル'),
+                                      ),
+                                      ElevatedButton(
+                                        onPressed: () => Navigator.of(context).pop(controller.text),
+                                        child: const Text('確認'),
+                                      ),
+                                    ],
+                                  ),
+                                );
+                                
+                                if (password == null) return;
+                                
+                                final success = await ref.read(authProvider.notifier).loginAsAdmin(password);
+                                if (!success) {
+                                  if (!context.mounted) return;
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    const SnackBar(content: Text('パスワードが正しくありません')),
+                                  );
+                                  return;
+                                }
+                              }
+                              
+                              await ref.read(authProvider.notifier).setAutoLogin(value);
+                              ref.invalidate(autoLoginSettingProvider);
+                            },
+                          ),
+                          loading: () => const ListTile(trailing: CircularProgressIndicator()),
+                          error: (_, __) => const SizedBox.shrink(),
+                        );
+                      },
+                    ),
+                    const Divider(height: 1),
                     ListTile(
                       leading: const Icon(Icons.logout, color: Colors.redAccent),
                       title: const Text('役割を切り替える', style: TextStyle(color: Colors.redAccent)),
@@ -192,6 +284,105 @@ class SettingsScreen extends ConsumerWidget {
           ),
         ],
       ),
+    );
+  }
+
+  void _showAttendanceMethodsDialog(BuildContext context, WidgetRef ref) {
+    final settingsAsync = ref.read(systemSettingsProvider);
+    final settings = settingsAsync.value;
+    
+    final inPersonController = TextEditingController(text: settings?.inPersonLabel ?? '会堂');
+    final youtubeController = TextEditingController(text: settings?.youtubeLabel ?? 'YouTube');
+    final meetController = TextEditingController(text: settings?.meetLabel ?? 'Meet');
+    
+    bool isYoutubeEnabled = settings?.isYoutubeEnabled ?? true;
+    bool isMeetEnabled = settings?.isMeetEnabled ?? true;
+
+    showDialog(
+      context: context,
+      builder: (context) {
+        return StatefulBuilder(
+          builder: (context, setState) {
+            return AlertDialog(
+              title: const Text('出席方法のカスタマイズ'),
+              content: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    TextField(
+                      controller: inPersonController,
+                      decoration: const InputDecoration(
+                        labelText: '会堂（対面）の表示名',
+                        hintText: '例：会堂、礼拝堂、対面',
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    const Divider(),
+                    const SizedBox(height: 8),
+                    SwitchListTile(
+                      title: const Text('YouTube等 (オンライン配信)'),
+                      subtitle: const Text('出席方法にオンライン配信を含める'),
+                      value: isYoutubeEnabled,
+                      onChanged: (val) => setState(() => isYoutubeEnabled = val),
+                      contentPadding: EdgeInsets.zero,
+                    ),
+                    if (isYoutubeEnabled)
+                      TextField(
+                        controller: youtubeController,
+                        decoration: const InputDecoration(
+                          labelText: 'オンライン配信の表示名',
+                          hintText: '例：YouTube、Zoom(配信)、LINE(配信)',
+                        ),
+                      ),
+                    const SizedBox(height: 16),
+                    const Divider(),
+                    const SizedBox(height: 8),
+                    SwitchListTile(
+                      title: const Text('Google Meet等 (双方向会議)'),
+                      subtitle: const Text('出席方法に双方向オンライン会議を含める'),
+                      value: isMeetEnabled,
+                      onChanged: (val) => setState(() => isMeetEnabled = val),
+                      contentPadding: EdgeInsets.zero,
+                    ),
+                    if (isMeetEnabled)
+                      TextField(
+                        controller: meetController,
+                        decoration: const InputDecoration(
+                          labelText: '双方向会議の表示名',
+                          hintText: '例：Google Meet、Zoom(会議)、LINE通話',
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(context),
+                  child: const Text('キャンセル'),
+                ),
+                ElevatedButton(
+                  onPressed: () async {
+                    await ref.read(systemSettingsProvider.notifier).updateAttendanceMethodSettings(
+                      inPersonLabel: inPersonController.text.trim().isEmpty ? '会堂' : inPersonController.text.trim(),
+                      youtubeLabel: youtubeController.text.trim().isEmpty ? 'YouTube' : youtubeController.text.trim(),
+                      meetLabel: meetController.text.trim().isEmpty ? 'Meet' : meetController.text.trim(),
+                      isYoutubeEnabled: isYoutubeEnabled,
+                      isMeetEnabled: isMeetEnabled,
+                    );
+                    if (context.mounted) {
+                      Navigator.pop(context);
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text('出席方法の設定を更新しました')),
+                      );
+                    }
+                  },
+                  child: const Text('保存'),
+                ),
+              ],
+            );
+          },
+        );
+      },
     );
   }
 }

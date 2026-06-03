@@ -165,8 +165,7 @@ class AttendanceNotifier extends StateNotifier<AsyncValue<void>> {
       _ref.invalidate(attendanceRecordsForMonthProvider(effectiveDate));
       _ref.invalidate(thisWeekAttendanceRecordsProvider);
       _ref.invalidate(currentAttendanceRecordProvider);
-      _ref.invalidate(monthlyReportProvider);
-      _ref.invalidate(attendanceTrendProvider); // Added this based on similar invalidations
+      invalidateAllStats(_ref);
       _ref.invalidate(thisWeekTotalAttendanceProvider); // Keep this as it's a direct stat
       _ref.invalidate(recentAttendanceRecordsProvider); // Keep this as it's a direct stat
       if (recordId > 0) {
@@ -242,10 +241,8 @@ class AttendanceNotifier extends StateNotifier<AsyncValue<void>> {
 
   Future<int> upsertGuest(AttendanceGuestsCompanion guest) async {
     final id = await _repository.upsertAttendanceGuest(guest);
+    invalidateAllStats(_ref);
     _ref.invalidate(thisWeekTotalAttendanceProvider);
-    // 月次レポートなども影響を受けるため invalidate
-    _ref.invalidate(monthlyReportProvider);
-    _ref.invalidate(attendanceTrendProvider);
     
     // 同期を実行
     _ref.read(syncNotifierProvider.notifier).sync();
@@ -255,9 +252,8 @@ class AttendanceNotifier extends StateNotifier<AsyncValue<void>> {
 
   Future<void> deleteGuest(int guestId) async {
     await _repository.deleteAttendanceGuest(guestId);
+    invalidateAllStats(_ref);
     _ref.invalidate(thisWeekTotalAttendanceProvider);
-    _ref.invalidate(monthlyReportProvider);
-    _ref.invalidate(attendanceTrendProvider);
 
     // 同期を実行
     _ref.read(syncNotifierProvider.notifier).sync();
@@ -265,7 +261,13 @@ class AttendanceNotifier extends StateNotifier<AsyncValue<void>> {
 
   /// 簡易ゲスト入力（人数のみ）を保存
   /// "一般ゲスト"という名前のレコードを1つ作成・更新して管理する
-  Future<void> saveGuestCounts(int adultCount, int childCount) async {
+  /// 簡易ゲスト入力を男女・大人子供別に保存
+  Future<void> saveGuestCounts({
+    required int adultMale,
+    required int adultFemale,
+    required int childMale,
+    required int childFemale,
+  }) async {
     state = const AsyncValue.loading();
     try {
       final date = _ref.read(selectedDateProvider);
@@ -275,8 +277,6 @@ class AttendanceNotifier extends StateNotifier<AsyncValue<void>> {
       if (meetingTypeId == null) throw Exception('集会種別が選択されていません');
 
       // 1. 出席記録のIDを取得（なければ作成）
-      // Note: saveAttendanceを使わずに直接リポジトリを呼ぶ（状態の無駄な更新を防ぐため）
-      // ただし、親レコードがない場合は作成が必要
       var record = await _repository.getAttendanceRecord(date, meetingTypeId, specialEventName: specialEventName);
       int recordId;
 
@@ -293,8 +293,6 @@ class AttendanceNotifier extends StateNotifier<AsyncValue<void>> {
         );
       } else {
         recordId = record.id;
-        // もし既存レコードが isSummaryOnly=true だった場合、自動的に解除するか？
-        // ユーザーの要望「ゲストは登録した人たち+ゲストの人数」なので、falseであるべき
         if (record.isSummaryOnly) {
            await _repository.upsertAttendanceRecord(
             date,
@@ -306,9 +304,9 @@ class AttendanceNotifier extends StateNotifier<AsyncValue<void>> {
         }
       }
 
-      // 2. ゲストテーブルから「一般ゲスト」を探す
+      // 2. ゲストテーブルから「一般参加」を探す
       final guests = await _repository.getAttendanceGuests(recordId);
-      final defaultGuestName = '一般参加';
+      const defaultGuestName = '一般参加';
       
       final existingGuest = guests.where((g) => g.guestName == defaultGuestName).firstOrNull;
       
@@ -316,11 +314,11 @@ class AttendanceNotifier extends StateNotifier<AsyncValue<void>> {
       await upsertGuest(AttendanceGuestsCompanion(
         id: existingGuest != null ? Value(existingGuest.id) : const Value.absent(),
         attendanceId: Value(recordId),
-        guestName: Value(defaultGuestName),
-        adultMaleCount: Value(adultCount), // 大人＝男性カラムに寄せる（暫定）
-        childMaleCount: Value(childCount), // 子供＝男性カラムに寄せる（暫定）
-        adultFemaleCount: const Value(0),
-        childFemaleCount: const Value(0),
+        guestName: const Value(defaultGuestName),
+        adultMaleCount: Value(adultMale),
+        adultFemaleCount: Value(adultFemale),
+        childMaleCount: Value(childMale),
+        childFemaleCount: Value(childFemale),
       ));
       
       state = const AsyncValue.data(null);
@@ -338,11 +336,105 @@ class AttendanceNotifier extends StateNotifier<AsyncValue<void>> {
       
       // 関連するプロバイダを更新
       final date = _ref.read(selectedDateProvider);
+      invalidateAllStats(_ref);
       _ref.invalidate(attendanceRecordsForMonthProvider(date));
       _ref.invalidate(thisWeekAttendanceRecordsProvider);
       _ref.invalidate(recentAttendanceRecordsProvider);
-      _ref.invalidate(monthlyReportProvider);
-      _ref.invalidate(attendanceTrendProvider);
+      
+      // 同期を実行
+      _ref.read(syncNotifierProvider.notifier).sync();
+      
+      state = const AsyncValue.data(null);
+    } catch (e, st) {
+      state = AsyncValue.error(e, st);
+      rethrow;
+    }
+  }
+
+  /// 備考（メモ）だけを更新
+  Future<void> updateAttendanceMemo(int recordId, String? memo) async {
+    state = const AsyncValue.loading();
+    try {
+      await _repository.updateAttendanceMemo(recordId, memo);
+      
+      // 関連するプロバイダを更新
+      final date = _ref.read(selectedDateProvider);
+      invalidateAllStats(_ref);
+      _ref.invalidate(attendanceRecordsForMonthProvider(date));
+      _ref.invalidate(thisWeekAttendanceRecordsProvider);
+      _ref.invalidate(recentAttendanceRecordsProvider);
+      
+      // 同期を実行
+      _ref.read(syncNotifierProvider.notifier).sync();
+      
+      state = const AsyncValue.data(null);
+    } catch (e, st) {
+      state = AsyncValue.error(e, st);
+      rethrow;
+    }
+  }
+
+  /// 献金額だけを更新
+  Future<void> updateAttendanceOffering(int recordId, int? offeringAmount) async {
+    state = const AsyncValue.loading();
+    try {
+      await _repository.updateAttendanceOffering(recordId, offeringAmount);
+      
+      // 関連するプロバイダを更新
+      final date = _ref.read(selectedDateProvider);
+      invalidateAllStats(_ref);
+      _ref.invalidate(attendanceRecordsForMonthProvider(date));
+      _ref.invalidate(thisWeekAttendanceRecordsProvider);
+      _ref.invalidate(recentAttendanceRecordsProvider);
+      
+      // 同期を実行
+      _ref.read(syncNotifierProvider.notifier).sync();
+      
+      state = const AsyncValue.data(null);
+    } catch (e, st) {
+      state = AsyncValue.error(e, st);
+      rethrow;
+    }
+  }
+
+  /// 日付だけを更新
+  Future<void> updateAttendanceDate(int recordId, DateTime date) async {
+    state = const AsyncValue.loading();
+    try {
+      await _repository.updateAttendanceDate(recordId, date);
+      
+      // 関連するプロバイダを更新
+      final currentDate = _ref.read(selectedDateProvider);
+      invalidateAllStats(_ref);
+      _ref.invalidate(attendanceRecordsForMonthProvider(currentDate));
+      _ref.invalidate(attendanceRecordsForMonthProvider(date));
+      _ref.invalidate(thisWeekAttendanceRecordsProvider);
+      _ref.invalidate(recentAttendanceRecordsProvider);
+      
+      // 同期を実行
+      _ref.read(syncNotifierProvider.notifier).sync();
+      
+      state = const AsyncValue.data(null);
+    } catch (e, st) {
+      state = AsyncValue.error(e, st);
+      rethrow;
+    }
+  }
+
+  /// 出席記録を論理削除する
+  Future<void> deleteAttendanceRecord(int recordId) async {
+    state = const AsyncValue.loading();
+    try {
+      await _repository.deleteAttendanceRecord(recordId);
+      
+      // 関連するプロバイダを更新
+      final date = _ref.read(selectedDateProvider);
+      invalidateAllStats(_ref);
+      _ref.invalidate(attendanceRecordsForMonthProvider(date));
+      _ref.invalidate(thisWeekAttendanceRecordsProvider);
+      _ref.invalidate(recentAttendanceRecordsProvider);
+      _ref.invalidate(thisWeekTotalAttendanceProvider);
+      _ref.invalidate(currentAttendanceRecordProvider);
       
       // 同期を実行
       _ref.read(syncNotifierProvider.notifier).sync();

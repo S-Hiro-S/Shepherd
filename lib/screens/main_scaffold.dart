@@ -36,14 +36,6 @@ class _MainScaffoldState extends ConsumerState<MainScaffold> {
   List<_NavItem> _getNavItems(AppRole role) {
     final items = <_NavItem>[];
     
-    // 統計
-    items.add(const _NavItem(
-      path: '/stats',
-      label: '統計',
-      icon: PhosphorIconsRegular.chartLineUp,
-      selectedIcon: PhosphorIconsFill.chartLineUp,
-    ));
-
     // 出席管理 (閲覧専用以外)
     if (role != AppRole.viewer) {
       items.add(const _NavItem(
@@ -54,12 +46,12 @@ class _MainScaffoldState extends ConsumerState<MainScaffold> {
       ));
     }
 
-    // 出席履歴
+    // 統計
     items.add(const _NavItem(
-      path: '/history',
-      label: '出席履歴',
-      icon: PhosphorIconsRegular.clockCounterClockwise,
-      selectedIcon: PhosphorIconsFill.clockCounterClockwise,
+      path: '/stats',
+      label: '統計',
+      icon: PhosphorIconsRegular.chartLineUp,
+      selectedIcon: PhosphorIconsFill.chartLineUp,
     ));
 
     // メンバー管理

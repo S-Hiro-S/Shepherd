@@ -3,17 +3,50 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../models/app_role.dart';
+import 'app_mode_provider.dart';
 
 /// 認証情報のプロバイダー
 final authProvider = StateNotifierProvider<AuthNotifier, AppRole>((ref) {
-  return AuthNotifier();
+  final prefs = ref.watch(sharedPreferencesProvider);
+  return AuthNotifier(prefs);
+});
+
+/// 自動ログイン設定のプロバイダー
+final autoLoginSettingProvider = FutureProvider<bool>((ref) async {
+  final notifier = ref.watch(authProvider.notifier);
+  return notifier.isAutoLoginEnabled();
 });
 
 class AuthNotifier extends StateNotifier<AppRole> {
   static const String _passKey = 'admin_password_hash';
   static const String _masterPassword = 'church-shepherd-admin';
+  static const String _autoLoginKey = 'auto_login_admin';
+  final SharedPreferences _prefs;
 
-  AuthNotifier() : super(AppRole.none);
+  AuthNotifier(this._prefs) : super(AppRole.none) {
+    _tryAutoLogin();
+  }
+
+  /// 起動時に自動ログインを試みる（コンストラクタ内で同期実行）
+  void _tryAutoLogin() {
+    final autoLogin = _prefs.getBool(_autoLoginKey) ?? false;
+    if (autoLogin) {
+      state = AppRole.admin;
+    }
+  }
+
+  /// 自動ログイン設定を取得
+  Future<bool> isAutoLoginEnabled() async {
+    return _prefs.getBool(_autoLoginKey) ?? false;
+  }
+
+  /// 自動ログイン設定を切り替え
+  Future<void> setAutoLogin(bool enabled) async {
+    await _prefs.setBool(_autoLoginKey, enabled);
+  }
+
+  /// 起動時に自動ログインを試みる（互換性のために残した空メソッド）
+  Future<void> tryAutoLogin() async {}
 
   /// 役割を選択する（管理者以外）
   Future<void> selectRole(AppRole role) async {
@@ -30,8 +63,7 @@ class AuthNotifier extends StateNotifier<AppRole> {
       return true;
     }
 
-    final prefs = await SharedPreferences.getInstance();
-    final savedHash = prefs.getString(_passKey);
+    final savedHash = _prefs.getString(_passKey);
 
     // 初回（パスワード未設定）の場合は 'Admin' をデフォルトとする
     if (savedHash == null) {
@@ -51,8 +83,10 @@ class AuthNotifier extends StateNotifier<AppRole> {
   }
 
   /// ログアウト（役割選択に戻る）
-  void logout() {
+  void logout() async {
     state = AppRole.none;
+    // ログアウト時は自動ログイン設定をオフにする
+    await setAutoLogin(false);
   }
 
   /// 管理者パスワードを変更する
@@ -60,8 +94,7 @@ class AuthNotifier extends StateNotifier<AppRole> {
     if (state != AppRole.admin) {
       throw Exception('権限がありません');
     }
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_passKey, _hashPassword(newPassword));
+    await _prefs.setString(_passKey, _hashPassword(newPassword));
   }
 
   /// パスワードをハッシュ化（SHA-256）

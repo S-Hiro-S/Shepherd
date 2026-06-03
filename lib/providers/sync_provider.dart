@@ -21,6 +21,7 @@ import 'app_mode_provider.dart';
 import 'auth_provider.dart';
 import '../features/auth/providers/auth_provider.dart';
 import 'database_provider.dart';
+import 'stats_provider.dart';
 
 /// デバイスIDを取得するプロバイダー（初回起動時に生成）
 final deviceIdProvider = FutureProvider<String>((ref) async {
@@ -271,9 +272,13 @@ class SyncNotifier extends StateNotifier<SyncState> {
     state = state.copyWith(isLoading: true, error: null);
     try {
       final service = await _getService();
-      final mode = _ref.read(appModeProvider);
-      
-      await service.signIn();
+
+      // すでに認証済み（かつデスクトップなどで認証情報が保存されている）ならサインインダイアログをスキップ
+      if (state.isAuthenticated && state.userEmail != null) {
+        print('[SyncNotifier] Already authenticated, skipping service.signIn()');
+      } else {
+        await service.signIn();
+      }
       
       String? userEmail = await service.getUserEmail();
       print('[SyncNotifier] Final userEmail to set in state: $userEmail');
@@ -389,6 +394,9 @@ class SyncNotifier extends StateNotifier<SyncState> {
     try {
       final service = await _getService();
       final result = await service.sync();
+      if (result.isSuccess) {
+        invalidateAllStats(_ref);
+      }
       state = state.copyWith(
         status: result.status,
         lastSyncTime: result.isSuccess ? DateTime.now() : state.lastSyncTime,
@@ -412,6 +420,9 @@ class SyncNotifier extends StateNotifier<SyncState> {
     try {
       final service = await _getService();
       final result = await service.forceDownload();
+      if (result.isSuccess) {
+        invalidateAllStats(_ref);
+      }
       state = state.copyWith(
         status: result.status,
         lastSyncTime: result.isSuccess ? DateTime.now() : state.lastSyncTime,
