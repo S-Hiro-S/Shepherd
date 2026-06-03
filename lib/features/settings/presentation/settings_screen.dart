@@ -12,7 +12,6 @@ import '../../../../models/app_role.dart';
 import '../../../../providers/auth_provider.dart';
 import '../../../../features/auth/providers/auth_provider.dart' as feature_auth;
 import '../../../../providers/settings_provider.dart';
-import 'package:drift/drift.dart' show Value;
 
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
@@ -212,11 +211,20 @@ class SettingsScreen extends ConsumerWidget {
                         );
                       },
                     ),
-                    const Divider(height: 1),
-                    ListTile(
-                      leading: const Icon(Icons.logout, color: Colors.redAccent),
-                      title: const Text('役割を切り替える', style: TextStyle(color: Colors.redAccent)),
-                      subtitle: const Text('現在のセッションを終了して役割選択画面に戻ります'),
+                     const Divider(height: 1),
+                     if (role == AppRole.admin) ...[
+                       ListTile(
+                         leading: const Icon(Icons.lock_open),
+                         title: const Text('管理者パスワードの変更'),
+                         subtitle: const Text('管理者権限ログイン用のパスワードを変更します'),
+                         onTap: () => _showChangePasswordDialog(context, ref),
+                       ),
+                       const Divider(height: 1),
+                     ],
+                     ListTile(
+                       leading: const Icon(Icons.logout, color: Colors.redAccent),
+                       title: const Text('役割を切り替える', style: TextStyle(color: Colors.redAccent)),
+                       subtitle: const Text('現在のセッションを終了して役割選択画面に戻ります'),
                       onTap: () async {
                         final confirmed = await showDialog<bool>(
                           context: context,
@@ -244,6 +252,143 @@ class SettingsScreen extends ConsumerWidget {
           ),
         ],
       ),
+    );
+  }
+
+  void _showChangePasswordDialog(BuildContext context, WidgetRef ref) {
+    showDialog(
+      context: context,
+      builder: (dialogContext) {
+        final currentPasswordController = TextEditingController();
+        final newPasswordController = TextEditingController();
+        final confirmPasswordController = TextEditingController();
+        
+        bool isCurrentObscured = true;
+        bool isNewObscured = true;
+        bool isConfirmObscured = true;
+
+        return StatefulBuilder(
+          builder: (context, setState) {
+            return AlertDialog(
+              title: const Text('管理者パスワードの変更'),
+              content: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    TextField(
+                      controller: currentPasswordController,
+                      obscureText: isCurrentObscured,
+                      decoration: InputDecoration(
+                        labelText: '現在のパスワード',
+                        suffixIcon: IconButton(
+                          icon: Icon(isCurrentObscured ? Icons.visibility : Icons.visibility_off),
+                          onPressed: () => setState(() => isCurrentObscured = !isCurrentObscured),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    TextField(
+                      controller: newPasswordController,
+                      obscureText: isNewObscured,
+                      decoration: InputDecoration(
+                        labelText: '新しいパスワード',
+                        suffixIcon: IconButton(
+                          icon: Icon(isNewObscured ? Icons.visibility : Icons.visibility_off),
+                          onPressed: () => setState(() => isNewObscured = !isNewObscured),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    TextField(
+                      controller: confirmPasswordController,
+                      obscureText: isConfirmObscured,
+                      decoration: InputDecoration(
+                        labelText: '新しいパスワード（確認）',
+                        suffixIcon: IconButton(
+                          icon: Icon(isConfirmObscured ? Icons.visibility : Icons.visibility_off),
+                          onPressed: () => setState(() => isConfirmObscured = !isConfirmObscured),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () {
+                    currentPasswordController.dispose();
+                    newPasswordController.dispose();
+                    confirmPasswordController.dispose();
+                    Navigator.pop(dialogContext);
+                  },
+                  child: const Text('キャンセル'),
+                ),
+                ElevatedButton(
+                  onPressed: () async {
+                    final current = currentPasswordController.text;
+                    final newPass = newPasswordController.text;
+                    final confirm = confirmPasswordController.text;
+
+                    if (current.isEmpty || newPass.isEmpty || confirm.isEmpty) {
+                      ScaffoldMessenger.of(dialogContext).showSnackBar(
+                        const SnackBar(content: Text('すべてのフィールドを入力してください')),
+                      );
+                      return;
+                    }
+
+                    if (newPass != confirm) {
+                      ScaffoldMessenger.of(dialogContext).showSnackBar(
+                        const SnackBar(content: Text('新しいパスワードが一致しません')),
+                      );
+                      return;
+                    }
+                    
+                    if (newPass.length < 4) {
+                      ScaffoldMessenger.of(dialogContext).showSnackBar(
+                        const SnackBar(content: Text('新しいパスワードは4文字以上で入力してください')),
+                      );
+                      return;
+                    }
+
+                    // 現在のパスワード確認（マスターパスワードも許容）
+                    final isCurrentValid = await ref.read(authProvider.notifier).loginAsAdmin(current);
+                    if (!isCurrentValid) {
+                      if (dialogContext.mounted) {
+                        ScaffoldMessenger.of(dialogContext).showSnackBar(
+                          const SnackBar(content: Text('現在のパスワードが正しくありません')),
+                        );
+                      }
+                      return;
+                    }
+
+                    // 変更実行
+                    try {
+                      await ref.read(authProvider.notifier).changeAdminPassword(newPass);
+                      currentPasswordController.dispose();
+                      newPasswordController.dispose();
+                      confirmPasswordController.dispose();
+                      
+                      if (dialogContext.mounted) {
+                        Navigator.pop(dialogContext);
+                        ScaffoldMessenger.of(dialogContext).showSnackBar(
+                          const SnackBar(content: Text('管理者パスワードを変更しました')),
+                        );
+                      }
+                    } catch (e) {
+                      if (dialogContext.mounted) {
+                        ScaffoldMessenger.of(dialogContext).showSnackBar(
+                          SnackBar(content: Text('エラー: $e')),
+                        );
+                      }
+                    }
+                  },
+                  child: const Text('変更'),
+                ),
+              ],
+            );
+          },
+        );
+      },
     );
   }
 
