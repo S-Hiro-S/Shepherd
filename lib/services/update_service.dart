@@ -265,10 +265,8 @@ class UpdateService {
         final bytes = await tempFile.readAsBytes();
         final archive = ZipDecoder().decodeBytes(bytes);
         
-        final extractDir = Directory(p.join(tempDir.path, 'shepherd_extracted'));
-        if (await extractDir.exists()) {
-          await extractDir.delete(recursive: true);
-        }
+        final timestamp = DateTime.now().millisecondsSinceEpoch;
+        final extractDir = Directory(p.join(tempDir.path, 'shepherd_extracted_$timestamp'));
         await extractDir.create(recursive: true);
         
         String? exePath;
