@@ -656,7 +656,7 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              '出席形態の推移 (会堂 vs リモート)',
+              '出席形態の推移 (${_selectedWeekFilter == 0 ? '月間累計' : '第$_selectedWeekFilter週'})',
               style: Theme.of(context).textTheme.titleLarge?.copyWith(
                 fontWeight: FontWeight.bold,
               ),
@@ -778,7 +778,7 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              '男女比率 (月間累計)',
+              '男女比率 (${_selectedWeekFilter == 0 ? '月間累計' : '第$_selectedWeekFilter週'})',
               style: Theme.of(context).textTheme.titleLarge?.copyWith(
                 fontWeight: FontWeight.bold,
               ),
@@ -903,7 +903,7 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              '年齢層構成 (月間累計)',
+              '年齢層構成 (${_selectedWeekFilter == 0 ? '月間累計' : '第$_selectedWeekFilter週'})',
               style: Theme.of(context).textTheme.titleLarge?.copyWith(
                 fontWeight: FontWeight.bold,
               ),
