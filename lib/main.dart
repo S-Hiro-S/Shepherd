@@ -103,49 +103,51 @@ class _ShepherdAppState extends ConsumerState<ShepherdApp> with WindowListener {
     // 最新バージョンがある場合、自動更新処理に入る
     if (!navContext.mounted) return;
 
-    if (Platform.isAndroid) {
-      showDialog(
-        context: navContext,
-        builder: (dialogContext) => AlertDialog(
-          title: Text('新しいバージョン (v${updateInfo.latestVersion}) が利用可能です'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text('アプリを最新バージョンに更新しますか？'),
-              if (updateInfo.changelog.isNotEmpty) ...[
-                const SizedBox(height: 12),
-                const Text('変更内容:', style: TextStyle(fontWeight: FontWeight.bold)),
-                const SizedBox(height: 4),
-                Container(
-                  constraints: const BoxConstraints(maxHeight: 150),
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    color: Theme.of(dialogContext).colorScheme.surfaceContainerHighest.withValues(alpha: 0.3),
-                    borderRadius: BorderRadius.circular(4),
-                  ),
-                  child: SingleChildScrollView(
-                    child: MarkdownBody(
-                      data: updateInfo.changelog,
-                      selectable: true,
-                      styleSheet: MarkdownStyleSheet(
-                        p: const TextStyle(fontSize: 12),
-                      ),
+    // アップデート確認ダイアログ（全プラットフォーム共通）
+    showDialog(
+      context: navContext,
+      builder: (dialogContext) => AlertDialog(
+        title: Text('新しいバージョン (v${updateInfo.latestVersion}) が利用可能です'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('アプリを最新バージョンに更新しますか？'),
+            if (updateInfo.changelog.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              const Text('変更内容:', style: TextStyle(fontWeight: FontWeight.bold)),
+              const SizedBox(height: 4),
+              Container(
+                constraints: const BoxConstraints(maxHeight: 150),
+                width: double.infinity,
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: Theme.of(dialogContext).colorScheme.surfaceContainerHighest.withValues(alpha: 0.3),
+                  borderRadius: BorderRadius.circular(4),
+                ),
+                child: SingleChildScrollView(
+                  child: MarkdownBody(
+                    data: updateInfo.changelog,
+                    selectable: true,
+                    styleSheet: MarkdownStyleSheet(
+                      p: const TextStyle(fontSize: 12),
                     ),
                   ),
                 ),
-              ],
+              ),
             ],
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('後で'),
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('後で'),
-            ),
-            ElevatedButton(
-              onPressed: () async {
-                Navigator.pop(dialogContext);
+          ElevatedButton(
+            onPressed: () async {
+              Navigator.pop(dialogContext); // 確認ダイアログを閉じる
+              
+              if (Platform.isAndroid) {
                 try {
                   final uri = Uri.parse(updateInfo.downloadUrl);
                   await launchUrl(uri, mode: LaunchMode.externalApplication);
@@ -156,16 +158,25 @@ class _ShepherdAppState extends ConsumerState<ShepherdApp> with WindowListener {
                     );
                   }
                 }
-              },
-              child: const Text('今すぐ更新'),
-            ),
-          ],
-        ),
-      );
-      return;
-    }
+              } else {
+                // Windows/その他のデスクトップの場合は進捗ダイアログを表示してダウンロード＆適用
+                if (navContext.mounted) {
+                  _showProgressDialogAndDownload(navContext, updateService, updateInfo);
+                }
+              }
+            },
+            child: const Text('今すぐ更新'),
+          ),
+        ],
+      ),
+    );
+  }
 
-    // Windows の場合は自動ダウンロード＆実行
+  void _showProgressDialogAndDownload(
+    BuildContext navContext,
+    UpdateService updateService,
+    UpdateInfo updateInfo,
+  ) {
     final progressNotifier = ValueNotifier<double>(0.0);
     showDialog(
       context: navContext,
@@ -199,7 +210,7 @@ class _ShepherdAppState extends ConsumerState<ShepherdApp> with WindowListener {
       progressNotifier.value = p;
     }).catchError((e) {
       if (navContext.mounted) {
-        Navigator.of(navContext, rootNavigator: true).pop(); // ダイアログを閉じる
+        Navigator.of(navContext, rootNavigator: true).pop(); // 進捗ダイアログを閉じる
         ScaffoldMessenger.of(navContext).showSnackBar(
           SnackBar(content: Text('自動アップデート失敗: $e')),
         );
