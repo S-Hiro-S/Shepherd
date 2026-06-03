@@ -153,26 +153,85 @@ class UpdateService {
 
   /// アップデートファイルのダウンロードと実行
   Future<void> executeUpdate(UpdateInfo info, Function(double) onProgress) async {
-    final response = await http.Client().send(http.Request('GET', Uri.parse(info.downloadUrl)));
-    final total = response.contentLength ?? 0;
-    var received = 0;
-
-    final tempDir = await getTemporaryDirectory();
-    final tempFile = File(p.join(tempDir.path, 'shepherd_setup.exe'));
-    final sink = tempFile.openWrite();
-
-    await response.stream.map((chunk) {
-      received += chunk.length;
-      if (total > 0) {
-        onProgress(received / total);
+    var downloadUrl = info.downloadUrl;
+    
+    // 1回目のダウンロード試行
+    var response = await http.Client().send(http.Request('GET', Uri.parse(downloadUrl)));
+    final contentType = response.headers['content-type'] ?? '';
+    
+    if (contentType.contains('text/html')) {
+      // HTMLだった場合は中身を解析してconfirmトークンを探す
+      final bytes = await response.stream.toBytes();
+      final htmlContent = utf8.decode(bytes, allowMalformed: true);
+      
+      // confirmトークンを抽出する正規表現
+      final confirmRegExp = RegExp(r'confirm=([a-zA-Z0-9_]+)');
+      final match = confirmRegExp.firstMatch(htmlContent);
+      
+      if (match != null && match.groupCount >= 1) {
+        final token = match.group(1);
+        // fileIdを抽出
+        final idRegExp = RegExp(r'id=([a-zA-Z0-9_-]+)');
+        final idMatch = idRegExp.firstMatch(downloadUrl);
+        final fileId = idMatch != null && idMatch.groupCount >= 1 ? (idMatch.group(1) ?? '') : '';
+        
+        if (fileId.isNotEmpty) {
+          downloadUrl = 'https://drive.google.com/uc?export=download&id=$fileId&confirm=$token';
+          final request = http.Request('GET', Uri.parse(downloadUrl));
+          final rawCookie = response.headers['set-cookie'];
+          if (rawCookie != null) {
+            request.headers['cookie'] = rawCookie;
+          }
+          
+          response = await http.Client().send(request);
+          // 再ダウンロードしたストリームから読み込む
+          final total = response.contentLength ?? 0;
+          var received = 0;
+          
+          final tempDir = await getTemporaryDirectory();
+          final tempFile = File(p.join(tempDir.path, 'shepherd_setup.exe'));
+          final sink = tempFile.openWrite();
+          
+          await response.stream.map((chunk) {
+            received += chunk.length;
+            if (total > 0) {
+              onProgress(received / total);
+            }
+            return chunk;
+          }).pipe(sink);
+          await sink.close();
+        } else {
+          // トークンはあるがIDが抽出できない場合は元のHTMLデータを書き込む（後でエラーになる）
+          await _writeBytesToFile(bytes, onProgress);
+        }
+      } else {
+        // トークンが見つからなかった場合（認証エラーやその他のHTML）
+        await _writeBytesToFile(bytes, onProgress);
       }
-      return chunk;
-    }).pipe(sink);
-
-    await sink.close();
+    } else {
+      // 最初から通常のバイナリデータが返ってきた場合
+      final total = response.contentLength ?? 0;
+      var received = 0;
+      
+      final tempDir = await getTemporaryDirectory();
+      final tempFile = File(p.join(tempDir.path, 'shepherd_setup.exe'));
+      final sink = tempFile.openWrite();
+      
+      await response.stream.map((chunk) {
+        received += chunk.length;
+        if (total > 0) {
+          onProgress(received / total);
+        }
+        return chunk;
+      }).pipe(sink);
+      await sink.close();
+    }
 
     // ダウンロードされたファイルの検証 (Windowsの場合)
     if (Platform.isWindows) {
+      final tempDir = await getTemporaryDirectory();
+      final tempFile = File(p.join(tempDir.path, 'shepherd_setup.exe'));
+      
       final raf = await tempFile.open();
       try {
         final headerBytes = await raf.read(2);
@@ -196,6 +255,13 @@ class UpdateService {
       );
       exit(0);
     }
+  }
+
+  Future<void> _writeBytesToFile(List<int> bytes, Function(double) onProgress) async {
+    final tempDir = await getTemporaryDirectory();
+    final tempFile = File(p.join(tempDir.path, 'shepherd_setup.exe'));
+    await tempFile.writeAsBytes(bytes);
+    onProgress(1.0);
   }
 }
 
