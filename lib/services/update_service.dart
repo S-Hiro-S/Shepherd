@@ -176,7 +176,7 @@ class UpdateService {
       await Process.start(
         tempFile.path,
         [],
-        runInShell: true,
+        runInShell: false, // パスにスペースが含まれる場合の起動エラーを防ぐため false に変更
         mode: ProcessStartMode.detached,
       );
       exit(0);
