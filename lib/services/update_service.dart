@@ -60,12 +60,14 @@ class UpdateService {
 
         final latestVersion = data['version'] as String?;
         String? downloadUrlStr;
-        if (Platform.isWindows) {
-          downloadUrlStr = (data['url_windows'] ?? data['url']) as String?;
+        if (kIsWeb) {
+          downloadUrlStr = (data['url'] ?? data['url_windows'] ?? data['url_android']) as String?;
+        } else if (Platform.isWindows) {
+          downloadUrlStr = (data['url_windows'] ?? data['url'] ?? data['url_android']) as String?;
         } else if (Platform.isAndroid) {
-          downloadUrlStr = (data['url_android'] ?? data['url']) as String?;
+          downloadUrlStr = (data['url_android'] ?? data['url'] ?? data['url_windows']) as String?;
         } else {
-          downloadUrlStr = data['url'] as String?;
+          downloadUrlStr = (data['url'] ?? data['url_windows'] ?? data['url_android']) as String?;
         }
         final changelog = data['changelog'] as String? ?? '';
 
