@@ -29,13 +29,25 @@ class UpdateService {
     return url;
   }
 
+  /// GistのRaw URLからコミットハッシュ部分を除去して最新を指すようにクレンジングする
+  String sanitizeGistRawUrl(String url) {
+    if (url.contains('gist.githubusercontent.com')) {
+      final regExp = RegExp(r'/raw/[a-f0-9]{40}/');
+      if (regExp.hasMatch(url)) {
+        return url.replaceFirst(regExp, '/raw/');
+      }
+    }
+    return url;
+  }
+
   /// 最新バージョンのチェック
   Future<UpdateCheckResult> checkUpdate(String url) async {
     try {
-      if (url.trim().isEmpty) {
+      final sanitizedUrl = sanitizeGistRawUrl(url);
+      if (sanitizedUrl.trim().isEmpty) {
         return UpdateCheckResult(isSuccess: false, errorMessage: '更新プログラム確認用URLが設定されていません。');
       }
-      final response = await http.get(Uri.parse(url)).timeout(const Duration(seconds: 10));
+      final response = await http.get(Uri.parse(sanitizedUrl)).timeout(const Duration(seconds: 10));
       if (response.statusCode == 200) {
         dynamic data;
         try {

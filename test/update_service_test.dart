@@ -60,5 +60,28 @@ void main() {
       const normalUrl = 'https://example.com/setup.exe';
       expect(updateService.convertToDirectLink(normalUrl), normalUrl);
     });
+
+    test('sanitizeGistRawUrl should remove commit hash from Gist Raw URL', () {
+      // コミットハッシュ付き Raw URL
+      const rawUrlWithHash = 'https://gist.githubusercontent.com/S-Hiro-S/a9a0d86e9a7cef21b939e4b577a57ea4/raw/5e9c9c83b68310a375cca141e3e05add450c95f7/sh_version.json';
+      expect(
+        updateService.sanitizeGistRawUrl(rawUrlWithHash),
+        'https://gist.githubusercontent.com/S-Hiro-S/a9a0d86e9a7cef21b939e4b577a57ea4/raw/sh_version.json',
+      );
+
+      // ハッシュなし Raw URL (すでにクレンジング済みのもの)
+      const rawUrlWithoutHash = 'https://gist.githubusercontent.com/S-Hiro-S/a9a0d86e9a7cef21b939e4b577a57ea4/raw/sh_version.json';
+      expect(
+        updateService.sanitizeGistRawUrl(rawUrlWithoutHash),
+        'https://gist.githubusercontent.com/S-Hiro-S/a9a0d86e9a7cef21b939e4b577a57ea4/raw/sh_version.json',
+      );
+
+      // 通常のGist URL
+      const normalGistUrl = 'https://gist.github.com/S-Hiro-S/a9a0d86e9a7cef21b939e4b577a57ea4';
+      expect(
+        updateService.sanitizeGistRawUrl(normalGistUrl),
+        'https://gist.github.com/S-Hiro-S/a9a0d86e9a7cef21b939e4b577a57ea4',
+      );
+    });
   });
 }
