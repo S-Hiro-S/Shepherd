@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 import 'package:path/path.dart' as p;
 import '../config/app_config.dart';
+import 'package:archive/archive.dart';
 
 class UpdateService {
   /// Google Drive 共有URLから直リンクへの変換
@@ -243,33 +244,79 @@ class UpdateService {
       await sink.close();
     }
 
-    // ダウンロードされたファイルの検証 (Windowsの場合)
+    // ダウンロードされたファイルの検証と実行 (Windowsの場合)
     if (Platform.isWindows) {
       final tempDir = await getTemporaryDirectory();
       final tempFile = File(p.join(tempDir.path, 'shepherd_setup.exe'));
       
       final raf = await tempFile.open();
+      List<int> headerBytes;
       try {
-        final headerBytes = await raf.read(2);
-        if (headerBytes.length < 2 || headerBytes[0] != 0x4D || headerBytes[1] != 0x5A) {
-          throw const FormatException(
-            'ダウンロードされたファイルが有効な Windows 実行ファイルではありません。\n'
-            'Google Drive 側で「ウイルススキャンができません」という確認ページなどの HTML がダウンロードされた可能性があります。\n'
-            'お手数ですが、ブラウザから直接ダウンロードして適用するか、配布ファイルのホスティング場所を変更してください。'
-          );
-        }
+        headerBytes = await raf.read(2);
       } finally {
         await raf.close();
       }
-
-      // Windowsでインストーラーをバックグラウンド実行してアプリを即座に終了
-      await Process.start(
-        tempFile.path,
-        [],
-        runInShell: false, // パスにスペースが含まれる場合の起動エラーを防ぐため false に変更
-        mode: ProcessStartMode.detached,
-      );
-      exit(0);
+      
+      final isExe = headerBytes.length >= 2 && headerBytes[0] == 0x4D && headerBytes[1] == 0x5A;
+      final isZip = headerBytes.length >= 2 && headerBytes[0] == 0x50 && headerBytes[1] == 0x4B;
+      
+      if (isZip) {
+        // ZIPファイルの場合は展開して中の.exeを起動する
+        final bytes = await tempFile.readAsBytes();
+        final archive = ZipDecoder().decodeBytes(bytes);
+        
+        final extractDir = Directory(p.join(tempDir.path, 'shepherd_extracted'));
+        if (await extractDir.exists()) {
+          await extractDir.delete(recursive: true);
+        }
+        await extractDir.create(recursive: true);
+        
+        String? exePath;
+        for (final file in archive) {
+          final filename = file.name;
+          if (file.isFile) {
+            final data = file.content as List<int>;
+            final outFile = File(p.join(extractDir.path, filename));
+            await outFile.parent.create(recursive: true);
+            await outFile.writeAsBytes(data);
+            
+            // 拡張子が.exeのファイルのパスを保持する
+            if (filename.toLowerCase().endsWith('.exe')) {
+              exePath = outFile.path;
+            }
+          }
+        }
+        
+        if (exePath == null) {
+          throw const FormatException(
+            'ダウンロードされたZIPアーカイブ内に有効な Windows 実行ファイル（.exe）が見つかりません。'
+          );
+        }
+        
+        // 展開されたインストーラーを実行
+        await Process.start(
+          exePath,
+          [],
+          runInShell: false,
+          mode: ProcessStartMode.detached,
+        );
+        exit(0);
+      } else if (isExe) {
+        // 直接実行ファイルの場合はそのまま起動
+        await Process.start(
+          tempFile.path,
+          [],
+          runInShell: false,
+          mode: ProcessStartMode.detached,
+        );
+        exit(0);
+      } else {
+        throw const FormatException(
+          'ダウンロードされたファイルが有効な Windows 実行ファイル（またはZIPアーカイブ）ではありません。\n'
+          'Google Drive 側で認証エラー画面などの HTML がダウンロードされた可能性があります。\n'
+          'お手数ですが、ブラウザから直接ダウンロードして適用するか、配布ファイルのホスティング場所を変更してください。'
+        );
+      }
     }
   }
 
