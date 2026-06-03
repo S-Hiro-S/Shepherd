@@ -132,18 +132,6 @@ class _AboutAppSettingsState extends ConsumerState<AboutAppSettings> {
           onTap: () => _showChangelog(context),
         ),
         const Divider(height: 1),
-        ListTile(
-          leading: const Icon(Icons.link),
-          title: const Text('更新プログラム確認用 URL'),
-          subtitle: Consumer(
-            builder: (context, ref, child) {
-              final url = ref.watch(updateCheckUrlProvider);
-              return Text(url.isEmpty ? '未設定' : url, overflow: TextOverflow.ellipsis);
-            },
-          ),
-          onTap: () => _showUpdateUrlDialog(context),
-        ),
-        const Divider(height: 1),
         if (isAdmin)
           Padding(
             padding: const EdgeInsets.all(16),
@@ -491,45 +479,5 @@ class _AboutAppSettingsState extends ConsumerState<AboutAppSettings> {
     }
   }
 
-  void _showUpdateUrlDialog(BuildContext context) {
-    final currentUrl = ref.read(updateCheckUrlProvider);
-    final controller = TextEditingController(text: currentUrl);
 
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('更新確認用 URL の設定'),
-        content: TextField(
-          controller: controller,
-          maxLines: 2,
-          decoration: const InputDecoration(
-            labelText: 'Gist の Raw URL',
-            hintText: 'https://gist.githubusercontent.com/...',
-            border: OutlineInputBorder(),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('キャンセル'),
-          ),
-          ElevatedButton(
-            onPressed: () async {
-              final newUrl = controller.text.trim();
-              final prefs = ref.read(sharedPreferencesProvider);
-              await prefs.setString('update_check_url', newUrl);
-              ref.read(updateCheckUrlProvider.notifier).state = newUrl;
-              if (context.mounted) {
-                Navigator.pop(context);
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('更新URLを保存しました')),
-                );
-              }
-            },
-            child: const Text('保存'),
-          ),
-        ],
-      ),
-    );
-  }
 }

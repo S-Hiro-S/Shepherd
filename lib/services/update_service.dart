@@ -212,7 +212,6 @@ class UpdateCheckResult {
   });
 }
 
-final updateCheckUrlProvider = StateProvider<String>((ref) {
-  final prefs = ref.watch(sharedPreferencesProvider);
-  return prefs.getString('update_check_url') ?? AppConfig.updateCheckUrl;
+final updateCheckUrlProvider = Provider<String>((ref) {
+  return AppConfig.updateCheckUrl;
 });
