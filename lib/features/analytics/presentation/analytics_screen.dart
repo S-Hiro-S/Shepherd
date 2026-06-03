@@ -32,8 +32,7 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
 
   // 選択フィルター用
   int? _selectedMeetingTypeId;
-  int _selectedWeekFilter = 0; // 0: すべて, 1: 第1週, 2: 第2週, 3: 第3週, 4: 第4週, 5: 第5週
-  bool _excludeSpecialEvents = false;
+  final Set<int> _selectedWeeks = {};
 
   // 逆引き用
   Member? _selectedMember;
@@ -101,15 +100,20 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
   // タブ1: 出席履歴分析（グラフと詳細）
   // ==========================================
 
+  String get _weekFilterLabel {
+    if (_selectedWeeks.isEmpty || _selectedWeeks.length == 5) {
+      return '月間累計';
+    }
+    final sorted = _selectedWeeks.toList()..sort();
+    return '第${sorted.join(', ')}週';
+  }
+
   List<DailyAttendanceStats> _filterStats(List<DailyAttendanceStats> originalList) {
     var list = originalList;
-    if (_excludeSpecialEvents) {
-      list = list.where((s) => s.specialEventName == null || s.specialEventName!.isEmpty).toList();
-    }
-    if (_selectedWeekFilter > 0) {
+    if (_selectedWeeks.isNotEmpty) {
       list = list.where((s) {
         final week = ((s.date.day - 1) / 7).floor() + 1;
-        return week == _selectedWeekFilter;
+        return _selectedWeeks.contains(week);
       }).toList();
     }
     return list;
@@ -148,44 +152,33 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
             
             // 週フィルタ
             const Text(
-              '週フィルター',
+              '週フィルター (複数選択可)',
               style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.grey),
             ),
             const SizedBox(height: 8),
             SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               child: Row(
-                children: List.generate(6, (index) {
-                  final labels = ['すべて', '第1週', '第2週', '第3週', '第4週', '第5週'];
+                children: List.generate(5, (index) {
+                  final week = index + 1;
                   return Padding(
                     padding: const EdgeInsets.only(right: 8),
                     child: ChoiceChip(
-                      label: Text(labels[index]),
-                      selected: _selectedWeekFilter == index,
+                      label: Text('第${week}週'),
+                      selected: _selectedWeeks.contains(week),
                       onSelected: (selected) {
-                        if (selected) {
-                          setState(() {
-                            _selectedWeekFilter = index;
-                          });
-                        }
+                        setState(() {
+                          if (selected) {
+                            _selectedWeeks.add(week);
+                          } else {
+                            _selectedWeeks.remove(week);
+                          }
+                        });
                       },
                     ),
                   );
                 }),
               ),
-            ),
-            const SizedBox(height: 8),
-
-            // 特別集会除外トグル
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('特別な礼拝（特別集会）を除外する', style: TextStyle(fontSize: 14)),
-              value: _excludeSpecialEvents,
-              onChanged: (val) {
-                setState(() {
-                  _excludeSpecialEvents = val;
-                });
-              },
             ),
           ],
         ),
@@ -235,8 +228,11 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 16,
+                runSpacing: 12,
                 children: [
                   Text(
                     '礼拝出席 詳細分析',
@@ -656,7 +652,7 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              '出席形態の推移 (${_selectedWeekFilter == 0 ? '月間累計' : '第$_selectedWeekFilter週'})',
+              '出席形態の推移 ($_weekFilterLabel)',
               style: Theme.of(context).textTheme.titleLarge?.copyWith(
                 fontWeight: FontWeight.bold,
               ),
@@ -778,7 +774,7 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              '男女比率 (${_selectedWeekFilter == 0 ? '月間累計' : '第$_selectedWeekFilter週'})',
+              '男女比率 ($_weekFilterLabel)',
               style: Theme.of(context).textTheme.titleLarge?.copyWith(
                 fontWeight: FontWeight.bold,
               ),
@@ -903,7 +899,7 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              '年齢層構成 (${_selectedWeekFilter == 0 ? '月間累計' : '第$_selectedWeekFilter週'})',
+              '年齢層構成 ($_weekFilterLabel)',
               style: Theme.of(context).textTheme.titleLarge?.copyWith(
                 fontWeight: FontWeight.bold,
               ),
