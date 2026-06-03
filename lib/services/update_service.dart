@@ -171,8 +171,23 @@ class UpdateService {
 
     await sink.close();
 
-    // Windowsでインストーラーをバックグラウンド実行してアプリを即座に終了
+    // ダウンロードされたファイルの検証 (Windowsの場合)
     if (Platform.isWindows) {
+      final raf = await tempFile.open();
+      try {
+        final headerBytes = await raf.read(2);
+        if (headerBytes.length < 2 || headerBytes[0] != 0x4D || headerBytes[1] != 0x5A) {
+          throw const FormatException(
+            'ダウンロードされたファイルが有効な Windows 実行ファイルではありません。\n'
+            'Google Drive 側で「ウイルススキャンができません」という確認ページなどの HTML がダウンロードされた可能性があります。\n'
+            'お手数ですが、ブラウザから直接ダウンロードして適用するか、配布ファイルのホスティング場所を変更してください。'
+          );
+        }
+      } finally {
+        await raf.close();
+      }
+
+      // Windowsでインストーラーをバックグラウンド実行してアプリを即座に終了
       await Process.start(
         tempFile.path,
         [],
