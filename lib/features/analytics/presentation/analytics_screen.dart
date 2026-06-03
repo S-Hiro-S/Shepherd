@@ -38,8 +38,14 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
   Member? _selectedMember;
   int _selectedPeriodMonths = 12; // デフォルト：過去1年
 
-  // 詳細分析用（集計期間）
-  int _selectedAnalyticsPeriodMonths = 1; // 初期値：1ヶ月
+  // 詳細分析用の月/期間の選択（1〜12：各月、13：上半期、14：下半期、15：年間）
+  late int _selectedPeriodValue;
+
+  @override
+  void initState() {
+    super.initState();
+    _selectedPeriodValue = DateTime.now().month;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -104,17 +110,19 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
   // ==========================================
 
   String get _analyticsPeriodLabel {
-    if (_selectedAnalyticsPeriodMonths == 1) {
-      return '1ヶ月';
-    } else if (_selectedAnalyticsPeriodMonths == 6) {
-      return '6ヶ月';
-    } else if (_selectedAnalyticsPeriodMonths == 12) {
-      return '12ヶ月';
-    }
-    return '$_selectedAnalyticsPeriodMonthsヶ月';
+    final periodStr = switch (_selectedPeriodValue) {
+      13 => '上半期',
+      14 => '下半期',
+      15 => '年間',
+      _ => '$_selectedPeriodValue月',
+    };
+    return '$_selectedYear年 $periodStr';
   }
 
   String get _weekFilterLabel {
+    if (_selectedPeriodValue > 12) {
+      return '累計';
+    }
     if (_selectedWeeks.isEmpty || _selectedWeeks.length == 5) {
       return '累計';
     }
@@ -124,7 +132,7 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
 
   List<DailyAttendanceStats> _filterStats(List<DailyAttendanceStats> originalList) {
     var list = originalList;
-    if (_selectedWeeks.isNotEmpty) {
+    if (_selectedPeriodValue <= 12 && _selectedWeeks.isNotEmpty) {
       list = list.where((s) {
         final week = ((s.date.day - 1) / 7).floor() + 1;
         return _selectedWeeks.contains(week);
@@ -133,21 +141,118 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
     return list;
   }
 
-  Widget _buildPeriodChip(int months, String label) {
-    return ChoiceChip(
-      label: Text(label),
-      selected: _selectedAnalyticsPeriodMonths == months,
-      onSelected: (selected) {
-        if (selected) {
-          setState(() {
-            _selectedAnalyticsPeriodMonths = months;
-          });
-        }
-      },
+  Widget _buildPeriodSelector(BuildContext context) {
+    final currentYear = DateTime.now().year;
+    final years = List.generate(5, (index) => currentYear - index);
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // 年選択
+            Row(
+              children: [
+                const Text(
+                  '対象年：',
+                  style: TextStyle(fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(width: 8),
+                DropdownButton<int>(
+                  value: _selectedYear,
+                  items: years.map((y) {
+                    return DropdownMenuItem<int>(
+                      value: y,
+                      child: Text('$y年'),
+                    );
+                  }).toList(),
+                  onChanged: (val) {
+                    if (val != null) {
+                      setState(() {
+                        _selectedYear = val;
+                      });
+                    }
+                  },
+                ),
+              ],
+            ),
+            const Divider(height: 24),
+            // 月・期間選択のラベル
+            const Text(
+              '月・期間選択',
+              style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.grey),
+            ),
+            const SizedBox(height: 12),
+            // 月（1〜12月）の ChoiceChips
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: List.generate(12, (index) {
+                final m = index + 1;
+                return ChoiceChip(
+                  label: Text('$m月'),
+                  selected: _selectedPeriodValue == m,
+                  onSelected: (selected) {
+                    if (selected) {
+                      setState(() {
+                        _selectedPeriodValue = m;
+                      });
+                    }
+                  },
+                );
+              }),
+            ),
+            const SizedBox(height: 16),
+            // 特殊期間の ChoiceChips (上半期, 下半期, 年間)
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                ChoiceChip(
+                  label: const Text('上半期 (1-6月)'),
+                  selected: _selectedPeriodValue == 13,
+                  onSelected: (selected) {
+                    if (selected) {
+                      setState(() {
+                        _selectedPeriodValue = 13;
+                      });
+                    }
+                  },
+                ),
+                ChoiceChip(
+                  label: const Text('下半期 (7-12月)'),
+                  selected: _selectedPeriodValue == 14,
+                  onSelected: (selected) {
+                    if (selected) {
+                      setState(() {
+                        _selectedPeriodValue = 14;
+                      });
+                    }
+                  },
+                ),
+                ChoiceChip(
+                  label: const Text('年間 (1-12月)'),
+                  selected: _selectedPeriodValue == 15,
+                  onSelected: (selected) {
+                    if (selected) {
+                      setState(() {
+                        _selectedPeriodValue = 15;
+                      });
+                    }
+                  },
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
     );
   }
 
   Widget _buildFilterControls(BuildContext context, List<MeetingType> meetingTypes) {
+    final showWeekFilter = _selectedPeriodValue <= 12;
+
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -176,55 +281,39 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
                 }
               },
             ),
-            const SizedBox(height: 16),
-
-            // 集計期間選択
-            const Text(
-              '集計期間',
-              style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.grey),
-            ),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                _buildPeriodChip(1, '1ヶ月'),
-                _buildPeriodChip(6, '6ヶ月 (半年)'),
-                _buildPeriodChip(12, '12ヶ月 (1年)'),
-              ],
-            ),
-            const SizedBox(height: 16),
-            
-            // 週フィルタ
-            const Text(
-              '週フィルター (複数選択可)',
-              style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.grey),
-            ),
-            const SizedBox(height: 8),
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                children: List.generate(5, (index) {
-                  final week = index + 1;
-                  return Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: ChoiceChip(
-                      label: Text('第${week}週'),
-                      selected: _selectedWeeks.contains(week),
-                      onSelected: (selected) {
-                        setState(() {
-                          if (selected) {
-                            _selectedWeeks.add(week);
-                          } else {
-                            _selectedWeeks.remove(week);
-                          }
-                        });
-                      },
-                    ),
-                  );
-                }),
+            if (showWeekFilter) ...[
+              const SizedBox(height: 16),
+              // 週フィルタ
+              const Text(
+                '週フィルター (複数選択可)',
+                style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.grey),
               ),
-            ),
+              const SizedBox(height: 8),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: List.generate(5, (index) {
+                    final week = index + 1;
+                    return Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: ChoiceChip(
+                        label: Text('第${week}週'),
+                        selected: _selectedWeeks.contains(week),
+                        onSelected: (selected) {
+                          setState(() {
+                            if (selected) {
+                              _selectedWeeks.add(week);
+                            } else {
+                              _selectedWeeks.remove(week);
+                            }
+                          });
+                        },
+                      ),
+                    );
+                  }),
+                ),
+              ),
+            ],
           ],
         ),
       ),
@@ -233,7 +322,6 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
 
   Widget _buildDetailedAnalyticsTab(BuildContext context) {
     final meetingTypesAsync = ref.watch(activeMeetingTypesProvider);
-    final targetMonth = DateTime(_selectedYear, _selectedMonth);
 
     return meetingTypesAsync.when(
       loading: () => const Center(child: Padding(
@@ -263,10 +351,27 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
           _selectedMeetingTypeId = meetingTypes.first.id;
         }
 
+        // 選択された月/期間に基づいて基準月と期間を算出
+        final DateTime targetMonth;
+        final int periodMonths;
+        if (_selectedPeriodValue <= 12) {
+          targetMonth = DateTime(_selectedYear, _selectedPeriodValue);
+          periodMonths = 1;
+        } else if (_selectedPeriodValue == 13) {
+          targetMonth = DateTime(_selectedYear, 6);
+          periodMonths = 6;
+        } else if (_selectedPeriodValue == 14) {
+          targetMonth = DateTime(_selectedYear, 12);
+          periodMonths = 6;
+        } else {
+          targetMonth = DateTime(_selectedYear, 12);
+          periodMonths = 12;
+        }
+
         final analyticsAsync = ref.watch(monthlyAnalyticsProvider((
           month: targetMonth,
           meetingTypeId: _selectedMeetingTypeId,
-          periodMonths: _selectedAnalyticsPeriodMonths,
+          periodMonths: periodMonths,
         )));
 
         return SingleChildScrollView(
@@ -305,8 +410,8 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
               ),
               const SizedBox(height: 24),
               
-              // 月選択コントロール
-              _buildDetailedMonthSelector(context),
+              // 期間選択コントロール
+              _buildPeriodSelector(context),
               const SizedBox(height: 16),
 
               // フィルターコントロール
@@ -395,50 +500,7 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
     );
   }
 
-  Widget _buildDetailedMonthSelector(BuildContext context) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            IconButton(
-              icon: const Icon(Icons.chevron_left),
-              onPressed: () {
-                setState(() {
-                  if (_selectedMonth == 1) {
-                    _selectedMonth = 12;
-                    _selectedYear--;
-                  } else {
-                    _selectedMonth--;
-                  }
-                });
-              },
-            ),
-            Text(
-              '$_selectedYear年 $_selectedMonth月',
-              style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-            IconButton(
-              icon: const Icon(Icons.chevron_right),
-              onPressed: () {
-                setState(() {
-                  if (_selectedMonth == 12) {
-                    _selectedMonth = 1;
-                    _selectedYear++;
-                  } else {
-                    _selectedMonth++;
-                  }
-                });
-              },
-            ),
-          ],
-        ),
-      ),
-    );
-  }
+
 
   void _showExportDialog(BuildContext context, List<DailyAttendanceStats> statsList) {
     showDialog(
@@ -475,7 +537,13 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
   }
 
   Future<void> _exportData(List<DailyAttendanceStats> statsList, String format) async {
-    final String fileName = 'shepherd_analytics_${_selectedYear}_${_selectedMonth.toString().padLeft(2, '0')}.$format';
+    final periodName = switch (_selectedPeriodValue) {
+      13 => 'first_half',
+      14 => 'second_half',
+      15 => 'full_year',
+      _ => _selectedPeriodValue.toString().padLeft(2, '0'),
+    };
+    final String fileName = 'shepherd_analytics_${_selectedYear}_$periodName.$format';
     String fileContent = '';
     
     if (format == 'json') {
