@@ -38,6 +38,9 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
   Member? _selectedMember;
   int _selectedPeriodMonths = 12; // デフォルト：過去1年
 
+  // 詳細分析用（集計期間）
+  int _selectedAnalyticsPeriodMonths = 1; // 初期値：1ヶ月
+
   @override
   Widget build(BuildContext context) {
     final userRole = ref.watch(authProvider);
@@ -100,9 +103,20 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
   // タブ1: 出席履歴分析（グラフと詳細）
   // ==========================================
 
+  String get _analyticsPeriodLabel {
+    if (_selectedAnalyticsPeriodMonths == 1) {
+      return '1ヶ月';
+    } else if (_selectedAnalyticsPeriodMonths == 6) {
+      return '6ヶ月';
+    } else if (_selectedAnalyticsPeriodMonths == 12) {
+      return '12ヶ月';
+    }
+    return '$_selectedAnalyticsPeriodMonthsヶ月';
+  }
+
   String get _weekFilterLabel {
     if (_selectedWeeks.isEmpty || _selectedWeeks.length == 5) {
-      return '月間累計';
+      return '累計';
     }
     final sorted = _selectedWeeks.toList()..sort();
     return '第${sorted.join(', ')}週';
@@ -117,6 +131,20 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
       }).toList();
     }
     return list;
+  }
+
+  Widget _buildPeriodChip(int months, String label) {
+    return ChoiceChip(
+      label: Text(label),
+      selected: _selectedAnalyticsPeriodMonths == months,
+      onSelected: (selected) {
+        if (selected) {
+          setState(() {
+            _selectedAnalyticsPeriodMonths = months;
+          });
+        }
+      },
+    );
   }
 
   Widget _buildFilterControls(BuildContext context, List<MeetingType> meetingTypes) {
@@ -147,6 +175,23 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
                   });
                 }
               },
+            ),
+            const SizedBox(height: 16),
+
+            // 集計期間選択
+            const Text(
+              '集計期間',
+              style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.grey),
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                _buildPeriodChip(1, '1ヶ月'),
+                _buildPeriodChip(6, '6ヶ月 (半年)'),
+                _buildPeriodChip(12, '12ヶ月 (1年)'),
+              ],
             ),
             const SizedBox(height: 16),
             
@@ -221,6 +266,7 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
         final analyticsAsync = ref.watch(monthlyAnalyticsProvider((
           month: targetMonth,
           meetingTypeId: _selectedMeetingTypeId,
+          periodMonths: _selectedAnalyticsPeriodMonths,
         )));
 
         return SingleChildScrollView(
@@ -614,6 +660,11 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
     final minX = 0.0;
     final maxX = isSinglePoint ? 1.0 : (statsList.length - 1).toDouble();
 
+    // 期間延長によるデータ増加対策：X軸ラベルの間引き間隔を計算
+    final double interval = statsList.length > 15
+        ? (statsList.length / 5).floorToDouble()
+        : 1.0;
+
     final lineBars = [
       LineChartBarData(
         spots: statsList.asMap().entries.map((entry) {
@@ -652,7 +703,7 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              '出席形態の推移 ($_weekFilterLabel)',
+              '出席形態の推移 (${_analyticsPeriodLabel} $_weekFilterLabel)',
               style: Theme.of(context).textTheme.titleLarge?.copyWith(
                 fontWeight: FontWeight.bold,
               ),
@@ -669,7 +720,7 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
                     bottomTitles: AxisTitles(
                       sideTitles: SideTitles(
                         showTitles: true,
-                        interval: 1,
+                        interval: interval,
                         getTitlesWidget: (val, meta) {
                           final index = val.toInt();
                           if (index >= 0 && index < statsList.length) {
@@ -774,7 +825,7 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              '男女比率 ($_weekFilterLabel)',
+              '男女比率 (${_analyticsPeriodLabel} $_weekFilterLabel)',
               style: Theme.of(context).textTheme.titleLarge?.copyWith(
                 fontWeight: FontWeight.bold,
               ),
@@ -899,7 +950,7 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              '年齢層構成 ($_weekFilterLabel)',
+              '年齢層構成 (${_analyticsPeriodLabel} $_weekFilterLabel)',
               style: Theme.of(context).textTheme.titleLarge?.copyWith(
                 fontWeight: FontWeight.bold,
               ),

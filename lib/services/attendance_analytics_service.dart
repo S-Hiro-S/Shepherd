@@ -10,8 +10,8 @@ class AttendanceAnalyticsService {
   AttendanceAnalyticsService(this._db);
 
   /// 指定された月の集会出席データを分析する
-  Future<List<DailyAttendanceStats>> getMonthlyAnalytics(DateTime month, {int? meetingTypeId}) async {
-    final start = DateTime(month.year, month.month, 1);
+  Future<List<DailyAttendanceStats>> getMonthlyAnalytics(DateTime month, {int? meetingTypeId, int periodMonths = 1}) async {
+    final start = DateTime(month.year, month.month - periodMonths + 1, 1);
     final end = DateTime(month.year, month.month + 1, 1);
 
     // 1. 月内の出席記録一覧を取得
@@ -215,7 +215,7 @@ final attendanceAnalyticsServiceProvider = Provider<AttendanceAnalyticsService>(
 });
 
 /// UI用の月次データプロバイダー
-final monthlyAnalyticsProvider = FutureProvider.family<List<DailyAttendanceStats>, ({DateTime month, int? meetingTypeId})>((ref, arg) async {
+final monthlyAnalyticsProvider = FutureProvider.family<List<DailyAttendanceStats>, ({DateTime month, int? meetingTypeId, int periodMonths})>((ref, arg) async {
   final service = ref.watch(attendanceAnalyticsServiceProvider);
-  return service.getMonthlyAnalytics(arg.month, meetingTypeId: arg.meetingTypeId);
+  return service.getMonthlyAnalytics(arg.month, meetingTypeId: arg.meetingTypeId, periodMonths: arg.periodMonths);
 });

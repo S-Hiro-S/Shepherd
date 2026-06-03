@@ -268,4 +268,88 @@ void main() {
     expect(history[1].method, AttendanceMethod.inPerson);
     expect(history[1].memo, '良好');
   });
+
+  test('Attendance analytics logic test with periodMonths', () async {
+    final now = DateTime.now();
+
+    // 1. 集会タイプの追加 (主日礼拝: id=1)
+    await db.into(db.meetingTypes).insert(
+      MeetingTypesCompanion.insert(
+        id: const Value(1),
+        name: '主日礼拝',
+        dayOfWeek: const Value(7),
+        color: const Value('#6366F1'),
+        displayOrder: const Value(0),
+        createdAt: now,
+        updatedAt: now,
+      ),
+    );
+
+    // 2. メンバーの追加
+    await db.into(db.members).insert(
+      MembersCompanion.insert(
+        id: const Value(1),
+        name: 'テストメンバー',
+        gender: const Value(Gender.male),
+        birthDate: Value(DateTime(1990, 5, 15)),
+        isBirthYearUnknown: const Value(false),
+        joinDate: now,
+        createdAt: now,
+        updatedAt: now,
+      ),
+    );
+
+    // 3. 出席記録の追加 (2026年6月7日 と 2026年5月10日)
+    await db.into(db.attendanceRecords).insert(
+      AttendanceRecordsCompanion.insert(
+        id: const Value(10),
+        meetingTypeId: 1,
+        date: DateTime(2026, 6, 7),
+        createdAt: now,
+        updatedAt: now,
+      ),
+    );
+
+    await db.into(db.attendanceRecords).insert(
+      AttendanceRecordsCompanion.insert(
+        id: const Value(11),
+        meetingTypeId: 1,
+        date: DateTime(2026, 5, 10),
+        createdAt: now,
+        updatedAt: now,
+      ),
+    );
+
+    // メンバーの出席詳細
+    await db.into(db.attendanceMembers).insert(
+      AttendanceMembersCompanion.insert(
+        attendanceId: 10,
+        memberId: 1,
+        method: const Value(AttendanceMethod.inPerson),
+        checkedAt: now,
+      ),
+    );
+
+    await db.into(db.attendanceMembers).insert(
+      AttendanceMembersCompanion.insert(
+        attendanceId: 11,
+        memberId: 1,
+        method: const Value(AttendanceMethod.inPerson),
+        checkedAt: now,
+      ),
+    );
+
+    final targetMonth = DateTime(2026, 6, 1);
+
+    // 1ヶ月のみ
+    final statsList1 = await service.getMonthlyAnalytics(targetMonth, meetingTypeId: 1, periodMonths: 1);
+    expect(statsList1.length, 1);
+    expect(statsList1[0].date, DateTime(2026, 6, 7));
+
+    // 2ヶ月遡る
+    final statsList2 = await service.getMonthlyAnalytics(targetMonth, meetingTypeId: 1, periodMonths: 2);
+    expect(statsList2.length, 2);
+    expect(statsList2[0].date, DateTime(2026, 5, 10));
+    expect(statsList2[1].date, DateTime(2026, 6, 7));
+  });
 }
