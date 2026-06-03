@@ -147,12 +147,18 @@ class SettingsScreen extends ConsumerWidget {
                         return autoLoginAsync.when(
                           data: (enabled) => SwitchListTile(
                             secondary: const Icon(Icons.auto_awesome),
-                            title: const Text('管理者として自動ログイン'),
+                            title: Text(
+                              role == AppRole.admin
+                                  ? '管理者として自動ログイン'
+                                  : role == AppRole.staff
+                                      ? 'スタッフとして自動ログイン'
+                                      : '閲覧専用として自動ログイン',
+                            ),
                             subtitle: const Text('起動時にログイン画面をスキップします'),
                             value: enabled,
                             onChanged: (value) async {
-                              if (value) {
-                                // 有効にする際はパスワードを確認
+                              if (value && role == AppRole.admin) {
+                                // 管理者ロールの場合のみ、有効にする際はパスワードを確認
                                 if (!context.mounted) return;
                                 final controller = TextEditingController();
                                 bool isObscured = true;
@@ -179,11 +185,18 @@ class SettingsScreen extends ConsumerWidget {
                                     ),
                                     actions: [
                                       TextButton(
-                                        onPressed: () => Navigator.of(context).pop(),
+                                        onPressed: () {
+                                          controller.dispose();
+                                          Navigator.of(context).pop();
+                                        },
                                         child: const Text('キャンセル'),
                                       ),
                                       ElevatedButton(
-                                        onPressed: () => Navigator.of(context).pop(controller.text),
+                                        onPressed: () {
+                                          final text = controller.text;
+                                          controller.dispose();
+                                          Navigator.of(context).pop(text);
+                                        },
                                         child: const Text('確認'),
                                       ),
                                     ],

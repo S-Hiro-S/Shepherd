@@ -21,6 +21,7 @@ class AuthNotifier extends StateNotifier<AppRole> {
   static const String _passKey = 'admin_password_hash';
   static const String _masterPassword = 'church-shepherd-admin';
   static const String _autoLoginKey = 'auto_login_admin';
+  static const String _autoLoginRoleKey = 'auto_login_role';
   final SharedPreferences _prefs;
 
   AuthNotifier(this._prefs) : super(AppRole.none) {
@@ -29,20 +30,51 @@ class AuthNotifier extends StateNotifier<AppRole> {
 
   /// 起動時に自動ログインを試みる（コンストラクタ内で同期実行）
   void _tryAutoLogin() {
-    final autoLogin = _prefs.getBool(_autoLoginKey) ?? false;
-    if (autoLogin) {
-      state = AppRole.admin;
+    final roleStr = _prefs.getString(_autoLoginRoleKey);
+    if (roleStr != null) {
+      if (roleStr != 'none') {
+        try {
+          state = AppRole.values.firstWhere((e) => e.name == roleStr);
+        } catch (_) {
+          state = AppRole.none;
+        }
+      }
+    } else {
+      // 後方互換：古いキーが true なら管理者として自動ログイン
+      final autoLogin = _prefs.getBool(_autoLoginKey) ?? false;
+      if (autoLogin) {
+        state = AppRole.admin;
+      }
     }
   }
 
-  /// 自動ログイン設定を取得
+  /// 自動ログイン設定を取得（現在の state ロールに対応する自動ログインが有効か）
   Future<bool> isAutoLoginEnabled() async {
-    return _prefs.getBool(_autoLoginKey) ?? false;
+    final roleStr = _prefs.getString(_autoLoginRoleKey);
+    if (roleStr != null) {
+      return roleStr == state.name;
+    }
+    // 後方互換
+    return state == AppRole.admin && (_prefs.getBool(_autoLoginKey) ?? false);
   }
 
   /// 自動ログイン設定を切り替え
   Future<void> setAutoLogin(bool enabled) async {
-    await _prefs.setBool(_autoLoginKey, enabled);
+    if (enabled) {
+      final targetRole = state;
+      if (targetRole != AppRole.none) {
+        await _prefs.setString(_autoLoginRoleKey, targetRole.name);
+        // 後方互換用のキーも更新
+        if (targetRole == AppRole.admin) {
+          await _prefs.setBool(_autoLoginKey, true);
+        } else {
+          await _prefs.setBool(_autoLoginKey, false);
+        }
+      }
+    } else {
+      await _prefs.setString(_autoLoginRoleKey, 'none');
+      await _prefs.setBool(_autoLoginKey, false);
+    }
   }
 
   /// 起動時に自動ログインを試みる（互換性のために残した空メソッド）
