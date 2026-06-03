@@ -208,16 +208,40 @@ class _ShepherdAppState extends ConsumerState<ShepherdApp> with WindowListener {
     );
 
     // ダウンロードと実行を開始
-    updateService.executeUpdate(updateInfo, (p) {
-      progressNotifier.value = p;
-    }).catchError((e) {
-      if (navContext.mounted) {
-        Navigator.of(navContext, rootNavigator: true).pop(); // 進捗ダイアログを閉じる
-        ScaffoldMessenger.of(navContext).showSnackBar(
-          SnackBar(content: Text('自動アップデート失敗: $e')),
-        );
+    Future<void> startDownload() async {
+      try {
+        await updateService.executeUpdate(updateInfo, (p) {
+          progressNotifier.value = p;
+        });
+      } catch (e, stack) {
+        debugPrint('Auto update error: $e\n$stack');
+        if (navContext.mounted) {
+          try {
+            Navigator.of(navContext, rootNavigator: true).pop(); // 進捗ダイアログを閉じる
+          } catch (popError) {
+            debugPrint('Failed to pop progress dialog: $popError');
+          }
+          
+          showDialog(
+            context: navContext,
+            builder: (errContext) => AlertDialog(
+              title: const Text('自動アップデートエラー'),
+              content: SingleChildScrollView(
+                child: Text('アップデートの適用中にエラーが発生しました。\n\n詳細:\n$e'),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(errContext),
+                  child: const Text('閉じる'),
+                ),
+              ],
+            ),
+          );
+        }
       }
-    });
+    }
+
+    startDownload();
   }
 
   @override

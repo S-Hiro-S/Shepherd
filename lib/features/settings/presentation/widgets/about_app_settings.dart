@@ -576,7 +576,7 @@ class _AboutAppSettingsState extends ConsumerState<AboutAppSettings> {
     showDialog(
       context: context,
       barrierDismissible: false,
-      builder: (context) => AlertDialog(
+      builder: (dialogContext) => AlertDialog(
         title: const Text('アップデートのダウンロード中'),
         content: Column(
           mainAxisSize: MainAxisSize.min,
@@ -599,16 +599,41 @@ class _AboutAppSettingsState extends ConsumerState<AboutAppSettings> {
     );
 
     final updateService = ref.read(updateServiceProvider);
-    updateService.executeUpdate(info, (p) {
-      progressNotifier.value = p;
-    }).catchError((e) {
-      if (mounted) {
-        Navigator.of(context, rootNavigator: true).pop(); // ダウンロードダイアログを閉じる
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('アップデート失敗: $e')),
-        );
+    
+    Future<void> doUpdate() async {
+      try {
+        await updateService.executeUpdate(info, (p) {
+          progressNotifier.value = p;
+        });
+      } catch (e, stack) {
+        debugPrint('Update error: $e\n$stack');
+        if (mounted) {
+          try {
+            Navigator.of(context, rootNavigator: true).pop(); // ダウンロードダイアログを閉じる
+          } catch (popError) {
+            debugPrint('Failed to pop update dialog: $popError');
+          }
+          
+          showDialog(
+            context: context,
+            builder: (errContext) => AlertDialog(
+              title: const Text('アップデートエラー'),
+              content: SingleChildScrollView(
+                child: Text('アップデートの適用中にエラーが発生しました。\n\n詳細:\n$e'),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(errContext),
+                  child: const Text('閉じる'),
+                ),
+              ],
+            ),
+          );
+        }
       }
-    });
+    }
+
+    doUpdate();
   }
 
   Future<void> _showChangelog(BuildContext context) async {
