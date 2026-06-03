@@ -1,0 +1,6 @@
+{
+  "version": "0.2.8",
+  "url_windows": "https://drive.google.com/uc?export=download&id=1UdyIFChhVTgR6cJQq0nD-_9aO6TNtdUe",
+  "url_android": "https://drive.google.com/uc?export=download&id=1NP8mdmQSEoD7oicde48YDFK0m8271BTy",
+  "changelog": "### 追加\n- 期間指定UIの刷新：対象年ドロップダウンと月/期間（1〜12月、上半期、下半期、年間）ChoiceChipの追加\n- 週フィルターの排他制御：単月選択時のみ週フィルターを有効化・表示\n- 折れ線グラフにおけるX軸日付ラベルの間引きロジック（データ数15件超の際に表示ラベルを5点前後に間引く）\n- 各種グラフタイトルの動的化（選択期間と週フィルター状態の表示）\n- 新しい期間クエリの動作を保証するテストコードの追加"
+}
