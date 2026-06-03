@@ -1,5 +1,5 @@
 import 'dart:io';
-import 'package:drift/drift.dart';
+import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/date_symbol_data_local.dart';
@@ -12,6 +12,7 @@ import 'providers/app_mode_provider.dart';
 import 'providers/theme_provider.dart';
 import 'providers/sync_provider.dart';
 import 'providers/auth_provider.dart';
+import 'services/update_service.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -76,6 +77,68 @@ class _ShepherdAppState extends ConsumerState<ShepherdApp> with WindowListener {
     // 起動時に自動ログインを試みる
     Future.microtask(() {
       ref.read(authProvider.notifier).tryAutoLogin();
+    });
+    // 起動時に自動アップデートを確認する
+    _checkAutoUpdate();
+  }
+
+  Future<void> _checkAutoUpdate() async {
+    // テスト環境の場合はアップデート確認をスキップ
+    if (Platform.environment.containsKey('FLUTTER_TEST')) return;
+
+    // 起動直後のルーティングなどが落ち着くのを少し待つ
+    await Future.delayed(const Duration(seconds: 1));
+    final navContext = rootNavigatorKey.currentContext;
+    if (navContext == null || !mounted) return;
+
+    final updateService = ref.read(updateServiceProvider);
+    final updateInfo = await updateService.checkUpdate();
+
+    if (updateInfo == null || !mounted) return;
+
+    // 最新バージョンがある場合、自動更新処理に入る
+    final progressNotifier = ValueNotifier<double>(0.0);
+    
+    if (!navContext.mounted) return;
+
+    // ダウンロード進捗ダイアログを表示
+    showDialog(
+      context: navContext,
+      barrierDismissible: false,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('更新プログラムを適用中'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text('最新バージョンが見つかりました。\nアップデートファイルをダウンロードしています。しばらくお待ちください...'),
+            const SizedBox(height: 16),
+            ValueListenableBuilder<double>(
+              valueListenable: progressNotifier,
+              builder: (context, val, child) {
+                return Column(
+                  children: [
+                    LinearProgressIndicator(value: val),
+                    const SizedBox(height: 16),
+                    Text('${(val * 100).toStringAsFixed(0)}% 完了'),
+                  ],
+                );
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+
+    // ダウンロードと実行を開始
+    updateService.executeUpdate(updateInfo, (p) {
+      progressNotifier.value = p;
+    }).catchError((e) {
+      if (navContext.mounted) {
+        Navigator.pop(navContext); // ダイアログを閉じる
+        ScaffoldMessenger.of(navContext).showSnackBar(
+          SnackBar(content: Text('自動アップデート失敗: $e')),
+        );
+      }
     });
   }
 

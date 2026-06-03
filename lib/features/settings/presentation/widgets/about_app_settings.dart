@@ -5,6 +5,8 @@ import 'package:path_provider/path_provider.dart';
 import 'package:path/path.dart' as p;
 import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../../config/app_config.dart';
+import '../../../../services/update_service.dart';
 import '../../../../theme/app_colors.dart';
 import '../../../../features/auth/providers/auth_provider.dart';
 import '../../../../repositories/auth_repository.dart';
@@ -102,7 +104,8 @@ class _AboutAppSettingsState extends ConsumerState<AboutAppSettings> {
         ListTile(
           leading: const Icon(Icons.info_outline),
           title: const Text('バージョン'),
-          subtitle: const Text('1.0.0'),
+          subtitle: const Text('v${AppConfig.currentVersion} (クリックで更新確認)'),
+          onTap: () => _checkForUpdates(context),
           trailing: trialInfo != null ? Container(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
             decoration: BoxDecoration(
@@ -118,6 +121,13 @@ class _AboutAppSettingsState extends ConsumerState<AboutAppSettings> {
               ),
             ),
           ) : null,
+        ),
+        const Divider(height: 1),
+        ListTile(
+          leading: const Icon(Icons.history),
+          title: const Text('バージョン履歴'),
+          subtitle: const Text('過去のアップデート内容を確認します'),
+          onTap: () => _showChangelog(context),
         ),
         const Divider(height: 1),
         if (isAdmin)
@@ -282,5 +292,155 @@ class _AboutAppSettingsState extends ConsumerState<AboutAppSettings> {
         ],
       ),
     );
+  }
+
+  Future<void> _checkForUpdates(BuildContext context) async {
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) => const Center(child: CircularProgressIndicator()),
+    );
+
+    final updateService = ref.read(updateServiceProvider);
+    final updateInfo = await updateService.checkUpdate();
+
+    if (!mounted) return;
+    Navigator.pop(context); // ローディングダイアログを閉じる
+
+    if (updateInfo == null) {
+      showDialog(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('更新プログラムの確認'),
+          content: const Text('お使いのバージョンは最新です。'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('閉じる'),
+            ),
+          ],
+        ),
+      );
+    } else {
+      showDialog(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text('新しいバージョン (v${updateInfo.latestVersion}) が利用可能です'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('更新してアプリを再起動しますか？'),
+              if (updateInfo.changelog.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                const Text('変更内容:', style: TextStyle(fontWeight: FontWeight.bold)),
+                const SizedBox(height: 4),
+                Container(
+                  constraints: const BoxConstraints(maxHeight: 150),
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha: 0.3),
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                  child: SingleChildScrollView(
+                    child: Text(updateInfo.changelog, style: const TextStyle(fontSize: 12)),
+                  ),
+                ),
+              ],
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('後で'),
+            ),
+            ElevatedButton(
+              onPressed: () {
+                Navigator.pop(context);
+                _startUpdate(context, updateInfo);
+              },
+              child: const Text('今すぐ更新'),
+            ),
+          ],
+        ),
+      );
+    }
+  }
+
+  void _startUpdate(BuildContext context, UpdateInfo info) {
+    final progressNotifier = ValueNotifier<double>(0.0);
+    
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) => AlertDialog(
+        title: const Text('アップデートのダウンロード中'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ValueListenableBuilder<double>(
+              valueListenable: progressNotifier,
+              builder: (context, val, child) {
+                return Column(
+                  children: [
+                    LinearProgressIndicator(value: val),
+                    const SizedBox(height: 16),
+                    Text('${(val * 100).toStringAsFixed(0)}% ダウンロード完了'),
+                  ],
+                );
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+
+    final updateService = ref.read(updateServiceProvider);
+    updateService.executeUpdate(info, (p) {
+      progressNotifier.value = p;
+    }).catchError((e) {
+      if (mounted) {
+        Navigator.pop(context); // ダウンロードダイアログを閉じる
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('アップデート失敗: $e')),
+        );
+      }
+    });
+  }
+
+  Future<void> _showChangelog(BuildContext context) async {
+    try {
+      final changelog = await rootBundle.loadString('CHANGELOG.md');
+      if (!context.mounted) return;
+      showDialog(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('バージョン履歴 (CHANGELOG)'),
+          content: SizedBox(
+            width: 500,
+            height: 400,
+            child: SingleChildScrollView(
+              child: SelectableText(
+                changelog,
+                style: const TextStyle(fontSize: 13, fontFamily: 'monospace'),
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('閉じる'),
+            ),
+          ],
+        ),
+      );
+    } catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('履歴の読み込みに失敗しました: $e')),
+        );
+      }
+    }
   }
 }

@@ -1,0 +1,50 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shepherd/services/update_service.dart';
+
+void main() {
+  late UpdateService updateService;
+
+  setUp(() {
+    updateService = UpdateService();
+  });
+
+  group('UpdateService Tests', () {
+    test('hasUpdate should compare version strings correctly', () {
+      // メジャーアップデート
+      expect(updateService.hasUpdate('0.2.4', '1.0.0'), isTrue);
+      // マイナーアップデート
+      expect(updateService.hasUpdate('0.2.4', '0.3.0'), isTrue);
+      // パッチアップデート
+      expect(updateService.hasUpdate('0.2.4', '0.2.5'), isTrue);
+
+      // 同一バージョン
+      expect(updateService.hasUpdate('0.2.4', '0.2.4'), isFalse);
+      // 古いバージョン
+      expect(updateService.hasUpdate('0.2.4', '0.2.3'), isFalse);
+      expect(updateService.hasUpdate('0.2.4', '0.1.9'), isFalse);
+
+      // 不正な文字が含まれる場合は安全にfalseを返す
+      expect(updateService.hasUpdate('0.2.4', 'invalid_version'), isFalse);
+    });
+
+    test('convertToDirectLink should parse Google Drive share links correctly', () {
+      // パターン1: 通常共有リンク
+      const shareUrl1 = 'https://drive.google.com/file/d/1AbCdEfGhIjKlMnOpQrStUvWxYz/view?usp=sharing';
+      expect(
+        updateService.convertToDirectLink(shareUrl1),
+        'https://drive.google.com/uc?export=download&id=1AbCdEfGhIjKlMnOpQrStUvWxYz',
+      );
+
+      // パターン2: クエリパラメータ形式の共有リンク
+      const shareUrl2 = 'https://drive.google.com/open?id=12345XYZabcde&authuser=0';
+      expect(
+        updateService.convertToDirectLink(shareUrl2),
+        'https://drive.google.com/uc?export=download&id=12345XYZabcde',
+      );
+
+      // その他のURLは変換せずそのまま返す
+      const normalUrl = 'https://example.com/setup.exe';
+      expect(updateService.convertToDirectLink(normalUrl), normalUrl);
+    });
+  });
+}

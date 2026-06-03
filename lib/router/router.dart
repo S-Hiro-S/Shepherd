@@ -22,10 +22,13 @@ import '../providers/settings_provider.dart';
 import '../providers/attendance_provider.dart';
 import '../screens/main_scaffold.dart';
 
+final rootNavigatorKey = GlobalKey<NavigatorState>();
+
 final routerProvider = Provider<GoRouter>((ref) {
   final routerNotifier = ref.watch(routerNotifierProvider);
 
   return GoRouter(
+    navigatorKey: rootNavigatorKey,
     initialLocation: '/stats',
     refreshListenable: routerNotifier,
     redirect: (context, state) => routerNotifier.redirect(context, state),
