@@ -215,8 +215,7 @@ final attendanceAnalyticsServiceProvider = Provider<AttendanceAnalyticsService>(
 });
 
 /// UI用の月次データプロバイダー
-final monthlyAnalyticsProvider = FutureProvider.family<List<DailyAttendanceStats>, DateTime>((ref, month) async {
+final monthlyAnalyticsProvider = FutureProvider.family<List<DailyAttendanceStats>, ({DateTime month, int? meetingTypeId})>((ref, arg) async {
   final service = ref.watch(attendanceAnalyticsServiceProvider);
-  // デフォルトは主日礼拝(id: 1)としてフィルタリング
-  return service.getMonthlyAnalytics(month, meetingTypeId: 1);
+  return service.getMonthlyAnalytics(arg.month, meetingTypeId: arg.meetingTypeId);
 });

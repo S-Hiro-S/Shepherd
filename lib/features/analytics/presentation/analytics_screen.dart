@@ -12,6 +12,7 @@ import '../../../services/attendance_analytics_service.dart';
 import '../../../theme/app_colors.dart';
 import '../../../providers/stats_provider.dart';
 import '../../../providers/member_provider.dart';
+import '../../../providers/meeting_type_provider.dart';
 import '../../../providers/auth_provider.dart';
 import '../../../models/member_attendance_history.dart';
 import '../../../models/attendance_method.dart';
@@ -28,6 +29,11 @@ class AnalyticsScreen extends ConsumerStatefulWidget {
 class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
   int _selectedYear = DateTime.now().year;
   int _selectedMonth = DateTime.now().month;
+
+  // 選択フィルター用
+  int? _selectedMeetingTypeId;
+  int _selectedWeekFilter = 0; // 0: すべて, 1: 第1週, 2: 第2週, 3: 第3週, 4: 第4週, 5: 第5週
+  bool _excludeSpecialEvents = false;
 
   // 逆引き用
   Member? _selectedMember;
@@ -95,119 +101,255 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
   // タブ1: 出席履歴分析（グラフと詳細）
   // ==========================================
 
-  Widget _buildDetailedAnalyticsTab(BuildContext context) {
-    final targetMonth = DateTime(_selectedYear, _selectedMonth);
-    final analyticsAsync = ref.watch(monthlyAnalyticsProvider(targetMonth));
+  List<DailyAttendanceStats> _filterStats(List<DailyAttendanceStats> originalList) {
+    var list = originalList;
+    if (_excludeSpecialEvents) {
+      list = list.where((s) => s.specialEventName == null || s.specialEventName!.isEmpty).toList();
+    }
+    if (_selectedWeekFilter > 0) {
+      list = list.where((s) {
+        final week = ((s.date.day - 1) / 7).floor() + 1;
+        return week == _selectedWeekFilter;
+      }).toList();
+    }
+    return list;
+  }
 
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(24),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                '礼拝出席 詳細分析',
-                style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                  fontWeight: FontWeight.bold,
-                ),
+  Widget _buildFilterControls(BuildContext context, List<MeetingType> meetingTypes) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // 集会選択
+            DropdownButtonFormField<int>(
+              value: _selectedMeetingTypeId,
+              decoration: const InputDecoration(
+                labelText: '集会種別',
+                border: OutlineInputBorder(),
+                contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               ),
-              // エクスポートボタン
+              items: meetingTypes.map((t) {
+                return DropdownMenuItem<int>(
+                  value: t.id,
+                  child: Text(t.name),
+                );
+              }).toList(),
+              onChanged: (val) {
+                if (val != null) {
+                  setState(() {
+                    _selectedMeetingTypeId = val;
+                  });
+                }
+              },
+            ),
+            const SizedBox(height: 16),
+            
+            // 週フィルタ
+            const Text(
+              '週フィルター',
+              style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.grey),
+            ),
+            const SizedBox(height: 8),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: List.generate(6, (index) {
+                  final labels = ['すべて', '第1週', '第2週', '第3週', '第4週', '第5週'];
+                  return Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: ChoiceChip(
+                      label: Text(labels[index]),
+                      selected: _selectedWeekFilter == index,
+                      onSelected: (selected) {
+                        if (selected) {
+                          setState(() {
+                            _selectedWeekFilter = index;
+                          });
+                        }
+                      },
+                    ),
+                  );
+                }),
+              ),
+            ),
+            const SizedBox(height: 8),
+
+            // 特別集会除外トグル
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('特別な礼拝（特別集会）を除外する', style: TextStyle(fontSize: 14)),
+              value: _excludeSpecialEvents,
+              onChanged: (val) {
+                setState(() {
+                  _excludeSpecialEvents = val;
+                });
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildDetailedAnalyticsTab(BuildContext context) {
+    final meetingTypesAsync = ref.watch(activeMeetingTypesProvider);
+    final targetMonth = DateTime(_selectedYear, _selectedMonth);
+
+    return meetingTypesAsync.when(
+      loading: () => const Center(child: Padding(
+        padding: EdgeInsets.all(48),
+        child: CircularProgressIndicator(),
+      )),
+      error: (e, _) => Center(child: Padding(
+        padding: const EdgeInsets.all(48),
+        child: Text('エラーが発生しました: $e'),
+      )),
+      data: (meetingTypes) {
+        if (meetingTypes.isEmpty) {
+          return const Center(
+            child: Padding(
+              padding: EdgeInsets.all(48),
+              child: Text(
+                '集会種別が登録されていません。\n設定の集会種別設定で登録してください。',
+                textAlign: TextAlign.center,
+              ),
+            ),
+          );
+        }
+
+        // 初期選択または無効な選択値の場合の補正
+        final activeIds = meetingTypes.map((t) => t.id).toList();
+        if (_selectedMeetingTypeId == null || !activeIds.contains(_selectedMeetingTypeId)) {
+          _selectedMeetingTypeId = meetingTypes.first.id;
+        }
+
+        final analyticsAsync = ref.watch(monthlyAnalyticsProvider((
+          month: targetMonth,
+          meetingTypeId: _selectedMeetingTypeId,
+        )));
+
+        return SingleChildScrollView(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    '礼拝出席 詳細分析',
+                    style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  // エクスポートボタン
+                  analyticsAsync.when(
+                    data: (statsList) {
+                      final filteredList = _filterStats(statsList);
+                      return filteredList.isNotEmpty
+                          ? ElevatedButton.icon(
+                              icon: const Icon(Icons.download),
+                              label: const Text('エクスポート'),
+                              onPressed: () => _showExportDialog(context, filteredList),
+                            )
+                          : const SizedBox.shrink();
+                    },
+                    loading: () => const SizedBox.shrink(),
+                    error: (_, __) => const SizedBox.shrink(),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 24),
+              
+              // 月選択コントロール
+              _buildDetailedMonthSelector(context),
+              const SizedBox(height: 16),
+
+              // フィルターコントロール
+              _buildFilterControls(context, meetingTypes),
+              const SizedBox(height: 24),
+
               analyticsAsync.when(
-                data: (statsList) => statsList.isNotEmpty
-                    ? ElevatedButton.icon(
-                        icon: const Icon(Icons.download),
-                        label: const Text('エクスポート'),
-                        onPressed: () => _showExportDialog(context, statsList),
-                      )
-                    : const SizedBox.shrink(),
-                loading: () => const SizedBox.shrink(),
-                error: (_, __) => const SizedBox.shrink(),
+                data: (statsList) {
+                  final filteredList = _filterStats(statsList);
+
+                  if (filteredList.isEmpty) {
+                    return Card(
+                      child: Padding(
+                        padding: const EdgeInsets.all(48),
+                        child: Center(
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(PhosphorIconsRegular.chartLine, size: 64, color: Colors.grey),
+                              const SizedBox(height: 16),
+                              const Text(
+                                '選択された条件に一致する出席データがありません。',
+                                style: TextStyle(fontSize: 16, color: Colors.grey),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    );
+                  }
+
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // サマリーカード
+                      _buildAnalyticsSummaryCards(filteredList),
+                      const SizedBox(height: 24),
+                      
+                      // 出席方法（会堂 vs リモート）の推移
+                      _buildInPersonVsRemoteChart(filteredList),
+                      const SizedBox(height: 24),
+
+                      // 2カラムレイアウト（男女比円グラフ、年齢層棒グラフ）
+                      LayoutBuilder(
+                        builder: (context, constraints) {
+                          if (constraints.maxWidth > 800) {
+                            return Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Expanded(child: _buildGenderPieChart(filteredList)),
+                                const SizedBox(width: 24),
+                                Expanded(child: _buildGenerationBarChart(filteredList)),
+                              ],
+                            );
+                          } else {
+                            return Column(
+                              children: [
+                                _buildGenderPieChart(filteredList),
+                                const SizedBox(height: 24),
+                                _buildGenerationBarChart(filteredList),
+                              ],
+                            );
+                          }
+                        },
+                      ),
+                    ],
+                  );
+                },
+                loading: () => const Center(
+                  child: Padding(
+                    padding: EdgeInsets.all(48),
+                    child: CircularProgressIndicator(),
+                  ),
+                ),
+                error: (e, stack) => Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(48),
+                    child: Text('エラーが発生しました: $e'),
+                  ),
+                ),
               ),
             ],
           ),
-          const SizedBox(height: 24),
-          
-          // 月選択コントロール
-          _buildDetailedMonthSelector(context),
-          const SizedBox(height: 24),
-
-          analyticsAsync.when(
-            data: (statsList) {
-              if (statsList.isEmpty) {
-                return Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(48),
-                    child: Center(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(PhosphorIconsRegular.chartLine, size: 64, color: Colors.grey),
-                          const SizedBox(height: 16),
-                          const Text(
-                            '選択された年月の主日礼拝データがありません。',
-                            style: TextStyle(fontSize: 16, color: Colors.grey),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                );
-              }
-
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // サマリーカード
-                  _buildAnalyticsSummaryCards(statsList),
-                  const SizedBox(height: 24),
-                  
-                  // 出席方法（会堂 vs リモート）の推移
-                  _buildInPersonVsRemoteChart(statsList),
-                  const SizedBox(height: 24),
-
-                  // 2カラムレイアウト（男女比円グラフ、年齢層棒グラフ）
-                  LayoutBuilder(
-                    builder: (context, constraints) {
-                      if (constraints.maxWidth > 800) {
-                        return Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Expanded(child: _buildGenderPieChart(statsList)),
-                            const SizedBox(width: 24),
-                            Expanded(child: _buildGenerationBarChart(statsList)),
-                          ],
-                        );
-                      } else {
-                        return Column(
-                          children: [
-                            _buildGenderPieChart(statsList),
-                            const SizedBox(height: 24),
-                            _buildGenerationBarChart(statsList),
-                          ],
-                        );
-                      }
-                    },
-                  ),
-                ],
-              );
-            },
-            loading: () => const Center(
-              child: Padding(
-                padding: EdgeInsets.all(48),
-                child: CircularProgressIndicator(),
-              ),
-            ),
-            error: (e, stack) => Center(
-              child: Padding(
-                padding: const EdgeInsets.all(48),
-                child: Text('エラーが発生しました: $e'),
-              ),
-            ),
-          ),
-        ],
-      ),
+        );
+      },
     );
   }
 
@@ -472,12 +614,16 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
   }
 
   Widget _buildInPersonVsRemoteChart(List<DailyAttendanceStats> statsList) {
+    final isSinglePoint = statsList.length == 1;
+    final minX = 0.0;
+    final maxX = isSinglePoint ? 1.0 : (statsList.length - 1).toDouble();
+
     final lineBars = [
       LineChartBarData(
         spots: statsList.asMap().entries.map((entry) {
           return FlSpot(entry.key.toDouble(), entry.value.inPersonCount.toDouble());
         }).toList(),
-        isCurved: true,
+        isCurved: !isSinglePoint,
         color: Colors.green,
         barWidth: 3,
         isStrokeCapRound: true,
@@ -491,7 +637,7 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
         spots: statsList.asMap().entries.map((entry) {
           return FlSpot(entry.key.toDouble(), entry.value.remoteCount.toDouble());
         }).toList(),
-        isCurved: true,
+        isCurved: !isSinglePoint,
         color: Colors.red,
         barWidth: 3,
         isStrokeCapRound: true,
@@ -520,6 +666,8 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
               height: 250,
               child: LineChart(
                 LineChartData(
+                  minX: minX,
+                  maxX: maxX,
                   lineBarsData: lineBars,
                   titlesData: FlTitlesData(
                     bottomTitles: AxisTitles(
