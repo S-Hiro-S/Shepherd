@@ -13,6 +13,7 @@ import 'providers/theme_provider.dart';
 import 'providers/sync_provider.dart';
 import 'providers/auth_provider.dart';
 import 'services/update_service.dart';
+import 'providers/debug_settings_provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
 
@@ -95,7 +96,8 @@ class _ShepherdAppState extends ConsumerState<ShepherdApp> with WindowListener {
 
     final updateService = ref.read(updateServiceProvider);
     final updateUrl = ref.read(updateCheckUrlProvider);
-    final checkResult = await updateService.checkUpdate(updateUrl);
+    final currentVersion = ref.read(currentAppVersionProvider);
+    final checkResult = await updateService.checkUpdate(updateUrl, currentVersion: currentVersion);
 
     if (!checkResult.isSuccess || checkResult.updateInfo == null || !mounted) return;
     final updateInfo = checkResult.updateInfo!;

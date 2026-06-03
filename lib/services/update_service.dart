@@ -6,7 +6,6 @@ import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 import 'package:path/path.dart' as p;
 import '../config/app_config.dart';
-import '../providers/app_mode_provider.dart';
 
 class UpdateService {
   /// Google Drive 共有URLから直リンクへの変換
@@ -41,7 +40,7 @@ class UpdateService {
   }
 
   /// 最新バージョンのチェック
-  Future<UpdateCheckResult> checkUpdate(String url) async {
+  Future<UpdateCheckResult> checkUpdate(String url, {String? currentVersion}) async {
     try {
       final sanitizedUrl = sanitizeGistRawUrl(url);
       if (sanitizedUrl.trim().isEmpty) {
@@ -92,7 +91,8 @@ class UpdateService {
 
         final downloadUrl = convertToDirectLink(downloadUrlStr);
 
-        if (hasUpdate(AppConfig.currentVersion, latestVersion)) {
+        final currentVer = currentVersion ?? AppConfig.currentVersion;
+        if (hasUpdate(currentVer, latestVersion)) {
           return UpdateCheckResult(
             isSuccess: true,
             updateInfo: UpdateInfo(

@@ -14,6 +14,7 @@ import '../../../../repositories/auth_repository.dart';
 import '../../../../repositories/local_auth_repository.dart';
 import '../../../../models/auth_user.dart';
 import '../../../../providers/app_mode_provider.dart';
+import '../../../../providers/debug_settings_provider.dart';
 
 class AboutAppSettings extends ConsumerStatefulWidget {
   const AboutAppSettings({super.key});
@@ -24,11 +25,21 @@ class AboutAppSettings extends ConsumerStatefulWidget {
 
 class _AboutAppSettingsState extends ConsumerState<AboutAppSettings> {
   String? _dbPath;
+  int _versionTapCount = 0;
+  late final TextEditingController _fakeVersionController;
 
   @override
   void initState() {
     super.initState();
     _loadDbPath();
+    final initialFake = ref.read(fakeVersionProvider);
+    _fakeVersionController = TextEditingController(text: initialFake ?? '');
+  }
+
+  @override
+  void dispose() {
+    _fakeVersionController.dispose();
+    super.dispose();
   }
 
   Future<void> _loadDbPath() async {
@@ -106,8 +117,28 @@ class _AboutAppSettingsState extends ConsumerState<AboutAppSettings> {
         ListTile(
           leading: const Icon(Icons.info_outline),
           title: const Text('バージョン'),
-          subtitle: const Text('v${AppConfig.currentVersion} (クリックで更新確認)'),
-          onTap: () => _checkForUpdates(context),
+          subtitle: Text('v${ref.watch(currentAppVersionProvider)} (クリックで更新確認)'),
+          onTap: () {
+            final isDebug = ref.read(debugModeProvider);
+            if (!isDebug) {
+              _versionTapCount++;
+              if (_versionTapCount >= 8) {
+                ref.read(debugModeProvider.notifier).setDebugMode(true);
+                _versionTapCount = 0;
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('デバッグモードが有効になりました')),
+                );
+              } else if (_versionTapCount >= 4) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text('デバッグモード有効化まであと ${8 - _versionTapCount} 回...'),
+                    duration: const Duration(milliseconds: 500),
+                  ),
+                );
+              }
+            }
+            _checkForUpdates(context);
+          },
           trailing: trialInfo != null ? Container(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
             decoration: BoxDecoration(
@@ -249,6 +280,139 @@ class _AboutAppSettingsState extends ConsumerState<AboutAppSettings> {
               ],
             ),
           ),
+        if (ref.watch(debugModeProvider)) ...[
+          const Divider(),
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: _buildDebugSection(context),
+          ),
+        ],
+      ],
+    );
+  }
+
+  Widget _buildDebugSection(BuildContext context) {
+    ref.listen<String?>(fakeVersionProvider, (previous, next) {
+      if (_fakeVersionController.text != (next ?? '')) {
+        _fakeVersionController.text = next ?? '';
+      }
+    });
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            const Icon(Icons.bug_report, size: 20, color: Colors.orange),
+            const SizedBox(width: 8),
+            Text(
+              'デバッグ設定 (開発者向け)',
+              style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.bold,
+                    color: Colors.orange,
+                  ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: Colors.orange.withValues(alpha: 0.05),
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(color: Colors.orange.withValues(alpha: 0.3)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                '偽装バージョン設定:',
+                style: TextStyle(fontSize: 10, color: AppColors.textSecondary, fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: SizedBox(
+                      height: 40,
+                      child: TextField(
+                        controller: _fakeVersionController,
+                        decoration: const InputDecoration(
+                          hintText: '例: 0.2.4',
+                          contentPadding: EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+                          border: OutlineInputBorder(),
+                        ),
+                        style: const TextStyle(fontSize: 14),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  ElevatedButton(
+                    onPressed: () async {
+                      final val = _fakeVersionController.text.trim();
+                      if (val.isEmpty) {
+                        await ref.read(fakeVersionProvider.notifier).setFakeVersion(null);
+                      } else {
+                        await ref.read(fakeVersionProvider.notifier).setFakeVersion(val);
+                      }
+                      if (context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(content: Text(val.isEmpty ? 'バージョン偽装を解除しました' : 'バージョンを $val に偽装しました')),
+                        );
+                      }
+                    },
+                    child: const Text('保存'),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  OutlinedButton(
+                    onPressed: () async {
+                      await ref.read(fakeVersionProvider.notifier).setFakeVersion('0.2.4');
+                      if (context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(content: Text('バージョンを 0.2.4 に偽装しました')),
+                        );
+                      }
+                    },
+                    style: OutlinedButton.styleFrom(foregroundColor: Colors.orange),
+                    child: const Text('0.2.4 に偽装'),
+                  ),
+                  OutlinedButton(
+                    onPressed: () async {
+                      await ref.read(fakeVersionProvider.notifier).setFakeVersion(null);
+                      if (context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(content: Text('バージョン偽装を解除しました')),
+                        );
+                      }
+                    },
+                    child: const Text('偽装解除'),
+                  ),
+                  OutlinedButton(
+                    onPressed: () async {
+                      await ref.read(fakeVersionProvider.notifier).setFakeVersion(null);
+                      await ref.read(debugModeProvider.notifier).setDebugMode(false);
+                      _versionTapCount = 0;
+                      if (context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(content: Text('デバッグモードを無効化しました')),
+                        );
+                      }
+                    },
+                    style: OutlinedButton.styleFrom(foregroundColor: Colors.red),
+                    child: const Text('デバッグ無効化'),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
       ],
     );
   }
@@ -305,7 +469,8 @@ class _AboutAppSettingsState extends ConsumerState<AboutAppSettings> {
 
     final updateService = ref.read(updateServiceProvider);
     final updateUrl = ref.read(updateCheckUrlProvider);
-    final checkResult = await updateService.checkUpdate(updateUrl);
+    final currentVersion = ref.read(currentAppVersionProvider);
+    final checkResult = await updateService.checkUpdate(updateUrl, currentVersion: currentVersion);
 
     if (!mounted) return;
     Navigator.of(context, rootNavigator: true).pop(); // ローディングダイアログを閉じる
