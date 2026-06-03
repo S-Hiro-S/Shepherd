@@ -12,6 +12,7 @@ import '../providers/meeting_type_provider.dart';
 import '../models/monthly_report_item.dart';
 import '../models/attendance_method.dart';
 import 'settings_provider.dart';
+import '../models/member_attendance_history.dart';
 
 // 週ごとのレポートデータ
 class WeeklyReportData {
@@ -301,8 +302,15 @@ final monthlySpecialEventsReportProvider = FutureProvider.family<List<MonthlyRep
   return specialEvents;
 });
 
+/// メンバー個人の出席履歴プロバイダー
+final memberAttendanceHistoryProvider = FutureProvider.family<List<MemberAttendanceHistoryItem>, int>((ref, memberId) {
+  final repository = ref.watch(statsRepositoryProvider);
+  return repository.getMemberAttendanceHistory(memberId);
+});
+
 /// 統計に関連するすべてのProviderを一括で無効化する
 void invalidateAllStats(Ref ref) {
+  ref.invalidate(memberAttendanceHistoryProvider);
   ref.invalidate(memberCountsByCategoryProvider);
   ref.invalidate(separateListMemberCountsByCategoryProvider);
   ref.invalidate(memberCountsByGroupProvider);

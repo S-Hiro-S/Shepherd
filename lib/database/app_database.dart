@@ -6,6 +6,7 @@ import '../models/attendance_method.dart';
 import '../models/ministry_group.dart';
 import '../models/gender.dart';
 import '../models/monthly_report_item.dart';
+import '../models/member_attendance_history.dart';
 
 part 'app_database.g.dart';
 
@@ -1509,6 +1510,42 @@ class AppDatabase extends _$AppDatabase {
         }
       }
     }
+  }
+
+  Future<List<MemberAttendanceHistoryItem>> getMemberAttendanceHistory(int memberId) async {
+    final query = select(attendanceMembers).join([
+      innerJoin(attendanceRecords, attendanceRecords.id.equalsExp(attendanceMembers.attendanceId)),
+      leftOuterJoin(meetingTypes, meetingTypes.id.equalsExp(attendanceRecords.meetingTypeId)),
+    ]);
+    query.where(
+      attendanceMembers.memberId.equals(memberId) &
+      attendanceMembers.isDeleted.equals(false) &
+      attendanceRecords.isDeleted.equals(false)
+    );
+    query.orderBy([OrderingTerm.desc(attendanceRecords.date)]);
+    
+    final rows = await query.get();
+    return rows.map((row) {
+      final attMember = row.readTable(attendanceMembers);
+      final record = row.readTable(attendanceRecords);
+      final meetingType = row.readTableOrNull(meetingTypes);
+      
+      final isSpecial = record.specialEventName != null && record.specialEventName!.isNotEmpty;
+      final meetingName = isSpecial 
+          ? '特別集会：${record.specialEventName}' 
+          : (meetingType?.name ?? '不明な集会');
+
+      final method = attMember.method ?? AttendanceMethod.inPerson;
+
+      return MemberAttendanceHistoryItem(
+        attendanceRecordId: record.id,
+        date: record.date,
+        meetingName: meetingName,
+        method: method,
+        memo: attMember.memo,
+        specialEventName: record.specialEventName,
+      );
+    }).toList();
   }
 
   /// オブジェクトから updatedAt を取得するヘルパー

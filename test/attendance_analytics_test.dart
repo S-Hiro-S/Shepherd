@@ -176,4 +176,96 @@ void main() {
     expect(json['genderStats']['unknown'], 1);
     expect(json['generationStats']['30代'], 3);
   });
+
+  test('Member attendance history query test', () async {
+    final now = DateTime.now();
+
+    // 1. 集会タイプの追加 (主日礼拝: id=1)
+    await db.into(db.meetingTypes).insert(
+      MeetingTypesCompanion.insert(
+        id: const Value(1),
+        name: '主日礼拝',
+        dayOfWeek: const Value(7),
+        color: const Value('#6366F1'),
+        displayOrder: const Value(0),
+        createdAt: now,
+        updatedAt: now,
+      ),
+    );
+
+    // 2. メンバーの追加
+    await db.into(db.members).insert(
+      MembersCompanion.insert(
+        id: const Value(1),
+        name: 'テストメンバー',
+        gender: const Value(Gender.male),
+        joinDate: now,
+        createdAt: now,
+        updatedAt: now,
+      ),
+    );
+
+    // 3. 出席記録の追加 (2026年6月7日 日曜日、2026年6月14日 日曜日)
+    await db.into(db.attendanceRecords).insert(
+      AttendanceRecordsCompanion.insert(
+        id: const Value(10),
+        meetingTypeId: 1,
+        date: DateTime(2026, 6, 7),
+        createdAt: now,
+        updatedAt: now,
+      ),
+    );
+
+    await db.into(db.attendanceRecords).insert(
+      AttendanceRecordsCompanion.insert(
+        id: const Value(11),
+        meetingTypeId: 1,
+        date: DateTime(2026, 6, 14),
+        createdAt: now,
+        updatedAt: now,
+      ),
+    );
+
+    // 4. メンバーの出席詳細追加
+    // 6月7日: 会堂出席、メモ「良好」
+    await db.into(db.attendanceMembers).insert(
+      AttendanceMembersCompanion.insert(
+        attendanceId: 10,
+        memberId: 1,
+        method: const Value(AttendanceMethod.inPerson),
+        memo: const Value('良好'),
+        checkedAt: now,
+      ),
+    );
+
+    // 6月14日: リモート出席(meet)
+    await db.into(db.attendanceMembers).insert(
+      AttendanceMembersCompanion.insert(
+        attendanceId: 11,
+        memberId: 1,
+        method: const Value(AttendanceMethod.meet),
+        memo: const Value('オンライン'),
+        checkedAt: now,
+      ),
+    );
+
+    // 履歴取得の実行
+    final history = await db.getMemberAttendanceHistory(1);
+
+    expect(history.length, 2);
+    
+    // 降順ソートのはずなので、最初が 6月14日
+    expect(history[0].attendanceRecordId, 11);
+    expect(history[0].date, DateTime(2026, 6, 14));
+    expect(history[0].meetingName, '主日礼拝');
+    expect(history[0].method, AttendanceMethod.meet);
+    expect(history[0].memo, 'オンライン');
+
+    // 2番目が 6月7日
+    expect(history[1].attendanceRecordId, 10);
+    expect(history[1].date, DateTime(2026, 6, 7));
+    expect(history[1].meetingName, '主日礼拝');
+    expect(history[1].method, AttendanceMethod.inPerson);
+    expect(history[1].memo, '良好');
+  });
 }

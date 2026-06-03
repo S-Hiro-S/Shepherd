@@ -54,6 +54,14 @@ class _MainScaffoldState extends ConsumerState<MainScaffold> {
       selectedIcon: PhosphorIconsFill.chartLineUp,
     ));
 
+    // 分析
+    items.add(const _NavItem(
+      path: '/analytics',
+      label: '分析',
+      icon: PhosphorIconsRegular.chartBar,
+      selectedIcon: PhosphorIconsFill.chartBar,
+    ));
+
     // メンバー管理
     if (role.canViewMembers) {
       items.add(const _NavItem(

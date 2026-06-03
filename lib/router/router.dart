@@ -4,8 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../features/attendance/presentation/attendance_history_screen.dart';
 import '../features/attendance/presentation/attendance_selection_screen.dart';
 import '../features/attendance/presentation/attendance_screen.dart';
-import '../features/attendance/presentation/attendance_screen.dart';
 import '../features/stats/presentation/stats_screen.dart';
+import '../features/analytics/presentation/analytics_screen.dart';
 import '../features/members/presentation/members_screen.dart';
 import '../features/members/presentation/member_detail_screen.dart';
 import '../features/settings/presentation/settings_screen.dart';
@@ -98,6 +98,10 @@ final routerProvider = Provider<GoRouter>((ref) {
             builder: (context, state) => const StatsScreen(),
           ),
           GoRoute(
+            path: '/analytics',
+            builder: (context, state) => const AnalyticsScreen(),
+          ),
+          GoRoute(
             path: '/settings',
             builder: (context, state) => const SettingsScreen(),
           ),
@@ -181,7 +185,7 @@ class RouterNotifier extends ChangeNotifier {
 
     // 閲覧専用の場合: 統計と履歴以外はアクセス不可
     if (role == AppRole.viewer) {
-      if (!path.startsWith('/stats') && !path.startsWith('/history')) {
+      if (!path.startsWith('/stats') && !path.startsWith('/history') && !path.startsWith('/analytics')) {
         return '/stats';
       }
     }
