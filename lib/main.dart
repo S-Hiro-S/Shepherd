@@ -13,6 +13,8 @@ import 'providers/theme_provider.dart';
 import 'providers/sync_provider.dart';
 import 'providers/auth_provider.dart';
 import 'services/update_service.dart';
+import 'package:url_launcher/url_launcher.dart';
+import 'package:flutter_markdown/flutter_markdown.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -99,11 +101,72 @@ class _ShepherdAppState extends ConsumerState<ShepherdApp> with WindowListener {
     final updateInfo = checkResult.updateInfo!;
 
     // 最新バージョンがある場合、自動更新処理に入る
-    final progressNotifier = ValueNotifier<double>(0.0);
-    
     if (!navContext.mounted) return;
 
-    // ダウンロード進捗ダイアログを表示
+    if (Platform.isAndroid) {
+      showDialog(
+        context: navContext,
+        builder: (dialogContext) => AlertDialog(
+          title: Text('新しいバージョン (v${updateInfo.latestVersion}) が利用可能です'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('アプリを最新バージョンに更新しますか？'),
+              if (updateInfo.changelog.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                const Text('変更内容:', style: TextStyle(fontWeight: FontWeight.bold)),
+                const SizedBox(height: 4),
+                Container(
+                  constraints: const BoxConstraints(maxHeight: 150),
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: Theme.of(dialogContext).colorScheme.surfaceContainerHighest.withValues(alpha: 0.3),
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                  child: SingleChildScrollView(
+                    child: MarkdownBody(
+                      data: updateInfo.changelog,
+                      selectable: true,
+                      styleSheet: MarkdownStyleSheet(
+                        p: const TextStyle(fontSize: 12),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('後で'),
+            ),
+            ElevatedButton(
+              onPressed: () async {
+                Navigator.pop(dialogContext);
+                try {
+                  final uri = Uri.parse(updateInfo.downloadUrl);
+                  await launchUrl(uri, mode: LaunchMode.externalApplication);
+                } catch (e) {
+                  if (navContext.mounted) {
+                    ScaffoldMessenger.of(navContext).showSnackBar(
+                      SnackBar(content: Text('ダウンロードページを開けませんでした: $e')),
+                    );
+                  }
+                }
+              },
+              child: const Text('今すぐ更新'),
+            ),
+          ],
+        ),
+      );
+      return;
+    }
+
+    // Windows の場合は自動ダウンロード＆実行
+    final progressNotifier = ValueNotifier<double>(0.0);
     showDialog(
       context: navContext,
       barrierDismissible: false,
@@ -136,7 +199,7 @@ class _ShepherdAppState extends ConsumerState<ShepherdApp> with WindowListener {
       progressNotifier.value = p;
     }).catchError((e) {
       if (navContext.mounted) {
-        Navigator.pop(navContext); // ダイアログを閉じる
+        Navigator.of(navContext, rootNavigator: true).pop(); // ダイアログを閉じる
         ScaffoldMessenger.of(navContext).showSnackBar(
           SnackBar(content: Text('自動アップデート失敗: $e')),
         );

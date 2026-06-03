@@ -59,13 +59,20 @@ class UpdateService {
         }
 
         final latestVersion = data['version'] as String?;
-        final downloadUrlStr = data['url'] as String?;
+        String? downloadUrlStr;
+        if (Platform.isWindows) {
+          downloadUrlStr = (data['url_windows'] ?? data['url']) as String?;
+        } else if (Platform.isAndroid) {
+          downloadUrlStr = (data['url_android'] ?? data['url']) as String?;
+        } else {
+          downloadUrlStr = data['url'] as String?;
+        }
         final changelog = data['changelog'] as String? ?? '';
 
         if (latestVersion == null || downloadUrlStr == null) {
           return UpdateCheckResult(
             isSuccess: false,
-            errorMessage: 'JSONデータに必要なフィールド（"version" または "url"）が見つかりません。JSONの内容を確認してください。',
+            errorMessage: 'JSONデータに必要なフィールド（"version" または "url / url_windows / url_android"）が見つかりません。JSONの内容を確認してください。',
           );
         }
 

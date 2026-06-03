@@ -392,9 +392,22 @@ class _AboutAppSettingsState extends ConsumerState<AboutAppSettings> {
               child: const Text('後で'),
             ),
             ElevatedButton(
-              onPressed: () {
+              onPressed: () async {
                 Navigator.pop(context);
-                _startUpdate(context, updateInfo);
+                if (Platform.isWindows) {
+                  _startUpdate(context, updateInfo);
+                } else if (Platform.isAndroid) {
+                  try {
+                    final uri = Uri.parse(updateInfo.downloadUrl);
+                    await launchUrl(uri, mode: LaunchMode.externalApplication);
+                  } catch (e) {
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text('ダウンロードページを開けませんでした: $e')),
+                      );
+                    }
+                  }
+                }
               },
               child: const Text('今すぐ更新'),
             ),

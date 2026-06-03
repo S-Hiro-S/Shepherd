@@ -42,6 +42,20 @@ void main() {
         'https://drive.google.com/uc?export=download&id=12345XYZabcde',
       );
 
+      // パターン3: usp=drive_fs パラメータ形式の共有リンク (Windows用)
+      const shareUrl3 = 'https://drive.google.com/open?id=12ejxXGbc70kfvy3cUD4gBJkh0hianv8K&usp=drive_fs';
+      expect(
+        updateService.convertToDirectLink(shareUrl3),
+        'https://drive.google.com/uc?export=download&id=12ejxXGbc70kfvy3cUD4gBJkh0hianv8K',
+      );
+
+      // パターン4: usp=drive_fs パラメータ形式の共有リンク (Android用)
+      const shareUrl4 = 'https://drive.google.com/open?id=1FGYTj5HoKW7QxRtLm2Euk-JP5WmrtcVi&usp=drive_fs';
+      expect(
+        updateService.convertToDirectLink(shareUrl4),
+        'https://drive.google.com/uc?export=download&id=1FGYTj5HoKW7QxRtLm2Euk-JP5WmrtcVi',
+      );
+
       // その他のURLは変換せずそのまま返す
       const normalUrl = 'https://example.com/setup.exe';
       expect(updateService.convertToDirectLink(normalUrl), normalUrl);
