@@ -92,9 +92,11 @@ class _ShepherdAppState extends ConsumerState<ShepherdApp> with WindowListener {
     if (navContext == null || !mounted) return;
 
     final updateService = ref.read(updateServiceProvider);
-    final updateInfo = await updateService.checkUpdate();
+    final updateUrl = ref.read(updateCheckUrlProvider);
+    final checkResult = await updateService.checkUpdate(updateUrl);
 
-    if (updateInfo == null || !mounted) return;
+    if (!checkResult.isSuccess || checkResult.updateInfo == null || !mounted) return;
+    final updateInfo = checkResult.updateInfo!;
 
     // 最新バージョンがある場合、自動更新処理に入る
     final progressNotifier = ValueNotifier<double>(0.0);

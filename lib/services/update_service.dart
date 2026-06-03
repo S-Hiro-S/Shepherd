@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 import 'package:path/path.dart' as p;
 import '../config/app_config.dart';
+import '../providers/app_mode_provider.dart';
 
 class UpdateService {
   /// Google Drive 共有URLから直リンクへの変換
@@ -29,27 +30,80 @@ class UpdateService {
   }
 
   /// 最新バージョンのチェック
-  Future<UpdateInfo?> checkUpdate() async {
+  Future<UpdateCheckResult> checkUpdate(String url) async {
     try {
-      final response = await http.get(Uri.parse(AppConfig.updateCheckUrl)).timeout(const Duration(seconds: 10));
+      if (url.trim().isEmpty) {
+        return UpdateCheckResult(isSuccess: false, errorMessage: '更新プログラム確認用URLが設定されていません。');
+      }
+      final response = await http.get(Uri.parse(url)).timeout(const Duration(seconds: 10));
       if (response.statusCode == 200) {
-        final data = jsonDecode(response.body);
-        final latestVersion = data['version'] as String;
-        final downloadUrl = convertToDirectLink(data['url'] as String);
-        final changelog = data['changelog'] as String? ?? '';
-
-        if (hasUpdate(AppConfig.currentVersion, latestVersion)) {
-          return UpdateInfo(
-            latestVersion: latestVersion,
-            downloadUrl: downloadUrl,
-            changelog: changelog,
+        dynamic data;
+        try {
+          data = jsonDecode(response.body);
+        } catch (e) {
+          String additionalHint = '';
+          if (url.contains('gist.github.com') && !url.contains('gist.githubusercontent.com')) {
+            additionalHint = '\n\n【ヒント】設定されているURLはGistの通常のページURLの可能性があります。Gistページの「Raw」ボタンをクリックして表示される、「https://gist.githubusercontent.com/...」で始まるRaw URLを設定画面で指定してください。';
+          }
+          return UpdateCheckResult(
+            isSuccess: false,
+            errorMessage: '取得したデータの解析に失敗しました。URLが正しいJSONファイルを指しているか確認してください。$additionalHint\nエラー: $e',
           );
         }
+
+        if (data is! Map<String, dynamic>) {
+          return UpdateCheckResult(
+            isSuccess: false,
+            errorMessage: '取得したデータが不正な形式です（JSONオブジェクトではありません）。',
+          );
+        }
+
+        final latestVersion = data['version'] as String?;
+        final downloadUrlStr = data['url'] as String?;
+        final changelog = data['changelog'] as String? ?? '';
+
+        if (latestVersion == null || downloadUrlStr == null) {
+          return UpdateCheckResult(
+            isSuccess: false,
+            errorMessage: 'JSONデータに必要なフィールド（"version" または "url"）が見つかりません。JSONの内容を確認してください。',
+          );
+        }
+
+        final downloadUrl = convertToDirectLink(downloadUrlStr);
+
+        if (hasUpdate(AppConfig.currentVersion, latestVersion)) {
+          return UpdateCheckResult(
+            isSuccess: true,
+            updateInfo: UpdateInfo(
+              latestVersion: latestVersion,
+              downloadUrl: downloadUrl,
+              changelog: changelog,
+            ),
+          );
+        } else {
+          return UpdateCheckResult(isSuccess: true, updateInfo: null);
+        }
+      } else {
+        String additionalHint = '';
+        if (response.statusCode == 404 && url.contains('gist.github.com') && !url.contains('gist.githubusercontent.com')) {
+          additionalHint = '\n\n【ヒント】設定されているURLはGistの通常のページURLの可能性があります。Gistページの「Raw」ボタンをクリックして表示される、「https://gist.githubusercontent.com/...」で始まるRaw URLを設定画面で指定してください。';
+        }
+        return UpdateCheckResult(
+          isSuccess: false,
+          errorMessage: 'サーバーからエラー応答が返されました (ステータスコード: ${response.statusCode})$additionalHint',
+        );
       }
     } catch (e) {
       debugPrint('Update check failed: $e');
+      String additionalHint = '';
+      if (url.contains('gist.github.com') && !url.contains('gist.githubusercontent.com')) {
+        additionalHint = '\n\n【ヒント】設定されているURLはGistの通常のページURLの可能性があります。Gistページの「Raw」ボタンをクリックして表示される、「https://gist.githubusercontent.com/...」で始まるRaw URLを設定画面で指定してください。';
+      }
+      return UpdateCheckResult(
+        isSuccess: false,
+        errorMessage: '更新サーバーに接続できませんでした。ネットワーク接続またはURL設定を確認してください。$additionalHint\nエラー: $e',
+      );
     }
-    return null;
   }
 
   /// セマンティックバージョニングによるバージョン比較 (latest > current であれば true)
@@ -123,4 +177,21 @@ class UpdateInfo {
 
 final updateServiceProvider = Provider<UpdateService>((ref) {
   return UpdateService();
+});
+
+class UpdateCheckResult {
+  final UpdateInfo? updateInfo;
+  final String? errorMessage;
+  final bool isSuccess;
+
+  UpdateCheckResult({
+    this.updateInfo,
+    this.errorMessage,
+    required this.isSuccess,
+  });
+}
+
+final updateCheckUrlProvider = StateProvider<String>((ref) {
+  final prefs = ref.watch(sharedPreferencesProvider);
+  return prefs.getString('update_check_url') ?? AppConfig.updateCheckUrl;
 });

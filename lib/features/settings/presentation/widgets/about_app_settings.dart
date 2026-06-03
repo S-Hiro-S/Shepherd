@@ -5,6 +5,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:path/path.dart' as p;
 import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_markdown/flutter_markdown.dart';
 import '../../../../config/app_config.dart';
 import '../../../../services/update_service.dart';
 import '../../../../theme/app_colors.dart';
@@ -12,6 +13,7 @@ import '../../../../features/auth/providers/auth_provider.dart';
 import '../../../../repositories/auth_repository.dart';
 import '../../../../repositories/local_auth_repository.dart';
 import '../../../../models/auth_user.dart';
+import '../../../../providers/app_mode_provider.dart';
 
 class AboutAppSettings extends ConsumerStatefulWidget {
   const AboutAppSettings({super.key});
@@ -128,6 +130,18 @@ class _AboutAppSettingsState extends ConsumerState<AboutAppSettings> {
           title: const Text('バージョン履歴'),
           subtitle: const Text('過去のアップデート内容を確認します'),
           onTap: () => _showChangelog(context),
+        ),
+        const Divider(height: 1),
+        ListTile(
+          leading: const Icon(Icons.link),
+          title: const Text('更新プログラム確認用 URL'),
+          subtitle: Consumer(
+            builder: (context, ref, child) {
+              final url = ref.watch(updateCheckUrlProvider);
+              return Text(url.isEmpty ? '未設定' : url, overflow: TextOverflow.ellipsis);
+            },
+          ),
+          onTap: () => _showUpdateUrlDialog(context),
         ),
         const Divider(height: 1),
         if (isAdmin)
@@ -302,12 +316,27 @@ class _AboutAppSettingsState extends ConsumerState<AboutAppSettings> {
     );
 
     final updateService = ref.read(updateServiceProvider);
-    final updateInfo = await updateService.checkUpdate();
+    final updateUrl = ref.read(updateCheckUrlProvider);
+    final checkResult = await updateService.checkUpdate(updateUrl);
 
     if (!mounted) return;
-    Navigator.pop(context); // ローディングダイアログを閉じる
+    Navigator.of(context, rootNavigator: true).pop(); // ローディングダイアログを閉じる
 
-    if (updateInfo == null) {
+    if (!checkResult.isSuccess) {
+      showDialog(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('更新確認エラー'),
+          content: Text(checkResult.errorMessage ?? '不明なエラーが発生しました。'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('閉じる'),
+            ),
+          ],
+        ),
+      );
+    } else if (checkResult.updateInfo == null) {
       showDialog(
         context: context,
         builder: (context) => AlertDialog(
@@ -322,6 +351,7 @@ class _AboutAppSettingsState extends ConsumerState<AboutAppSettings> {
         ),
       );
     } else {
+      final updateInfo = checkResult.updateInfo!;
       showDialog(
         context: context,
         builder: (context) => AlertDialog(
@@ -344,7 +374,13 @@ class _AboutAppSettingsState extends ConsumerState<AboutAppSettings> {
                     borderRadius: BorderRadius.circular(4),
                   ),
                   child: SingleChildScrollView(
-                    child: Text(updateInfo.changelog, style: const TextStyle(fontSize: 12)),
+                    child: MarkdownBody(
+                      data: updateInfo.changelog,
+                      selectable: true,
+                      styleSheet: MarkdownStyleSheet(
+                        p: const TextStyle(fontSize: 12),
+                      ),
+                    ),
                   ),
                 ),
               ],
@@ -401,7 +437,7 @@ class _AboutAppSettingsState extends ConsumerState<AboutAppSettings> {
       progressNotifier.value = p;
     }).catchError((e) {
       if (mounted) {
-        Navigator.pop(context); // ダウンロードダイアログを閉じる
+        Navigator.of(context, rootNavigator: true).pop(); // ダウンロードダイアログを閉じる
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('アップデート失敗: $e')),
         );
@@ -418,13 +454,11 @@ class _AboutAppSettingsState extends ConsumerState<AboutAppSettings> {
         builder: (context) => AlertDialog(
           title: const Text('バージョン履歴 (CHANGELOG)'),
           content: SizedBox(
-            width: 500,
-            height: 400,
-            child: SingleChildScrollView(
-              child: SelectableText(
-                changelog,
-                style: const TextStyle(fontSize: 13, fontFamily: 'monospace'),
-              ),
+            width: 600,
+            height: 500,
+            child: Markdown(
+              data: changelog,
+              selectable: true,
             ),
           ),
           actions: [
@@ -442,5 +476,47 @@ class _AboutAppSettingsState extends ConsumerState<AboutAppSettings> {
         );
       }
     }
+  }
+
+  void _showUpdateUrlDialog(BuildContext context) {
+    final currentUrl = ref.read(updateCheckUrlProvider);
+    final controller = TextEditingController(text: currentUrl);
+
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('更新確認用 URL の設定'),
+        content: TextField(
+          controller: controller,
+          maxLines: 2,
+          decoration: const InputDecoration(
+            labelText: 'Gist の Raw URL',
+            hintText: 'https://gist.githubusercontent.com/...',
+            border: OutlineInputBorder(),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('キャンセル'),
+          ),
+          ElevatedButton(
+            onPressed: () async {
+              final newUrl = controller.text.trim();
+              final prefs = ref.read(sharedPreferencesProvider);
+              await prefs.setString('update_check_url', newUrl);
+              ref.read(updateCheckUrlProvider.notifier).state = newUrl;
+              if (context.mounted) {
+                Navigator.pop(context);
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('更新URLを保存しました')),
+                );
+              }
+            },
+            child: const Text('保存'),
+          ),
+        ],
+      ),
+    );
   }
 }
