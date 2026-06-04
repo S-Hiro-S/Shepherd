@@ -27,10 +27,13 @@ class AttendanceAnalyticsService {
         ? records.where((r) => r.meetingTypeId == meetingTypeId).toList() 
         : records;
 
+    // 特別集会（isSpecialEvent）を除外（統計画面の通常集会報告と整合性を取るため）
+    final filteredRecords = targetRecords.where((r) => r.specialEventName == null || r.specialEventName!.isEmpty).toList();
+
     final List<DailyAttendanceStats> statsList = [];
 
     // 2. 各出席記録の詳細（メンバー、ゲスト）を取得して集計
-    for (final record in targetRecords) {
+    for (final record in filteredRecords) {
       final members = await _db.getAttendanceMembersForRecord(record.id);
       final guests = await _db.getAttendanceGuests(record.id);
 
