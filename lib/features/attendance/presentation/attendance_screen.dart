@@ -77,14 +77,17 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
       Future.microtask(() {
         ref.read(selectedDateProvider.notifier).state = widget.initialDate!;
         ref.read(selectedMeetingTypeIdProvider.notifier).state = widget.initialMeetingTypeId;
-        if (widget.initialSpecialEventName != null) {
-          ref.read(specialEventNameProvider.notifier).state = widget.initialSpecialEventName;
-        }
+        // widget.initialSpecialEventName が null の場合も含めて明示的に代入（クリア）
+        ref.read(specialEventNameProvider.notifier).state = widget.initialSpecialEventName;
         _loadInitialData();
       });
     } else {
       // Load initial data based on existing provider state (e.g. from Selection Screen)
-      Future.microtask(() => _loadInitialData());
+      Future.microtask(() {
+        // 通常遷移時は specialEventNameProvider をクリアする
+        ref.read(specialEventNameProvider.notifier).state = null;
+        _loadInitialData();
+      });
     }
   }
 

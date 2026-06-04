@@ -198,9 +198,7 @@ class AttendanceNotifier extends StateNotifier<AsyncValue<void>> {
       final attendanceMap = await _repository.getAttendanceDetails(record.id);
       _ref.read(selectedAttendanceMapProvider.notifier).setAll(attendanceMap);
       _ref.read(attendanceMemoProvider.notifier).state = record.memo ?? '';
-      if (record.specialEventName != null) {
-        _ref.read(specialEventNameProvider.notifier).state = record.specialEventName;
-      }
+      _ref.read(specialEventNameProvider.notifier).state = record.specialEventName;
       _ref.read(offeringAmountProvider.notifier).state = record.offeringAmount;
       _ref.read(isSummaryOnlyProvider.notifier).state = record.isSummaryOnly;
       
