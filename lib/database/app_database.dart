@@ -629,14 +629,17 @@ class AppDatabase extends _$AppDatabase {
   Future<AttendanceRecord?> getAttendanceRecord(DateTime date, int meetingTypeId, {String? specialEventName}) {
     final dateOnly = DateTime(date.year, date.month, date.day);
     final nextDay = dateOnly.add(const Duration(days: 1));
+    final effectiveSpecialEventName = (specialEventName != null && specialEventName.trim().isNotEmpty) 
+        ? specialEventName.trim() 
+        : null;
     final query = select(attendanceRecords)..where((r) => 
       r.date.isBiggerOrEqualValue(dateOnly) & 
       r.date.isSmallerThanValue(nextDay) & 
       r.meetingTypeId.equals(meetingTypeId) &
       r.isDeleted.equals(false) &
-      (specialEventName != null 
-        ? r.specialEventName.equals(specialEventName) 
-        : r.specialEventName.isNull())
+      (effectiveSpecialEventName != null 
+        ? r.specialEventName.equals(effectiveSpecialEventName) 
+        : (r.specialEventName.isNull() | r.specialEventName.equals('')))
     );
     return query.getSingleOrNull();
   }
@@ -921,7 +924,10 @@ class AppDatabase extends _$AppDatabase {
   ) async {
     return await transaction(() async {
       final dateOnly = DateTime(date.year, date.month, date.day);
-      final existing = await getAttendanceRecord(dateOnly, meetingTypeId, specialEventName: specialEventName);
+      final effectiveSpecialEventName = (specialEventName != null && specialEventName.trim().isNotEmpty) 
+          ? specialEventName.trim() 
+          : null;
+      final existing = await getAttendanceRecord(dateOnly, meetingTypeId, specialEventName: effectiveSpecialEventName);
       int recordId;
       final now = DateTime.now();
       
@@ -932,7 +938,7 @@ class AppDatabase extends _$AppDatabase {
         }
         await (update(attendanceRecords)..where((r) => r.id.equals(recordId))).write(AttendanceRecordsCompanion(
           memo: Value(memo),
-          specialEventName: Value(specialEventName),
+          specialEventName: Value(effectiveSpecialEventName),
           offeringAmount: Value(offeringAmount),
           isSummaryOnly: Value(isSummaryOnly),
           totalCount: isSummaryOnly && manualTotalCount != null ? Value(manualTotalCount) : const Value.absent(),
@@ -945,7 +951,7 @@ class AppDatabase extends _$AppDatabase {
           date: dateOnly, 
           meetingTypeId: meetingTypeId, 
           memo: Value(memo),
-          specialEventName: Value(specialEventName),
+          specialEventName: Value(effectiveSpecialEventName),
           offeringAmount: Value(offeringAmount),
           isSummaryOnly: Value(isSummaryOnly),
           totalCount: Value(manualTotalCount ?? 0), 
@@ -979,8 +985,12 @@ class AppDatabase extends _$AppDatabase {
       final current = await (select(attendanceRecords)..where((r) => r.id.equals(recordId))).getSingle();
       final dateOnly = DateTime(current.date.year, current.date.month, current.date.day);
       
+      final effectiveSpecialEventName = (newSpecialEventName != null && newSpecialEventName.trim().isNotEmpty) 
+          ? newSpecialEventName.trim() 
+          : null;
+
       // 移動先に既にデータが存在するかチェック
-      final conflict = await getAttendanceRecord(dateOnly, newMeetingTypeId, specialEventName: newSpecialEventName);
+      final conflict = await getAttendanceRecord(dateOnly, newMeetingTypeId, specialEventName: effectiveSpecialEventName);
       if (conflict != null && conflict.id != recordId) {
         throw Exception('指定された集会種別・日付の記録が既に存在します。');
       }
@@ -988,7 +998,7 @@ class AppDatabase extends _$AppDatabase {
       await (update(attendanceRecords)..where((r) => r.id.equals(recordId))).write(
        AttendanceRecordsCompanion(
          meetingTypeId: Value(newMeetingTypeId),
-         specialEventName: Value(newSpecialEventName),
+         specialEventName: Value(effectiveSpecialEventName),
          updatedAt: Value(DateTime.now()),
        ),
      );
