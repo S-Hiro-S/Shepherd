@@ -105,6 +105,9 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
 
   void _onMeetingTypeChanged(int? value) async {
     ref.read(selectedMeetingTypeIdProvider.notifier).state = value;
+    // 集会種別の変更時は特別集会名をクリアする
+    ref.read(specialEventNameProvider.notifier).state = null;
+    
     await ref.read(attendanceNotifierProvider.notifier).loadExistingAttendance();
     if (mounted) {
       _memoController.text = ref.read(attendanceMemoProvider);

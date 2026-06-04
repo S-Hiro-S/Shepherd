@@ -664,8 +664,11 @@ class AppDatabase extends _$AppDatabase {
     return into(attendanceMembers).insert(member);
   }
 
-  Future<void> deleteAttendanceMember(int attendanceId, int memberId) {
-    return (delete(attendanceMembers)..where((m) => m.attendanceId.equals(attendanceId) & m.memberId.equals(memberId))).go();
+  Future<void> deleteAttendanceMember(int attendanceId, int memberId) async {
+    final now = DateTime.now();
+    await (update(attendanceMembers)
+          ..where((m) => m.attendanceId.equals(attendanceId) & m.memberId.equals(memberId)))
+        .write(AttendanceMembersCompanion(isDeleted: const Value(true), updatedAt: Value(now)));
   }
 
   Future<void> updateAttendanceCount(int attendanceId) async {
@@ -690,14 +693,26 @@ class AppDatabase extends _$AppDatabase {
   }
 
   Future<void> setMemberAsRegular(int meetingTypeId, int memberId) async {
+    final now = DateTime.now();
     final existing = await (select(meetingRegulars)..where((r) => r.meetingTypeId.equals(meetingTypeId) & r.memberId.equals(memberId))).getSingleOrNull();
     if (existing == null) {
-      await into(meetingRegulars).insert(MeetingRegularsCompanion.insert(meetingTypeId: meetingTypeId, memberId: memberId, createdAt: DateTime.now()));
+      await into(meetingRegulars).insert(MeetingRegularsCompanion.insert(
+        meetingTypeId: meetingTypeId,
+        memberId: memberId,
+        createdAt: now,
+        updatedAt: Value(now),
+        isDeleted: const Value(false),
+      ));
+    } else if (existing.isDeleted) {
+      await (update(meetingRegulars)..where((r) => r.meetingTypeId.equals(meetingTypeId) & r.memberId.equals(memberId)))
+          .write(MeetingRegularsCompanion(isDeleted: const Value(false), updatedAt: Value(now)));
     }
   }
 
-  Future<void> removeMemberFromRegular(int meetingTypeId, int memberId) {
-    return (delete(meetingRegulars)..where((r) => r.meetingTypeId.equals(meetingTypeId) & r.memberId.equals(memberId))).go();
+  Future<void> removeMemberFromRegular(int meetingTypeId, int memberId) async {
+    final now = DateTime.now();
+    await (update(meetingRegulars)..where((r) => r.meetingTypeId.equals(meetingTypeId) & r.memberId.equals(memberId)))
+        .write(MeetingRegularsCompanion(isDeleted: const Value(true), updatedAt: Value(now)));
   }
 
   // ============ ????? ============
@@ -1121,11 +1136,29 @@ class AppDatabase extends _$AppDatabase {
   }
 
   Future<void> toggleMeetingRegular(int meetingTypeId, int memberId) async {
-    final existing = await (select(meetingRegulars)..where((r) => r.meetingTypeId.equals(meetingTypeId) & r.memberId.equals(memberId))).getSingleOrNull();
+    final now = DateTime.now();
+    final existing = await (select(meetingRegulars)
+          ..where((r) => r.meetingTypeId.equals(meetingTypeId) & r.memberId.equals(memberId)))
+        .getSingleOrNull();
+        
     if (existing != null) {
-      await (delete(meetingRegulars)..where((r) => r.meetingTypeId.equals(meetingTypeId) & r.memberId.equals(memberId))).go();
+      // 既にレコードがある場合は、現在の isDeleted フラグを反転させて updatedAt を更新
+      final nextDeleted = !existing.isDeleted;
+      await (update(meetingRegulars)
+            ..where((r) => r.meetingTypeId.equals(meetingTypeId) & r.memberId.equals(memberId)))
+          .write(MeetingRegularsCompanion(
+            isDeleted: Value(nextDeleted),
+            updatedAt: Value(now),
+          ));
     } else {
-      await into(meetingRegulars).insert(MeetingRegularsCompanion.insert(meetingTypeId: meetingTypeId, memberId: memberId, createdAt: DateTime.now()));
+      // レコードがない場合は新規登録
+      await into(meetingRegulars).insert(MeetingRegularsCompanion.insert(
+        meetingTypeId: meetingTypeId,
+        memberId: memberId,
+        createdAt: now,
+        updatedAt: Value(now),
+        isDeleted: const Value(false),
+      ));
     }
   }
 

@@ -692,17 +692,20 @@ class _AttendanceHistoryScreenState extends ConsumerState<AttendanceHistoryScree
     );
 
     if (confirmed == true) {
-      final db = ref.read(databaseProvider);
-      // 関連する出席メンバーも削除
-      await (db.delete(db.attendanceMembers)..where((m) => m.attendanceId.equals(recordId))).go();
-      await (db.delete(db.attendanceRecords)..where((r) => r.id.equals(recordId))).go();
-      
-      ref.invalidate(attendanceRecordsForMonthProvider(_selectedMonth));
-      
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('出席記録を削除しました')),
-        );
+      try {
+        await ref.read(attendanceNotifierProvider.notifier).deleteAttendanceRecord(recordId);
+        
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('出席記録を削除しました')),
+          );
+        }
+      } catch (e) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('削除エラー: $e')),
+          );
+        }
       }
     }
   }
