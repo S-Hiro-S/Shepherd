@@ -83,5 +83,25 @@ void main() {
         'https://gist.github.com/S-Hiro-S/a9a0d86e9a7cef21b939e4b577a57ea4',
       );
     });
+
+    test('convertToPreviewLink should convert Google Drive URLs back to preview view URL', () {
+      // 直ダウンロードリンクをプレビューリンクに
+      const directUrl = 'https://drive.google.com/uc?export=download&id=1AbCdEfGhIjKlMnOpQrStUvWxYz';
+      expect(
+        updateService.convertToPreviewLink(directUrl),
+        'https://drive.google.com/file/d/1AbCdEfGhIjKlMnOpQrStUvWxYz/view?usp=sharing',
+      );
+
+      // 通常共有リンクはそのまま
+      const shareUrl = 'https://drive.google.com/file/d/1AbCdEfGhIjKlMnOpQrStUvWxYz/view?usp=sharing';
+      expect(
+        updateService.convertToPreviewLink(shareUrl),
+        shareUrl,
+      );
+
+      // その他のURLはそのまま
+      const normalUrl = 'https://example.com/setup.exe';
+      expect(updateService.convertToPreviewLink(normalUrl), normalUrl);
+    });
   });
 }

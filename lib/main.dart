@@ -151,7 +151,8 @@ class _ShepherdAppState extends ConsumerState<ShepherdApp> with WindowListener {
               
               if (Platform.isAndroid) {
                 try {
-                  final uri = Uri.parse(updateInfo.downloadUrl);
+                  final previewUrl = updateService.convertToPreviewLink(updateInfo.downloadUrl);
+                  final uri = Uri.parse(previewUrl);
                   await launchUrl(uri, mode: LaunchMode.externalApplication);
                 } catch (e) {
                   if (navContext.mounted) {

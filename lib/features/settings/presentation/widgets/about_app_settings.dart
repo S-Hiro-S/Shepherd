@@ -551,7 +551,9 @@ class _AboutAppSettingsState extends ConsumerState<AboutAppSettings> {
                   _startUpdate(context, updateInfo);
                 } else if (Platform.isAndroid) {
                   try {
-                    final uri = Uri.parse(updateInfo.downloadUrl);
+                    final updateService = ref.read(updateServiceProvider);
+                    final previewUrl = updateService.convertToPreviewLink(updateInfo.downloadUrl);
+                    final uri = Uri.parse(previewUrl);
                     await launchUrl(uri, mode: LaunchMode.externalApplication);
                   } catch (e) {
                     if (context.mounted) {

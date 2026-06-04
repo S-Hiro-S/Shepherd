@@ -29,6 +29,24 @@ class UpdateService {
     return url;
   }
 
+  /// Google Drive 直ダウンロードURLからWebプレビューURLへの変換
+  String convertToPreviewLink(String url) {
+    if (url.contains('drive.google.com') || url.contains('docs.google.com')) {
+      // uc?export=download&id=FILE_ID などを file/d/FILE_ID/view に変換
+      final regExpId = RegExp(r'[?&]id=([^&]+)');
+      final matchId = regExpId.firstMatch(url);
+      if (matchId != null && matchId.groupCount >= 1) {
+        return 'https://drive.google.com/file/d/${matchId.group(1)}/view?usp=sharing';
+      }
+      
+      // すでに /file/d/ のパスが含まれている場合はそのまま返す
+      if (url.contains('/file/d/')) {
+        return url;
+      }
+    }
+    return url;
+  }
+
   /// GistのRaw URLからコミットハッシュ部分を除去して最新を指すようにクレンジングする
   String sanitizeGistRawUrl(String url) {
     if (url.contains('gist.githubusercontent.com')) {
