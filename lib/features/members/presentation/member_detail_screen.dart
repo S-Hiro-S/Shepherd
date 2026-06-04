@@ -703,7 +703,9 @@ class _ProfileTab extends ConsumerWidget {
 
                         if (member.deathDate != null)
                           Chip(
-                            label: Text('召天: ${DateFormat('yyyy/MM/dd').format(member.deathDate!)}'),
+                            label: Text(member.birthDate != null
+                                ? '召天: ${DateFormat('yyyy/MM/dd').format(member.deathDate!)} (${shepherd_utils.DateUtils.calculateAge(member.birthDate!, member.deathDate!)}歳没)'
+                                : '召天: ${DateFormat('yyyy/MM/dd').format(member.deathDate!)}'),
                             backgroundColor: Colors.grey.shade300,
                           ),
                       ],
@@ -720,7 +722,16 @@ class _ProfileTab extends ConsumerWidget {
             icon: Icons.cake, 
             label: '誕生日', 
             value: member.birthDate != null 
-                ? shepherd_utils.DateUtils.formatWithJapaneseEra(member.birthDate!) 
+                ? (() {
+                    final birthStr = shepherd_utils.DateUtils.formatWithJapaneseEra(member.birthDate!);
+                    final currentAge = shepherd_utils.DateUtils.calculateAge(member.birthDate!, DateTime.now());
+                    if (member.deathDate != null) {
+                      final deathAge = shepherd_utils.DateUtils.calculateAge(member.birthDate!, member.deathDate!);
+                      return '$birthStr (召天時 $deathAge歳 / 生きていれば $currentAge歳)';
+                    } else {
+                      return '$birthStr (現在 $currentAge歳)';
+                    }
+                  })()
                 : '未登録'
           ),
           _InfoRow(
@@ -739,6 +750,14 @@ class _ProfileTab extends ConsumerWidget {
                 ? shepherd_utils.DateUtils.formatWithJapaneseEra(member.joinedAt!) 
                 : '未登録'
           ),
+          if (member.deathDate != null)
+            _InfoRow(
+              icon: Icons.church, 
+              label: '召天日', 
+              value: member.birthDate != null
+                  ? '${shepherd_utils.DateUtils.formatWithJapaneseEra(member.deathDate!)} (召天時 ${shepherd_utils.DateUtils.calculateAge(member.birthDate!, member.deathDate!)}歳)'
+                  : shepherd_utils.DateUtils.formatWithJapaneseEra(member.deathDate!)
+            ),
           if (member.favoriteHymn != null)
             _InfoRow(icon: Icons.music_note, label: '好きな讃美歌', value: member.favoriteHymn!),
           
@@ -765,9 +784,11 @@ class _ProfileTab extends ConsumerWidget {
             data: (milestones) {
               // Combine milestones with Birth/Baptism/Death
               final List<_TimelineData> events = [];
-              if (member.birthDate != null) {
+              final birth = member.birthDate;
+              
+              if (birth != null) {
                 events.add(_TimelineData(
-                  date: member.birthDate!,
+                  date: birth,
                   title: '誕生',
                   icon: Icons.cake,
                   sortPriority: 0, // 誕生は常に最初
@@ -775,25 +796,49 @@ class _ProfileTab extends ConsumerWidget {
                 ));
               }
               if (member.baptismDate != null) {
+                final String ageStr = birth != null && member.baptismDate!.isAfter(birth)
+                    ? ' (${shepherd_utils.DateUtils.calculateAge(birth, member.baptismDate!)}歳)'
+                    : '';
                 events.add(_TimelineData(
                   date: member.baptismDate!,
-                  title: '受洗',
+                  title: '受洗$ageStr',
                   icon: Icons.water_drop,
                   isYearUnknown: member.isBaptismYearUnknown ?? false,
                 ));
               }
-              if (member.joinedAt != null) events.add(_TimelineData(date: member.joinedAt!, title: '入会・転入', icon: Icons.login));
+              if (member.joinedAt != null) {
+                final String ageStr = birth != null && member.joinedAt!.isAfter(birth)
+                    ? ' (${shepherd_utils.DateUtils.calculateAge(birth, member.joinedAt!)}歳)'
+                    : '';
+                events.add(_TimelineData(
+                  date: member.joinedAt!,
+                  title: '入会・転入$ageStr',
+                  icon: Icons.login
+                ));
+              }
               if (member.deathDate != null) {
+                final String ageStr = birth != null && member.deathDate!.isAfter(birth)
+                    ? ' (召天時 ${shepherd_utils.DateUtils.calculateAge(birth, member.deathDate!)}歳)'
+                    : '';
                 events.add(_TimelineData(
                   date: member.deathDate!,
-                  title: '召天',
+                  title: '召天$ageStr',
                   icon: Icons.church,
                   sortPriority: 999, // 召天は常に最後
                 ));
               }
               
               for (var m in milestones) {
-                events.add(_TimelineData(date: m.date, title: m.title, description: m.description, icon: Icons.event, id: m.id));
+                final String ageStr = birth != null && m.date.isAfter(birth)
+                    ? ' (${shepherd_utils.DateUtils.calculateAge(birth, m.date)}歳)'
+                    : '';
+                events.add(_TimelineData(
+                  date: m.date, 
+                  title: '${m.title}$ageStr', 
+                  description: m.description, 
+                  icon: Icons.event, 
+                  id: m.id
+                ));
               }
               
               // ソート: まず優先度、次に日付
