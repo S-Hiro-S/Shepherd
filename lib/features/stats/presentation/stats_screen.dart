@@ -481,7 +481,7 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
                                       item.meetingName, 
                                       item.date, 
                                       item.meetingTypeId, 
-                                      item.isSpecialEvent ? item.meetingName.replaceAll('特別集会：', '') : null
+                                      item.specialEventName
                                     ),
                                     child: Padding(
                                       padding: const EdgeInsets.all(8.0),
@@ -518,7 +518,7 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
                                     item.meetingName, 
                                     item.date, 
                                     item.meetingTypeId, 
-                                    item.isSpecialEvent ? item.meetingName.replaceAll('特別集会：', '') : null
+                                    item.specialEventName
                                   ),
                                 ),
                                 _DataCell(
@@ -604,7 +604,7 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
                           reportItem.meetingName, 
                           reportItem.date, 
                           reportItem.meetingTypeId, 
-                          reportItem.isSpecialEvent ? reportItem.meetingName.replaceAll('特別集会：', '') : null
+                          reportItem.specialEventName
                         ) : null,
                       );
                     }),
@@ -623,6 +623,7 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
   
   Widget _buildSpecialEventsTable(WidgetRef ref) {
     final specialEventsAsync = ref.watch(monthlySpecialEventsReportProvider((year: _selectedYear, month: _selectedMonth)));
+    final meetingTypesAsync = ref.watch(activeMeetingTypesProvider);
     
     return specialEventsAsync.when(
       data: (events) {
@@ -635,7 +636,11 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
             Padding(
               padding: const EdgeInsets.only(left: 4),
               child: Text(
-                '特別集会',
+                meetingTypesAsync.when(
+                  data: (types) => types.where((t) => t.id == 7).firstOrNull?.name ?? '特別集会',
+                  loading: () => '特別集会',
+                  error: (_, __) => '特別集会',
+                ),
                 style: Theme.of(context).textTheme.titleLarge?.copyWith(
                       fontWeight: FontWeight.bold,
                     ),
@@ -687,7 +692,7 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
                       ),
                       // データ行
                       ...events.map((event) {
-                        final cleanName = event.meetingName.replaceFirst('特別集会：', '');
+                        final cleanName = event.specialEventName ?? event.meetingName;
                         return TableRow(
                           children: [
                             // 行事内容
@@ -700,7 +705,7 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
                                   event.meetingName,
                                   event.date,
                                   event.meetingTypeId,
-                                  cleanName,
+                                  event.specialEventName,
                                 ),
                                 child: Padding(
                                   padding: const EdgeInsets.all(8.0),
@@ -737,7 +742,7 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
                                 event.meetingName,
                                 event.date,
                                 event.meetingTypeId,
-                                cleanName,
+                                event.specialEventName,
                               ),
                             ),
                             _DataCell(

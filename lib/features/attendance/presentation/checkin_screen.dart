@@ -137,7 +137,7 @@ class _CheckinScreenState extends ConsumerState<CheckinScreen> {
     ) ?? '出席受付';
     
     // 特別集会の場合は特別集会名、通常集会の場合は集会種別名を表示
-    final displayTitle = isSpecialEvent ? '特別集会：$specialEventName' : meetingName;
+    final displayTitle = isSpecialEvent ? '$meetingName：$specialEventName' : meetingName;
 
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,

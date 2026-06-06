@@ -4,6 +4,7 @@ class MonthlyReportItem {
   final int meetingTypeId;
   final DateTime date;
   final String meetingName;
+  final String? specialEventName;
   final int adultCount;
   final int childCount;
   final int totalCount;
@@ -16,6 +17,7 @@ class MonthlyReportItem {
     required this.meetingTypeId,
     required this.date,
     required this.meetingName,
+    this.specialEventName,
     required this.adultCount,
     required this.childCount,
     required this.totalCount,

@@ -76,6 +76,16 @@ class $MembersTable extends Members with TableInfo<$MembersTable, Member> {
       defaultConstraints: GeneratedColumn.constraintIsAlways(
           'CHECK ("is_birth_year_unknown" IN (0, 1))'),
       defaultValue: const Constant(false));
+  static const VerificationMeta _isBirthDayUnknownMeta =
+      const VerificationMeta('isBirthDayUnknown');
+  @override
+  late final GeneratedColumn<bool> isBirthDayUnknown = GeneratedColumn<bool>(
+      'is_birth_day_unknown', aliasedName, false,
+      type: DriftSqlType.bool,
+      requiredDuringInsert: false,
+      defaultConstraints: GeneratedColumn.constraintIsAlways(
+          'CHECK ("is_birth_day_unknown" IN (0, 1))'),
+      defaultValue: const Constant(false));
   static const VerificationMeta _baptismDateMeta =
       const VerificationMeta('baptismDate');
   @override
@@ -91,6 +101,16 @@ class $MembersTable extends Members with TableInfo<$MembersTable, Member> {
       requiredDuringInsert: false,
       defaultConstraints: GeneratedColumn.constraintIsAlways(
           'CHECK ("is_baptism_year_unknown" IN (0, 1))'),
+      defaultValue: const Constant(false));
+  static const VerificationMeta _isBaptismDayUnknownMeta =
+      const VerificationMeta('isBaptismDayUnknown');
+  @override
+  late final GeneratedColumn<bool> isBaptismDayUnknown = GeneratedColumn<bool>(
+      'is_baptism_day_unknown', aliasedName, false,
+      type: DriftSqlType.bool,
+      requiredDuringInsert: false,
+      defaultConstraints: GeneratedColumn.constraintIsAlways(
+          'CHECK ("is_baptism_day_unknown" IN (0, 1))'),
       defaultValue: const Constant(false));
   @override
   late final GeneratedColumnWithTypeConverter<MemberCategory?, int> category =
@@ -185,8 +205,10 @@ class $MembersTable extends Members with TableInfo<$MembersTable, Member> {
         joinDate,
         birthDate,
         isBirthYearUnknown,
+        isBirthDayUnknown,
         baptismDate,
         isBaptismYearUnknown,
+        isBaptismDayUnknown,
         category,
         ministryGroup,
         notes,
@@ -257,6 +279,12 @@ class $MembersTable extends Members with TableInfo<$MembersTable, Member> {
           isBirthYearUnknown.isAcceptableOrUnknown(
               data['is_birth_year_unknown']!, _isBirthYearUnknownMeta));
     }
+    if (data.containsKey('is_birth_day_unknown')) {
+      context.handle(
+          _isBirthDayUnknownMeta,
+          isBirthDayUnknown.isAcceptableOrUnknown(
+              data['is_birth_day_unknown']!, _isBirthDayUnknownMeta));
+    }
     if (data.containsKey('baptism_date')) {
       context.handle(
           _baptismDateMeta,
@@ -268,6 +296,12 @@ class $MembersTable extends Members with TableInfo<$MembersTable, Member> {
           _isBaptismYearUnknownMeta,
           isBaptismYearUnknown.isAcceptableOrUnknown(
               data['is_baptism_year_unknown']!, _isBaptismYearUnknownMeta));
+    }
+    if (data.containsKey('is_baptism_day_unknown')) {
+      context.handle(
+          _isBaptismDayUnknownMeta,
+          isBaptismDayUnknown.isAcceptableOrUnknown(
+              data['is_baptism_day_unknown']!, _isBaptismDayUnknownMeta));
     }
     if (data.containsKey('notes')) {
       context.handle(
@@ -342,10 +376,14 @@ class $MembersTable extends Members with TableInfo<$MembersTable, Member> {
           .read(DriftSqlType.dateTime, data['${effectivePrefix}birth_date']),
       isBirthYearUnknown: attachedDatabase.typeMapping.read(
           DriftSqlType.bool, data['${effectivePrefix}is_birth_year_unknown'])!,
+      isBirthDayUnknown: attachedDatabase.typeMapping.read(
+          DriftSqlType.bool, data['${effectivePrefix}is_birth_day_unknown'])!,
       baptismDate: attachedDatabase.typeMapping
           .read(DriftSqlType.dateTime, data['${effectivePrefix}baptism_date']),
       isBaptismYearUnknown: attachedDatabase.typeMapping.read(DriftSqlType.bool,
           data['${effectivePrefix}is_baptism_year_unknown'])!,
+      isBaptismDayUnknown: attachedDatabase.typeMapping.read(
+          DriftSqlType.bool, data['${effectivePrefix}is_baptism_day_unknown'])!,
       category: $MembersTable.$convertercategoryn.fromSql(attachedDatabase
           .typeMapping
           .read(DriftSqlType.int, data['${effectivePrefix}category'])),
@@ -427,11 +465,17 @@ class Member extends DataClass implements Insertable<Member> {
   /// 誕生日年不明フラグ
   final bool isBirthYearUnknown;
 
+  /// 誕生日月日不明フラグ（年のみ判明）
+  final bool isBirthDayUnknown;
+
   /// 受洗日（任意）
   final DateTime? baptismDate;
 
   /// 受洗日年不明フラグ
   final bool isBaptismYearUnknown;
+
+  /// 受洗日月日不明フラグ（年のみ判明）
+  final bool isBaptismDayUnknown;
 
   /// メンバー種別（任意、Enum indexで保存）
   final MemberCategory? category;
@@ -479,8 +523,10 @@ class Member extends DataClass implements Insertable<Member> {
       required this.joinDate,
       this.birthDate,
       required this.isBirthYearUnknown,
+      required this.isBirthDayUnknown,
       this.baptismDate,
       required this.isBaptismYearUnknown,
+      required this.isBaptismDayUnknown,
       this.category,
       this.ministryGroup,
       this.notes,
@@ -518,10 +564,12 @@ class Member extends DataClass implements Insertable<Member> {
       map['birth_date'] = Variable<DateTime>(birthDate);
     }
     map['is_birth_year_unknown'] = Variable<bool>(isBirthYearUnknown);
+    map['is_birth_day_unknown'] = Variable<bool>(isBirthDayUnknown);
     if (!nullToAbsent || baptismDate != null) {
       map['baptism_date'] = Variable<DateTime>(baptismDate);
     }
     map['is_baptism_year_unknown'] = Variable<bool>(isBaptismYearUnknown);
+    map['is_baptism_day_unknown'] = Variable<bool>(isBaptismDayUnknown);
     if (!nullToAbsent || category != null) {
       map['category'] =
           Variable<int>($MembersTable.$convertercategoryn.toSql(category));
@@ -577,10 +625,12 @@ class Member extends DataClass implements Insertable<Member> {
           ? const Value.absent()
           : Value(birthDate),
       isBirthYearUnknown: Value(isBirthYearUnknown),
+      isBirthDayUnknown: Value(isBirthDayUnknown),
       baptismDate: baptismDate == null && nullToAbsent
           ? const Value.absent()
           : Value(baptismDate),
       isBaptismYearUnknown: Value(isBaptismYearUnknown),
+      isBaptismDayUnknown: Value(isBaptismDayUnknown),
       category: category == null && nullToAbsent
           ? const Value.absent()
           : Value(category),
@@ -622,9 +672,12 @@ class Member extends DataClass implements Insertable<Member> {
       joinDate: serializer.fromJson<DateTime>(json['joinDate']),
       birthDate: serializer.fromJson<DateTime?>(json['birthDate']),
       isBirthYearUnknown: serializer.fromJson<bool>(json['isBirthYearUnknown']),
+      isBirthDayUnknown: serializer.fromJson<bool>(json['isBirthDayUnknown']),
       baptismDate: serializer.fromJson<DateTime?>(json['baptismDate']),
       isBaptismYearUnknown:
           serializer.fromJson<bool>(json['isBaptismYearUnknown']),
+      isBaptismDayUnknown:
+          serializer.fromJson<bool>(json['isBaptismDayUnknown']),
       category: $MembersTable.$convertercategoryn
           .fromJson(serializer.fromJson<int?>(json['category'])),
       ministryGroup: $MembersTable.$converterministryGroupn
@@ -656,8 +709,10 @@ class Member extends DataClass implements Insertable<Member> {
       'joinDate': serializer.toJson<DateTime>(joinDate),
       'birthDate': serializer.toJson<DateTime?>(birthDate),
       'isBirthYearUnknown': serializer.toJson<bool>(isBirthYearUnknown),
+      'isBirthDayUnknown': serializer.toJson<bool>(isBirthDayUnknown),
       'baptismDate': serializer.toJson<DateTime?>(baptismDate),
       'isBaptismYearUnknown': serializer.toJson<bool>(isBaptismYearUnknown),
+      'isBaptismDayUnknown': serializer.toJson<bool>(isBaptismDayUnknown),
       'category': serializer
           .toJson<int?>($MembersTable.$convertercategoryn.toJson(category)),
       'ministryGroup': serializer.toJson<int?>(
@@ -687,8 +742,10 @@ class Member extends DataClass implements Insertable<Member> {
           DateTime? joinDate,
           Value<DateTime?> birthDate = const Value.absent(),
           bool? isBirthYearUnknown,
+          bool? isBirthDayUnknown,
           Value<DateTime?> baptismDate = const Value.absent(),
           bool? isBaptismYearUnknown,
+          bool? isBaptismDayUnknown,
           Value<MemberCategory?> category = const Value.absent(),
           Value<MinistryGroup?> ministryGroup = const Value.absent(),
           Value<String?> notes = const Value.absent(),
@@ -712,8 +769,10 @@ class Member extends DataClass implements Insertable<Member> {
         joinDate: joinDate ?? this.joinDate,
         birthDate: birthDate.present ? birthDate.value : this.birthDate,
         isBirthYearUnknown: isBirthYearUnknown ?? this.isBirthYearUnknown,
+        isBirthDayUnknown: isBirthDayUnknown ?? this.isBirthDayUnknown,
         baptismDate: baptismDate.present ? baptismDate.value : this.baptismDate,
         isBaptismYearUnknown: isBaptismYearUnknown ?? this.isBaptismYearUnknown,
+        isBaptismDayUnknown: isBaptismDayUnknown ?? this.isBaptismDayUnknown,
         category: category.present ? category.value : this.category,
         ministryGroup:
             ministryGroup.present ? ministryGroup.value : this.ministryGroup,
@@ -744,11 +803,17 @@ class Member extends DataClass implements Insertable<Member> {
       isBirthYearUnknown: data.isBirthYearUnknown.present
           ? data.isBirthYearUnknown.value
           : this.isBirthYearUnknown,
+      isBirthDayUnknown: data.isBirthDayUnknown.present
+          ? data.isBirthDayUnknown.value
+          : this.isBirthDayUnknown,
       baptismDate:
           data.baptismDate.present ? data.baptismDate.value : this.baptismDate,
       isBaptismYearUnknown: data.isBaptismYearUnknown.present
           ? data.isBaptismYearUnknown.value
           : this.isBaptismYearUnknown,
+      isBaptismDayUnknown: data.isBaptismDayUnknown.present
+          ? data.isBaptismDayUnknown.value
+          : this.isBaptismDayUnknown,
       category: data.category.present ? data.category.value : this.category,
       ministryGroup: data.ministryGroup.present
           ? data.ministryGroup.value
@@ -783,8 +848,10 @@ class Member extends DataClass implements Insertable<Member> {
           ..write('joinDate: $joinDate, ')
           ..write('birthDate: $birthDate, ')
           ..write('isBirthYearUnknown: $isBirthYearUnknown, ')
+          ..write('isBirthDayUnknown: $isBirthDayUnknown, ')
           ..write('baptismDate: $baptismDate, ')
           ..write('isBaptismYearUnknown: $isBaptismYearUnknown, ')
+          ..write('isBaptismDayUnknown: $isBaptismDayUnknown, ')
           ..write('category: $category, ')
           ..write('ministryGroup: $ministryGroup, ')
           ..write('notes: $notes, ')
@@ -813,8 +880,10 @@ class Member extends DataClass implements Insertable<Member> {
         joinDate,
         birthDate,
         isBirthYearUnknown,
+        isBirthDayUnknown,
         baptismDate,
         isBaptismYearUnknown,
+        isBaptismDayUnknown,
         category,
         ministryGroup,
         notes,
@@ -842,8 +911,10 @@ class Member extends DataClass implements Insertable<Member> {
           other.joinDate == this.joinDate &&
           other.birthDate == this.birthDate &&
           other.isBirthYearUnknown == this.isBirthYearUnknown &&
+          other.isBirthDayUnknown == this.isBirthDayUnknown &&
           other.baptismDate == this.baptismDate &&
           other.isBaptismYearUnknown == this.isBaptismYearUnknown &&
+          other.isBaptismDayUnknown == this.isBaptismDayUnknown &&
           other.category == this.category &&
           other.ministryGroup == this.ministryGroup &&
           other.notes == this.notes &&
@@ -869,8 +940,10 @@ class MembersCompanion extends UpdateCompanion<Member> {
   final Value<DateTime> joinDate;
   final Value<DateTime?> birthDate;
   final Value<bool> isBirthYearUnknown;
+  final Value<bool> isBirthDayUnknown;
   final Value<DateTime?> baptismDate;
   final Value<bool> isBaptismYearUnknown;
+  final Value<bool> isBaptismDayUnknown;
   final Value<MemberCategory?> category;
   final Value<MinistryGroup?> ministryGroup;
   final Value<String?> notes;
@@ -894,8 +967,10 @@ class MembersCompanion extends UpdateCompanion<Member> {
     this.joinDate = const Value.absent(),
     this.birthDate = const Value.absent(),
     this.isBirthYearUnknown = const Value.absent(),
+    this.isBirthDayUnknown = const Value.absent(),
     this.baptismDate = const Value.absent(),
     this.isBaptismYearUnknown = const Value.absent(),
+    this.isBaptismDayUnknown = const Value.absent(),
     this.category = const Value.absent(),
     this.ministryGroup = const Value.absent(),
     this.notes = const Value.absent(),
@@ -920,8 +995,10 @@ class MembersCompanion extends UpdateCompanion<Member> {
     required DateTime joinDate,
     this.birthDate = const Value.absent(),
     this.isBirthYearUnknown = const Value.absent(),
+    this.isBirthDayUnknown = const Value.absent(),
     this.baptismDate = const Value.absent(),
     this.isBaptismYearUnknown = const Value.absent(),
+    this.isBaptismDayUnknown = const Value.absent(),
     this.category = const Value.absent(),
     this.ministryGroup = const Value.absent(),
     this.notes = const Value.absent(),
@@ -949,8 +1026,10 @@ class MembersCompanion extends UpdateCompanion<Member> {
     Expression<DateTime>? joinDate,
     Expression<DateTime>? birthDate,
     Expression<bool>? isBirthYearUnknown,
+    Expression<bool>? isBirthDayUnknown,
     Expression<DateTime>? baptismDate,
     Expression<bool>? isBaptismYearUnknown,
+    Expression<bool>? isBaptismDayUnknown,
     Expression<int>? category,
     Expression<int>? ministryGroup,
     Expression<String>? notes,
@@ -976,9 +1055,12 @@ class MembersCompanion extends UpdateCompanion<Member> {
       if (birthDate != null) 'birth_date': birthDate,
       if (isBirthYearUnknown != null)
         'is_birth_year_unknown': isBirthYearUnknown,
+      if (isBirthDayUnknown != null) 'is_birth_day_unknown': isBirthDayUnknown,
       if (baptismDate != null) 'baptism_date': baptismDate,
       if (isBaptismYearUnknown != null)
         'is_baptism_year_unknown': isBaptismYearUnknown,
+      if (isBaptismDayUnknown != null)
+        'is_baptism_day_unknown': isBaptismDayUnknown,
       if (category != null) 'category': category,
       if (ministryGroup != null) 'ministry_group': ministryGroup,
       if (notes != null) 'notes': notes,
@@ -1005,8 +1087,10 @@ class MembersCompanion extends UpdateCompanion<Member> {
       Value<DateTime>? joinDate,
       Value<DateTime?>? birthDate,
       Value<bool>? isBirthYearUnknown,
+      Value<bool>? isBirthDayUnknown,
       Value<DateTime?>? baptismDate,
       Value<bool>? isBaptismYearUnknown,
+      Value<bool>? isBaptismDayUnknown,
       Value<MemberCategory?>? category,
       Value<MinistryGroup?>? ministryGroup,
       Value<String?>? notes,
@@ -1030,8 +1114,10 @@ class MembersCompanion extends UpdateCompanion<Member> {
       joinDate: joinDate ?? this.joinDate,
       birthDate: birthDate ?? this.birthDate,
       isBirthYearUnknown: isBirthYearUnknown ?? this.isBirthYearUnknown,
+      isBirthDayUnknown: isBirthDayUnknown ?? this.isBirthDayUnknown,
       baptismDate: baptismDate ?? this.baptismDate,
       isBaptismYearUnknown: isBaptismYearUnknown ?? this.isBaptismYearUnknown,
+      isBaptismDayUnknown: isBaptismDayUnknown ?? this.isBaptismDayUnknown,
       category: category ?? this.category,
       ministryGroup: ministryGroup ?? this.ministryGroup,
       notes: notes ?? this.notes,
@@ -1080,12 +1166,18 @@ class MembersCompanion extends UpdateCompanion<Member> {
     if (isBirthYearUnknown.present) {
       map['is_birth_year_unknown'] = Variable<bool>(isBirthYearUnknown.value);
     }
+    if (isBirthDayUnknown.present) {
+      map['is_birth_day_unknown'] = Variable<bool>(isBirthDayUnknown.value);
+    }
     if (baptismDate.present) {
       map['baptism_date'] = Variable<DateTime>(baptismDate.value);
     }
     if (isBaptismYearUnknown.present) {
       map['is_baptism_year_unknown'] =
           Variable<bool>(isBaptismYearUnknown.value);
+    }
+    if (isBaptismDayUnknown.present) {
+      map['is_baptism_day_unknown'] = Variable<bool>(isBaptismDayUnknown.value);
     }
     if (category.present) {
       map['category'] = Variable<int>(
@@ -1142,8 +1234,10 @@ class MembersCompanion extends UpdateCompanion<Member> {
           ..write('joinDate: $joinDate, ')
           ..write('birthDate: $birthDate, ')
           ..write('isBirthYearUnknown: $isBirthYearUnknown, ')
+          ..write('isBirthDayUnknown: $isBirthDayUnknown, ')
           ..write('baptismDate: $baptismDate, ')
           ..write('isBaptismYearUnknown: $isBaptismYearUnknown, ')
+          ..write('isBaptismDayUnknown: $isBaptismDayUnknown, ')
           ..write('category: $category, ')
           ..write('ministryGroup: $ministryGroup, ')
           ..write('notes: $notes, ')
@@ -6992,8 +7086,10 @@ typedef $$MembersTableCreateCompanionBuilder = MembersCompanion Function({
   required DateTime joinDate,
   Value<DateTime?> birthDate,
   Value<bool> isBirthYearUnknown,
+  Value<bool> isBirthDayUnknown,
   Value<DateTime?> baptismDate,
   Value<bool> isBaptismYearUnknown,
+  Value<bool> isBaptismDayUnknown,
   Value<MemberCategory?> category,
   Value<MinistryGroup?> ministryGroup,
   Value<String?> notes,
@@ -7018,8 +7114,10 @@ typedef $$MembersTableUpdateCompanionBuilder = MembersCompanion Function({
   Value<DateTime> joinDate,
   Value<DateTime?> birthDate,
   Value<bool> isBirthYearUnknown,
+  Value<bool> isBirthDayUnknown,
   Value<DateTime?> baptismDate,
   Value<bool> isBaptismYearUnknown,
+  Value<bool> isBaptismDayUnknown,
   Value<MemberCategory?> category,
   Value<MinistryGroup?> ministryGroup,
   Value<String?> notes,
@@ -7160,11 +7258,19 @@ class $$MembersTableFilterComposer
       column: $table.isBirthYearUnknown,
       builder: (column) => ColumnFilters(column));
 
+  ColumnFilters<bool> get isBirthDayUnknown => $composableBuilder(
+      column: $table.isBirthDayUnknown,
+      builder: (column) => ColumnFilters(column));
+
   ColumnFilters<DateTime> get baptismDate => $composableBuilder(
       column: $table.baptismDate, builder: (column) => ColumnFilters(column));
 
   ColumnFilters<bool> get isBaptismYearUnknown => $composableBuilder(
       column: $table.isBaptismYearUnknown,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<bool> get isBaptismDayUnknown => $composableBuilder(
+      column: $table.isBaptismDayUnknown,
       builder: (column) => ColumnFilters(column));
 
   ColumnWithTypeConverterFilters<MemberCategory?, MemberCategory, int>
@@ -7356,11 +7462,19 @@ class $$MembersTableOrderingComposer
       column: $table.isBirthYearUnknown,
       builder: (column) => ColumnOrderings(column));
 
+  ColumnOrderings<bool> get isBirthDayUnknown => $composableBuilder(
+      column: $table.isBirthDayUnknown,
+      builder: (column) => ColumnOrderings(column));
+
   ColumnOrderings<DateTime> get baptismDate => $composableBuilder(
       column: $table.baptismDate, builder: (column) => ColumnOrderings(column));
 
   ColumnOrderings<bool> get isBaptismYearUnknown => $composableBuilder(
       column: $table.isBaptismYearUnknown,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<bool> get isBaptismDayUnknown => $composableBuilder(
+      column: $table.isBaptismDayUnknown,
       builder: (column) => ColumnOrderings(column));
 
   ColumnOrderings<int> get category => $composableBuilder(
@@ -7442,11 +7556,17 @@ class $$MembersTableAnnotationComposer
   GeneratedColumn<bool> get isBirthYearUnknown => $composableBuilder(
       column: $table.isBirthYearUnknown, builder: (column) => column);
 
+  GeneratedColumn<bool> get isBirthDayUnknown => $composableBuilder(
+      column: $table.isBirthDayUnknown, builder: (column) => column);
+
   GeneratedColumn<DateTime> get baptismDate => $composableBuilder(
       column: $table.baptismDate, builder: (column) => column);
 
   GeneratedColumn<bool> get isBaptismYearUnknown => $composableBuilder(
       column: $table.isBaptismYearUnknown, builder: (column) => column);
+
+  GeneratedColumn<bool> get isBaptismDayUnknown => $composableBuilder(
+      column: $table.isBaptismDayUnknown, builder: (column) => column);
 
   GeneratedColumnWithTypeConverter<MemberCategory?, int> get category =>
       $composableBuilder(column: $table.category, builder: (column) => column);
@@ -7630,8 +7750,10 @@ class $$MembersTableTableManager extends RootTableManager<
             Value<DateTime> joinDate = const Value.absent(),
             Value<DateTime?> birthDate = const Value.absent(),
             Value<bool> isBirthYearUnknown = const Value.absent(),
+            Value<bool> isBirthDayUnknown = const Value.absent(),
             Value<DateTime?> baptismDate = const Value.absent(),
             Value<bool> isBaptismYearUnknown = const Value.absent(),
+            Value<bool> isBaptismDayUnknown = const Value.absent(),
             Value<MemberCategory?> category = const Value.absent(),
             Value<MinistryGroup?> ministryGroup = const Value.absent(),
             Value<String?> notes = const Value.absent(),
@@ -7656,8 +7778,10 @@ class $$MembersTableTableManager extends RootTableManager<
             joinDate: joinDate,
             birthDate: birthDate,
             isBirthYearUnknown: isBirthYearUnknown,
+            isBirthDayUnknown: isBirthDayUnknown,
             baptismDate: baptismDate,
             isBaptismYearUnknown: isBaptismYearUnknown,
+            isBaptismDayUnknown: isBaptismDayUnknown,
             category: category,
             ministryGroup: ministryGroup,
             notes: notes,
@@ -7682,8 +7806,10 @@ class $$MembersTableTableManager extends RootTableManager<
             required DateTime joinDate,
             Value<DateTime?> birthDate = const Value.absent(),
             Value<bool> isBirthYearUnknown = const Value.absent(),
+            Value<bool> isBirthDayUnknown = const Value.absent(),
             Value<DateTime?> baptismDate = const Value.absent(),
             Value<bool> isBaptismYearUnknown = const Value.absent(),
+            Value<bool> isBaptismDayUnknown = const Value.absent(),
             Value<MemberCategory?> category = const Value.absent(),
             Value<MinistryGroup?> ministryGroup = const Value.absent(),
             Value<String?> notes = const Value.absent(),
@@ -7708,8 +7834,10 @@ class $$MembersTableTableManager extends RootTableManager<
             joinDate: joinDate,
             birthDate: birthDate,
             isBirthYearUnknown: isBirthYearUnknown,
+            isBirthDayUnknown: isBirthDayUnknown,
             baptismDate: baptismDate,
             isBaptismYearUnknown: isBaptismYearUnknown,
+            isBaptismDayUnknown: isBaptismDayUnknown,
             category: category,
             ministryGroup: ministryGroup,
             notes: notes,

@@ -137,7 +137,9 @@ class AttendanceNotifier extends StateNotifier<AsyncValue<void>> {
       final int? effectiveMeetingTypeId = meetingTypeId ?? _ref.read(selectedMeetingTypeIdProvider);
       final Map<int, AttendanceMethod> effectiveAttendanceMap = attendanceMap ?? _ref.read(selectedAttendanceMapProvider);
       final String effectiveMemo = memo ?? _ref.read(attendanceMemoProvider);
-      final String? effectiveSpecialEventName = specialEventName ?? _ref.read(specialEventNameProvider);
+      final String? effectiveSpecialEventName = (effectiveMeetingTypeId == 7)
+          ? (specialEventName ?? _ref.read(specialEventNameProvider))
+          : null;
       final int? effectiveOfferingAmount = offeringAmount ?? _ref.read(offeringAmountProvider);
       final bool effectiveIsSummaryOnly = isSummaryOnly ?? _ref.read(isSummaryOnlyProvider);
       final int effectiveManualAdultCount = manualAdultCount ?? _ref.read(manualAdultCountProvider);

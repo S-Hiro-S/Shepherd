@@ -8,6 +8,8 @@ class CustomDatePickerField extends StatefulWidget {
   final ValueChanged<DateTime?> onDateChanged;
   final bool isYearUnknown;
   final ValueChanged<bool>? onYearUnknownChanged;
+  final bool isDayUnknown;
+  final ValueChanged<bool>? onDayUnknownChanged;
 
   const CustomDatePickerField({
     super.key,
@@ -16,6 +18,8 @@ class CustomDatePickerField extends StatefulWidget {
     required this.onDateChanged,
     this.isYearUnknown = false,
     this.onYearUnknownChanged,
+    this.isDayUnknown = false,
+    this.onDayUnknownChanged,
   });
 
   @override
@@ -35,14 +39,17 @@ class _CustomDatePickerFieldState extends State<CustomDatePickerField> {
       text: _currentDate != null ? _currentDate!.year.toString() : '',
     );
     _monthDayController = TextEditingController(
-      text: _currentDate != null ? DateFormat('MM/dd').format(_currentDate!) : '',
+      text: _currentDate != null 
+          ? (widget.isDayUnknown ? '01/01' : DateFormat('MM/dd').format(_currentDate!)) 
+          : '',
     );
   }
 
   @override
   void didUpdateWidget(CustomDatePickerField oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.initialDate != oldWidget.initialDate && widget.initialDate != _currentDate) {
+    if ((widget.initialDate != oldWidget.initialDate && widget.initialDate != _currentDate) ||
+        widget.isDayUnknown != oldWidget.isDayUnknown) {
       _currentDate = widget.initialDate;
       _updateTextControllers();
     }
@@ -53,7 +60,11 @@ class _CustomDatePickerFieldState extends State<CustomDatePickerField> {
       if (!widget.isYearUnknown) {
         _yearController.text = _currentDate!.year.toString();
       }
-      _monthDayController.text = DateFormat('MM/dd').format(_currentDate!);
+      if (widget.isDayUnknown) {
+        _monthDayController.text = '01/01';
+      } else {
+        _monthDayController.text = DateFormat('MM/dd').format(_currentDate!);
+      }
     } else {
       _yearController.clear();
       _monthDayController.clear();
@@ -64,7 +75,7 @@ class _CustomDatePickerFieldState extends State<CustomDatePickerField> {
     final yearStr = _yearController.text;
     final rawText = _monthDayController.text;
     
-    if (rawText.isEmpty) {
+    if (rawText.isEmpty && !widget.isDayUnknown) {
       _currentDate = null;
       widget.onDateChanged(null);
       return;
@@ -75,32 +86,38 @@ class _CustomDatePickerFieldState extends State<CustomDatePickerField> {
     int day = 1;
     bool parsed = false;
 
-    // Try parsing as slash separated format "M/D" or "MM/DD"
-    if (rawText.contains('/')) {
-      final parts = rawText.split('/');
-      if (parts.length == 2) {
-        final m = int.tryParse(parts[0]);
-        final d = int.tryParse(parts[1]);
-        if (m != null && d != null) {
-          month = m;
-          day = d;
-          parsed = true;
+    if (widget.isDayUnknown) {
+      month = 1;
+      day = 1;
+      parsed = true;
+    } else {
+      // Try parsing as slash separated format "M/D" or "MM/DD"
+      if (rawText.contains('/')) {
+        final parts = rawText.split('/');
+        if (parts.length == 2) {
+          final m = int.tryParse(parts[0]);
+          final d = int.tryParse(parts[1]);
+          if (m != null && d != null) {
+            month = m;
+            day = d;
+            parsed = true;
+          }
         }
       }
-    }
 
-    // Fallback to existing digit-only parsing logic if not yet parsed
-    if (!parsed) {
-      final mdStr = rawText.replaceAll('/', '');
-      if (mdStr.length >= 3) {
-        if (mdStr.length == 3) {
-          month = int.tryParse(mdStr.substring(0, 1)) ?? 1;
-          day = int.tryParse(mdStr.substring(1)) ?? 1;
-        } else {
-          month = int.tryParse(mdStr.substring(0, 2)) ?? 1;
-          day = int.tryParse(mdStr.substring(2, 4)) ?? 1;
+      // Fallback to existing digit-only parsing logic if not yet parsed
+      if (!parsed) {
+        final mdStr = rawText.replaceAll('/', '');
+        if (mdStr.length >= 3) {
+          if (mdStr.length == 3) {
+            month = int.tryParse(mdStr.substring(0, 1)) ?? 1;
+            day = int.tryParse(mdStr.substring(1)) ?? 1;
+          } else {
+            month = int.tryParse(mdStr.substring(0, 2)) ?? 1;
+            day = int.tryParse(mdStr.substring(2, 4)) ?? 1;
+          }
+          parsed = true;
         }
-        parsed = true;
       }
     }
 
@@ -170,9 +187,9 @@ class _CustomDatePickerFieldState extends State<CustomDatePickerField> {
                 controller: _yearController,
                 decoration: const InputDecoration(
                   hintText: '年',
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  contentPadding: EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                   isDense: true,
-                  border: const OutlineInputBorder(),
+                  border: OutlineInputBorder(),
                 ),
                 keyboardType: TextInputType.number,
                 inputFormatters: [
@@ -198,7 +215,7 @@ class _CustomDatePickerFieldState extends State<CustomDatePickerField> {
                   border: const OutlineInputBorder(),
                   suffixIcon: IconButton(
                     icon: const Icon(Icons.calendar_today, size: 18),
-                    onPressed: _showCalendar,
+                    onPressed: widget.isDayUnknown ? null : _showCalendar,
                     padding: EdgeInsets.zero,
                     constraints: const BoxConstraints(),
                   ),
@@ -214,22 +231,46 @@ class _CustomDatePickerFieldState extends State<CustomDatePickerField> {
                   }
                   _handleInputChanged();
                 },
+                enabled: !widget.isDayUnknown,
               ),
             ),
           ],
         ),
-        if (widget.onYearUnknownChanged != null)
+        if (widget.onYearUnknownChanged != null || widget.onDayUnknownChanged != null)
           Row(
             children: [
-              SizedBox(
-                height: 32,
-                width: 32,
-                child: Checkbox(
-                  value: widget.isYearUnknown,
-                  onChanged: (value) => widget.onYearUnknownChanged!(value ?? false),
+              if (widget.onYearUnknownChanged != null) ...[
+                SizedBox(
+                  height: 32,
+                  width: 32,
+                  child: Checkbox(
+                    value: widget.isYearUnknown,
+                    onChanged: (value) => widget.onYearUnknownChanged!(value ?? false),
+                  ),
                 ),
-              ),
-              const Text('年不明', style: TextStyle(fontSize: 12)),
+                const Text('年不明', style: TextStyle(fontSize: 12)),
+                const SizedBox(width: 16),
+              ],
+              if (widget.onDayUnknownChanged != null) ...[
+                SizedBox(
+                  height: 32,
+                  width: 32,
+                  child: Checkbox(
+                    value: widget.isDayUnknown,
+                    onChanged: (value) {
+                      final isChecked = value ?? false;
+                      widget.onDayUnknownChanged!(isChecked);
+                      if (isChecked) {
+                        _monthDayController.text = '01/01';
+                      } else {
+                        _monthDayController.clear();
+                      }
+                      _handleInputChanged();
+                    },
+                  ),
+                ),
+                const Text('月日不明', style: TextStyle(fontSize: 12)),
+              ],
             ],
           ),
       ],

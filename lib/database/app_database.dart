@@ -43,7 +43,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 27;
+  int get schemaVersion => 28;
 
   static QueryExecutor _openConnection() {
     return driftDatabase(name: 'shepherd_db');
@@ -236,7 +236,38 @@ class AppDatabase extends _$AppDatabase {
           await _safeAddColumn(m, systemSettings, systemSettings.isYoutubeEnabled);
           await _safeAddColumn(m, systemSettings, systemSettings.isMeetEnabled);
         }
+        if (from < 28) {
+          await _safeAddColumn(m, members, members.isBirthDayUnknown);
+          await _safeAddColumn(m, members, members.isBaptismDayUnknown);
+        }
       },
+      beforeOpen: (details) async {
+        // 通常集会なのに特別集会名が入ってしまっている不正データを自動クレンジング
+        await (update(attendanceRecords)
+              ..where((r) => r.meetingTypeId.equals(7).not() & r.specialEventName.isNotNull()))
+            .write(const AttendanceRecordsCompanion(specialEventName: Value(null)));
+        
+        // 特別集会（typeId=7）なのに specialEventName が null/空 かつ totalCount=0 の
+        // ゴーストレコードを物理削除する
+        final ghostRecords = await (select(attendanceRecords)
+          ..where((r) =>
+            r.meetingTypeId.equals(7) &
+            (r.specialEventName.isNull() | r.specialEventName.equals('')) &
+            r.totalCount.equals(0) &
+            r.isDeleted.equals(false)
+          )).get();
+        
+        for (final ghost in ghostRecords) {
+          // 出席メンバーが0件であることを確認してから削除
+          final memberCount = await (select(attendanceMembers)
+            ..where((m) => m.attendanceId.equals(ghost.id) & m.isDeleted.equals(false)))
+            .get();
+          if (memberCount.isEmpty) {
+            await (delete(attendanceRecords)..where((r) => r.id.equals(ghost.id))).go();
+          }
+        }
+      },
+
     );
   }
 
@@ -758,7 +789,7 @@ class AppDatabase extends _$AppDatabase {
       final meetingType = row.readTableOrNull(meetingTypes);
       final isSpecial = record.specialEventName != null && record.specialEventName!.isNotEmpty;
       final meetingName = isSpecial 
-          ? '特別集会：${record.specialEventName}' 
+          ? '${meetingType?.name ?? "特別集会"}：${record.specialEventName}' 
           : (meetingType?.name ?? '不明な集会');
       
       // 大人・子供の人数を集計
@@ -820,6 +851,7 @@ class AppDatabase extends _$AppDatabase {
         meetingTypeId: record.meetingTypeId,
         date: record.date,
         meetingName: meetingName,
+        specialEventName: record.specialEventName,
         adultCount: adult,
         childCount: child,
         totalCount: total,
@@ -939,7 +971,7 @@ class AppDatabase extends _$AppDatabase {
   ) async {
     return await transaction(() async {
       final dateOnly = DateTime(date.year, date.month, date.day);
-      final effectiveSpecialEventName = (specialEventName != null && specialEventName.trim().isNotEmpty) 
+      final effectiveSpecialEventName = (meetingTypeId == 7 && specialEventName != null && specialEventName.trim().isNotEmpty) 
           ? specialEventName.trim() 
           : null;
       final existing = await getAttendanceRecord(dateOnly, meetingTypeId, specialEventName: effectiveSpecialEventName);

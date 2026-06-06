@@ -242,7 +242,7 @@ class _AttendanceHistoryScreenState extends ConsumerState<AttendanceHistoryScree
     // 特別集会の場合は「特別集会：○○」と表示
     final isSpecialEvent = record.specialEventName != null && record.specialEventName!.isNotEmpty;
     final displayTitle = isSpecialEvent 
-        ? '特別集会：${record.specialEventName}' 
+        ? '${meetingType?.name ?? "特別集会"}：${record.specialEventName}' 
         : (meetingType?.name ?? '集会');
     
     // 献金額があれば表示

@@ -32,8 +32,10 @@ class _MemberEditDialogState extends State<MemberEditDialog> {
   late final TextEditingController _favoriteHymnController;
   DateTime? _birthDate;
   bool _isBirthYearUnknown = false;
+  bool _isBirthDayUnknown = false;
   DateTime? _baptismDate;
   bool _isBaptismYearUnknown = false;
+  bool _isBaptismDayUnknown = false;
   DateTime? _deathDate;
   MemberCategory? _category;
   MinistryGroup? _ministryGroup;
@@ -60,8 +62,10 @@ class _MemberEditDialogState extends State<MemberEditDialog> {
     
     _birthDate = widget.member?.birthDate;
     _isBirthYearUnknown = widget.member?.isBirthYearUnknown ?? false;
+    _isBirthDayUnknown = widget.member?.isBirthDayUnknown ?? false;
     _baptismDate = widget.member?.baptismDate;
     _isBaptismYearUnknown = widget.member?.isBaptismYearUnknown ?? false;
+    _isBaptismDayUnknown = widget.member?.isBaptismDayUnknown ?? false;
     _deathDate = widget.member?.deathDate;
 
     _category = widget.member?.category;
@@ -164,6 +168,58 @@ class _MemberEditDialogState extends State<MemberEditDialog> {
       name: _nameController.text,
       selectedFile: _selectedPhotoFile,
       radius: 32,
+    );
+  }
+
+  void _showAgeInputCalcDialog() {
+    final ageController = TextEditingController();
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('現在の年齢から逆算'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              '現在の年齢（満年齢）を入力してください。生まれ年を逆算して「月日不明」の誕生日として設定します。',
+              style: TextStyle(fontSize: 12),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: ageController,
+              decoration: const InputDecoration(
+                labelText: '現在の年齢（歳）',
+                border: OutlineInputBorder(),
+                suffixText: '歳',
+              ),
+              keyboardType: TextInputType.number,
+              autofocus: true,
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('キャンセル'),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              final age = int.tryParse(ageController.text);
+              if (age != null && age >= 0) {
+                setState(() {
+                  final birthYear = DateTime.now().year - age;
+                  _birthDate = DateTime(birthYear, 1, 1);
+                  _isBirthDayUnknown = true;
+                  _isBirthYearUnknown = false;
+                });
+                Navigator.pop(context);
+              }
+            },
+            child: const Text('設定'),
+          ),
+        ],
+      ),
     );
   }
   
@@ -401,12 +457,36 @@ class _MemberEditDialogState extends State<MemberEditDialog> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Expanded(
-                      child: CustomDatePickerField(
-                        labelText: '誕生日',
-                        initialDate: _birthDate,
-                        isYearUnknown: _isBirthYearUnknown,
-                        onDateChanged: (date) => setState(() => _birthDate = date),
-                        onYearUnknownChanged: (value) => setState(() => _isBirthYearUnknown = value),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          CustomDatePickerField(
+                            labelText: '誕生日',
+                            initialDate: _birthDate,
+                            isYearUnknown: _isBirthYearUnknown,
+                            isDayUnknown: _isBirthDayUnknown,
+                            onDateChanged: (date) => setState(() => _birthDate = date),
+                            onYearUnknownChanged: (value) => setState(() => _isBirthYearUnknown = value),
+                            onDayUnknownChanged: (value) => setState(() => _isBirthDayUnknown = value),
+                          ),
+                          const SizedBox(height: 4),
+                          Align(
+                            alignment: Alignment.centerLeft,
+                            child: TextButton.icon(
+                              onPressed: _showAgeInputCalcDialog,
+                              icon: const Icon(Icons.calculate, size: 14),
+                              label: const Text(
+                                '現在の年齢から逆算設定',
+                                style: TextStyle(fontSize: 10, decoration: TextDecoration.underline),
+                              ),
+                              style: TextButton.styleFrom(
+                                padding: EdgeInsets.zero,
+                                minimumSize: const Size(0, 0),
+                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                     const SizedBox(width: 16),
@@ -415,8 +495,10 @@ class _MemberEditDialogState extends State<MemberEditDialog> {
                         labelText: '受洗日',
                         initialDate: _baptismDate,
                         isYearUnknown: _isBaptismYearUnknown,
+                        isDayUnknown: _isBaptismDayUnknown,
                         onDateChanged: (date) => setState(() => _baptismDate = date),
                         onYearUnknownChanged: (value) => setState(() => _isBaptismYearUnknown = value),
+                        onDayUnknownChanged: (value) => setState(() => _isBaptismDayUnknown = value),
                       ),
                     ),
                   ],
@@ -567,8 +649,10 @@ class _MemberEditDialogState extends State<MemberEditDialog> {
                 'selectedPhotoFile': _selectedPhotoFile,
                 'birthDate': _birthDate,
                 'isBirthYearUnknown': _isBirthYearUnknown,
+                'isBirthDayUnknown': _isBirthDayUnknown,
                 'baptismDate': _baptismDate,
                 'isBaptismYearUnknown': _isBaptismYearUnknown,
+                'isBaptismDayUnknown': _isBaptismDayUnknown,
                 'category': _category,
                 'ministryGroup': _ministryGroup,
                 'favoriteHymn': _favoriteHymnController.text.trim().isNotEmpty

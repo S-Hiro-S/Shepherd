@@ -52,4 +52,13 @@ class DateUtils {
     }
     return age;
   }
+
+  /// 「1950(昭和25)年」のような年のみの形式でフォーマットする
+  static String formatWithJapaneseEraYearOnly(DateTime date) {
+    final era = getJapaneseEra(date);
+    if (era.isEmpty) {
+      return '${date.year}年';
+    }
+    return '${date.year}($era)年';
+  }
 }

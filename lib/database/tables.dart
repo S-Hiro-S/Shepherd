@@ -36,11 +36,17 @@ class Members extends Table {
   /// 誕生日年不明フラグ
   BoolColumn get isBirthYearUnknown => boolean().withDefault(const Constant(false))();
 
+  /// 誕生日月日不明フラグ（年のみ判明）
+  BoolColumn get isBirthDayUnknown => boolean().withDefault(const Constant(false))();
+
   /// 受洗日（任意）
   DateTimeColumn get baptismDate => dateTime().nullable()();
 
   /// 受洗日年不明フラグ
   BoolColumn get isBaptismYearUnknown => boolean().withDefault(const Constant(false))();
+
+  /// 受洗日月日不明フラグ（年のみ判明）
+  BoolColumn get isBaptismDayUnknown => boolean().withDefault(const Constant(false))();
 
   /// メンバー種別（任意、Enum indexで保存）
   IntColumn get category => intEnum<MemberCategory>().nullable()();

@@ -131,8 +131,10 @@ class MemberDetailScreen extends ConsumerWidget {
           photoUrl: Value(result['photoUrl'] as String?),
           birthDate: Value(result['birthDate'] as DateTime?),
           isBirthYearUnknown: result['isBirthYearUnknown'] as bool? ?? false,
+          isBirthDayUnknown: result['isBirthDayUnknown'] as bool? ?? false,
           baptismDate: Value(result['baptismDate'] as DateTime?),
           isBaptismYearUnknown: result['isBaptismYearUnknown'] as bool? ?? false,
+          isBaptismDayUnknown: result['isBaptismDayUnknown'] as bool? ?? false,
           category: Value(result['category'] as MemberCategory?),
           ministryGroup: Value(result['ministryGroup'] as MinistryGroup?),
           favoriteHymn: Value(result['favoriteHymn'] as String?),
@@ -723,7 +725,10 @@ class _ProfileTab extends ConsumerWidget {
             label: '誕生日', 
             value: member.birthDate != null 
                 ? (() {
-                    final birthStr = shepherd_utils.DateUtils.formatWithJapaneseEra(member.birthDate!);
+                    final isUnknown = member.isBirthDayUnknown;
+                    final birthStr = isUnknown
+                        ? shepherd_utils.DateUtils.formatWithJapaneseEraYearOnly(member.birthDate!)
+                        : shepherd_utils.DateUtils.formatWithJapaneseEra(member.birthDate!);
                     final currentAge = shepherd_utils.DateUtils.calculateAge(member.birthDate!, DateTime.now());
                     if (member.deathDate != null) {
                       final deathAge = shepherd_utils.DateUtils.calculateAge(member.birthDate!, member.deathDate!);
@@ -738,9 +743,15 @@ class _ProfileTab extends ConsumerWidget {
             icon: Icons.water_drop, 
             label: '受洗日', 
             value: member.baptismDate != null 
-                ? (member.birthDate != null 
-                    ? '${shepherd_utils.DateUtils.formatWithJapaneseEra(member.baptismDate!)} (受洗時 ${shepherd_utils.DateUtils.calculateAge(member.birthDate!, member.baptismDate!)}歳)'
-                    : shepherd_utils.DateUtils.formatWithJapaneseEra(member.baptismDate!))
+                ? (() {
+                    final isUnknown = member.isBaptismDayUnknown;
+                    final baptismStr = isUnknown
+                        ? shepherd_utils.DateUtils.formatWithJapaneseEraYearOnly(member.baptismDate!)
+                        : shepherd_utils.DateUtils.formatWithJapaneseEra(member.baptismDate!);
+                    return member.birthDate != null 
+                        ? '$baptismStr (受洗時 ${shepherd_utils.DateUtils.calculateAge(member.birthDate!, member.baptismDate!)}歳)'
+                        : baptismStr;
+                  })()
                 : '未登録'
           ),
           _InfoRow(
@@ -793,6 +804,7 @@ class _ProfileTab extends ConsumerWidget {
                   icon: Icons.cake,
                   sortPriority: 0, // 誕生は常に最初
                   isYearUnknown: member.isBirthYearUnknown ?? false,
+                  isDayUnknown: member.isBirthDayUnknown,
                 ));
               }
               if (member.baptismDate != null) {
@@ -804,6 +816,7 @@ class _ProfileTab extends ConsumerWidget {
                   title: '受洗$ageStr',
                   icon: Icons.water_drop,
                   isYearUnknown: member.isBaptismYearUnknown ?? false,
+                  isDayUnknown: member.isBaptismDayUnknown,
                 ));
               }
               if (member.joinedAt != null) {
@@ -950,6 +963,7 @@ class _TimelineData {
   final int? id; // Only for database milestones
   final int sortPriority; // 0=誕生(最初), 999=召天(最後), 1=その他(日付順)
   final bool isYearUnknown; // 年不明の場合
+  final bool isDayUnknown; // 月日不明の場合
   _TimelineData({
     required this.date,
     required this.title,
@@ -958,6 +972,7 @@ class _TimelineData {
     this.id,
     this.sortPriority = 1,
     this.isYearUnknown = false,
+    this.isDayUnknown = false,
   });
 }
 
@@ -988,7 +1003,9 @@ class _TimelineItem extends StatelessWidget {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text(
-                      shepherd_utils.DateUtils.formatWithJapaneseEra(data.date), 
+                      data.isDayUnknown
+                          ? shepherd_utils.DateUtils.formatWithJapaneseEraYearOnly(data.date)
+                          : shepherd_utils.DateUtils.formatWithJapaneseEra(data.date), 
                       style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)
                     ),
                     if (onDelete != null)

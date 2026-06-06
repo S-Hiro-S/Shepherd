@@ -156,7 +156,6 @@ final monthlyReportProvider = FutureProvider.family<List<WeeklyReportData>, ({in
 
   return reportData;
 });
-
 /// 出席トレンドデータプロバイダー (グラフ用)
 final attendanceTrendProvider = FutureProvider.family<List<AttendanceTrendData>, ({int year, int month})>((ref, arg) async {
   final repository = ref.watch(attendanceRepositoryProvider);
