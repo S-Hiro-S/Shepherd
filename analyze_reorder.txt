@@ -1,5 +1,0 @@
-Analyzing 2 items...                                            
-
-warning - Duplicate import - lib\database\app_database.dart:4:8 - duplicate_import
-
-1 issue found. (ran in 2.2s)

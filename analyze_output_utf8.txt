@@ -1,7 +1,0 @@
-﻿Analyzing member_provider.dart, settings_provider.dart, attendance_provider.dart...
-
-warning - lib\providers\attendance_provider.dart:2:8 - Unused import: 'package:drift/drift.dart'. Try removing the import directive. - unused_import
-warning - lib\providers\attendance_provider.dart:10:8 - Unused import: 'meeting_type_provider.dart'. Try removing the import directive. - unused_import
-warning - lib\providers\attendance_provider.dart:114:9 - The value of the local variable 'specialEventName' isn't used. Try removing the variable or using it. - unused_local_variable
-
-3 issues found.
